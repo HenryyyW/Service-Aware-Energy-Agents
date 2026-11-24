@@ -83,8 +83,7 @@ except ImportError:  # direct script execution
 
 # Re-export for convenience
 run_id_for_cell = rg.run_id_for_cell
-
-DEFAULT_EXPERIMENT_MODULE = "experiments.run_experiment"
+DEFAULT_EXPERIMENT_MODULE = rg.DEFAULT_EXPERIMENT_MODULE
 REPO = Path(__file__).resolve().parents[1]
 PROTECTED_FLAGS = ("plan", "phase", "subset", "commit", "approval_file")
 
@@ -297,10 +296,6 @@ def llm_preflight(model: str, backend: Optional[str] = None) -> Optional[str]:
 # --------------------------------------------------------------------------- #
 
 
-def invocation_id_for(plan: str, phase: str, subset: str) -> str:
-    return f"{plan}:{phase}:{subset}"
-
-
 def receipt_path_for(output_dir: Path, subset: str) -> Path:
     return Path(output_dir) / "receipts" / f"{subset}.json"
 
@@ -342,6 +337,12 @@ def validate_release_contract(
         errors.append(
             f"protected mode requires --retries {rg.REQUIRED_RETRIES} "
             f"(the approval binds retries=0), got {args.retries}"
+        )
+    # (1) max_steps must be exactly 168 in protected mode; reject None/0/other before launch
+    if args.max_steps is None or args.max_steps != rg.REQUIRED_MAX_STEPS:
+        errors.append(
+            f"protected mode requires --max-steps {rg.REQUIRED_MAX_STEPS} "
+            f"(the approval binds max_steps=168), got {args.max_steps}"
         )
     if args.plan not in rg.PLANS:
         errors.append(f"--plan must be one of {list(rg.PLANS)}, got {args.plan!r}")
@@ -402,6 +403,30 @@ def validate_release_contract(
         errors.append(str(exc))
         return errors, None
 
+    # (2) Verify experiment_module is bound in approval and re-hash all config/policy inputs
+    approval_experiment_module = approval.doc.get("experiment_module")
+    if approval_experiment_module is not None:
+        if args.experiment_module != approval_experiment_module:
+            errors.append(
+                f"experiment_module {args.experiment_module!r} does not match "
+                f"approval-bound {approval_experiment_module!r}; "
+                f"no CLI override can escape the approval"
+            )
+    else:
+        errors.append("approval must bind experiment_module")
+
+    # (3) Verify invocation_id matches canonical plan:phase:subset
+    expected_invocation_id = rg.invocation_id_for(args.plan, args.phase, args.subset)
+    receipt_invocation_id = approval.doc.get("invocation_id")
+    if (
+        receipt_invocation_id is not None
+        and receipt_invocation_id != expected_invocation_id
+    ):
+        errors.append(
+            f"approval invocation_id {receipt_invocation_id!r} does not match "
+            f"canonical {expected_invocation_id!r} (plan:phase:subset)"
+        )
+
     # Approval identity must match the invocation.
     expected_identity = rg.expected_approval_identity(
         plan=args.plan,
@@ -412,9 +437,10 @@ def validate_release_contract(
         inventory_sha256=rg.inventory_digest(cells),
         output_dir=Path(args.output_dir),
         environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
-        max_steps=args.max_steps or rg.REQUIRED_MAX_STEPS,
+        max_steps=rg.REQUIRED_MAX_STEPS,
         retries=args.retries,
         python_version=rg.REQUIRED_PYTHON_VERSION,
+        experiment_module=args.experiment_module,
     )
     identity_errors = rg.approval_identity_errors(
         approval.doc, expected_identity, approval_sha256=approval.sha256
@@ -823,6 +849,7 @@ def run_matrix(args: argparse.Namespace) -> int:
                 run_ids=run_ids,
                 artifact_hashes=artifact_hashes,
                 environment_lock_sha256=plan_doc.get("environment_lock_sha256"),
+                experiment_module=args.experiment_module,
             )
             receipt_path = receipt_path_for(output_dir, args.subset)
             try:

@@ -115,6 +115,7 @@ def _write_approval(
         "approver": "self-test",
         "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": False,
+        "experiment_module": "experiments.run_experiment",
     }
     path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
 
@@ -831,6 +832,7 @@ def _approval(tmp_path: Path, **overrides) -> dict:
         "approver": "release-owner",
         "approved_at": "2026-11-23T12:00:00+00:00",
         "fallback_approved": False,
+        "experiment_module": "experiments.run_experiment",
     }
     doc.update(overrides)
     return doc

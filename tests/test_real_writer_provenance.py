@@ -556,6 +556,7 @@ def test_protected_supervisor_rejects_tampered_artifacts(tmp_path):
                 "approver": "e2e",
                 "approved_at": datetime.now(timezone.utc).isoformat(),
                 "fallback_approved": False,
+                "experiment_module": "fake_experiment",
             },
             indent=2,
         )
@@ -564,34 +565,11 @@ def test_protected_supervisor_rejects_tampered_artifacts(tmp_path):
     # Create a fake module that writes valid contract-compliant artifacts
     fake_dir = tmp_path / "fake_module"
     fake_dir.mkdir()
-    FAKE_MODULE_TEMPLATE = """\
-import argparse, json, pathlib, hashlib, sys
-parser = argparse.ArgumentParser()
-parser.add_argument("--config")
-parser.add_argument("--controller")
-parser.add_argument("--seed", type=int)
-parser.add_argument("--run-id")
-parser.add_argument("--output-dir")
-parser.add_argument("--max-steps", type=int, default=None)
-parser.add_argument("--regime", default=None)
-parser.add_argument("--rl-policy", default=None)
-parser.add_argument("--llm-backend", default=None)
-parser.add_argument("--llm-model", default=None)
-args, _unknown = parser.parse_known_args()
-run_dir = pathlib.Path(args.output_dir) / pathlib.Path(args.config).stem / args.run_id
-run_dir.mkdir(parents=True, exist_ok=True)
-config_payload = b"scenario: d"
-scenario_config_sha256 = hashlib.sha256(config_payload).hexdigest()
-git_commit = "COMMIT_PLACEHOLDER"
-pricing_regime = args.regime or "pool_tou"
-cost_basis = "tariff" if pricing_regime in ("pool_tou", "tou_solo", "p2p") else "lmp"
-result_data = {"run_id": args.run_id, "scenario_id": pathlib.Path(args.config).stem, "controller_type": args.controller, "controller_config": {}, "status": "completed", "random_seed": args.seed, "start_time": "2026-11-23T00:00:00+00:00", "end_time": "2026-11-23T00:30:00+00:00", "scenario_config_sha256": scenario_config_sha256, "git_commit": git_commit, "git_dirty": False, "pricing_regime": pricing_regime, "cost_basis": cost_basis, "energy": {"total_cost": 1.0}, "service": {}, "grid": {}, "agent": {}, "energy_sharing": {"market_type": "uniform_price", "timestep_minutes": 15, "total_community_volume_kwh": 0.0, "total_community_revenue": 0.0, "baseline_grid_bill": 0.0, "actual_grid_bill": 0.0, "actual_total_bill": 0.0, "total_savings_vs_baseline": 0.0, "per_member": {"building_0": {"baseline_grid_bill": 0.0, "actual_grid_bill": 0.0, "actual_total_bill": 0.0, "settlement_savings": 0.0, "baseline_grid_import_kwh": 0.0, "baseline_grid_export_kwh": 0.0, "grid_import_kwh": 0.0, "grid_export_kwh": 0.0, "grid_import_cost": 0.0, "grid_export_revenue": 0.0, "demand_charge": 0.0, "community_import_cost": 0.0, "community_export_revenue": 0.0, "net_settlement": 0.0}}}}
-(run_dir / "result.json").write_text(json.dumps(result_data))
-manifest_data = {"run_id": args.run_id, "scenario_id": pathlib.Path(args.config).stem, "controller": {"type": args.controller}, "random_seed": args.seed, "scenario_config_sha256": scenario_config_sha256, "git_commit": git_commit, "git_dirty": False, "python": "3.11.17", "packages": {"numpy": "1.26.0"}, "timestep_minutes": 15, "history_steps": 168, "pricing_regime": pricing_regime, "cost_basis": cost_basis}
-(run_dir / "manifest.json").write_text(json.dumps(manifest_data))
-"""
-    FAKE_MODULE = FAKE_MODULE_TEMPLATE.replace("COMMIT_PLACEHOLDER", commit)
-    (fake_dir / "fake_experiment.py").write_text(FAKE_MODULE)
+    # Use the same working fake module as other tests
+    import shutil
+
+    source = Path(__file__).resolve().parents[1] / "test_fake_module.py"
+    shutil.copy2(source, fake_dir / "fake_experiment.py")
 
     import os
 

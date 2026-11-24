@@ -69,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--rl-policy-prefix", type=str, default="")
     parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--python", default=sys.executable)
+    parser.add_argument("--experiment-module", default="experiments.run_experiment")
     parser.add_argument(
         "--dry-run",
         action="store_true",
@@ -117,6 +118,8 @@ def run_preflight(args: argparse.Namespace) -> int:
             args.rl_policy_dir or "",
             "--rl-policy-prefix",
             args.rl_policy_prefix,
+            "--experiment-module",
+            args.experiment_module,
         ]
     )
     # The empty-string --rl-policy-dir becomes None-like: normalise it back.
@@ -191,6 +194,7 @@ def _write_approval(
     inventory_sha256: str = "0" * 64,
     environment_lock_sha256: str = "0" * 64,
     approval_id: str = "ap-001",
+    experiment_module: str = "experiments.run_experiment",
 ) -> None:
     """Write a Backend B schema approval for testing."""
     import os
@@ -214,6 +218,7 @@ def _write_approval(
         "approver": "self-test",
         "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": plan == "fallback",
+        "experiment_module": experiment_module,
     }
     path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
 
@@ -335,6 +340,7 @@ def self_test() -> int:
                     no_manifest_check=False,
                     rl_policy_dir=None,
                     rl_policy_prefix="",
+                    experiment_module="experiments.run_experiment",
                     dry_run=True,
                 )
                 values.update(overrides)
@@ -420,11 +426,242 @@ def self_test() -> int:
             )
 
             def _write_valid_artifacts(run_dir: Path, commit: str):
-                """Write writer-shaped contract-valid result.json and manifest.json."""
+                """Write writer-shaped contract-valid result.json, manifest.json, and all required companion artifacts.
+
+                Uses zero-trade data that satisfies all contract arithmetic invariants:
+                - Zero trades for all buildings (power conserved trivially)
+                - Zero settlements (match -trade * hours * price = 0)
+                - Zero total_volume_kwh (matches zero trades)
+                - Zero clearing_price for zero-volume batch
+                """
                 import hashlib
 
                 config_payload = b"scenario: d"
                 scenario_config_sha256 = hashlib.sha256(config_payload).hexdigest()
+                # Zero-trade market data that passes all contract validations
+                market_data = {
+                    "timestep": 0,
+                    "market_type": "uniform_price",
+                    "clearing_price": 0.0,
+                    "trades": {"building_0": 0.0, "building_1": 0.0, "building_2": 0.0},
+                    "settlements": {
+                        "building_0": 0.0,
+                        "building_1": 0.0,
+                        "building_2": 0.0,
+                    },
+                    "total_volume_kwh": 0.0,
+                    "external_grid": {
+                        "residual_pool_semantics": "unmatched_p2p_energy_remains_on_grid",
+                        "members": {
+                            "building_0": {
+                                "baseline_import_kw": 0.0,
+                                "baseline_export_kw": 0.0,
+                                "matched_p2p_import_kw": 0.0,
+                                "matched_p2p_export_kw": 0.0,
+                                "grid_import_kw": 0.0,
+                                "grid_export_kw": 0.0,
+                            },
+                            "building_1": {
+                                "baseline_import_kw": 0.0,
+                                "baseline_export_kw": 0.0,
+                                "matched_p2p_import_kw": 0.0,
+                                "matched_p2p_export_kw": 0.0,
+                                "grid_import_kw": 0.0,
+                                "grid_export_kw": 0.0,
+                            },
+                            "building_2": {
+                                "baseline_import_kw": 0.0,
+                                "baseline_export_kw": 0.0,
+                                "matched_p2p_import_kw": 0.0,
+                                "matched_p2p_export_kw": 0.0,
+                                "grid_import_kw": 0.0,
+                                "grid_export_kw": 0.0,
+                            },
+                        },
+                        "residual_pool_kwh": 0.0,
+                    },
+                }
+                # Zero-trade settlement data that passes all contract validations
+                settlement_data = {
+                    "building_settlements": {
+                        "building_0": {
+                            "net_settlement": 0.0,
+                            "total_bought_kwh": 0.0,
+                            "total_sold_kwh": 0.0,
+                            "total_grid_import_kwh": 0.0,
+                            "total_grid_export_kwh": 0.0,
+                            "baseline_grid_import_kwh": 0.0,
+                            "baseline_grid_export_kwh": 0.0,
+                            "peak_grid_import_kw": 0.0,
+                            "baseline_peak_grid_import_kw": 0.0,
+                            "demand_charge_rate": 0.0,
+                            "actual_demand_charge": 0.0,
+                            "baseline_demand_charge": 0.0,
+                            "total_grid_import_cost": 0.0,
+                            "total_grid_export_revenue": 0.0,
+                            "baseline_grid_import_cost": 0.0,
+                            "baseline_grid_export_revenue": 0.0,
+                            "total_community_import_cost": 0.0,
+                            "total_community_export_revenue": 0.0,
+                            "total_community_import_kwh": 0.0,
+                            "total_community_export_kwh": 0.0,
+                            "cost_basis": "tariff",
+                            "lmp_cost_usd": 0.0,
+                            "lmp_revenue_usd": 0.0,
+                            "interval_settlements": {"0": 0.0},
+                            "metadata": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "savings_vs_baseline": 0.0,
+                                "self_sufficiency": 1.0,
+                                "market_type": "uniform_price",
+                            },
+                        },
+                        "building_1": {
+                            "net_settlement": 0.0,
+                            "total_bought_kwh": 0.0,
+                            "total_sold_kwh": 0.0,
+                            "total_grid_import_kwh": 0.0,
+                            "total_grid_export_kwh": 0.0,
+                            "baseline_grid_import_kwh": 0.0,
+                            "baseline_grid_export_kwh": 0.0,
+                            "peak_grid_import_kw": 0.0,
+                            "baseline_peak_grid_import_kw": 0.0,
+                            "demand_charge_rate": 0.0,
+                            "actual_demand_charge": 0.0,
+                            "baseline_demand_charge": 0.0,
+                            "total_grid_import_cost": 0.0,
+                            "total_grid_export_revenue": 0.0,
+                            "baseline_grid_import_cost": 0.0,
+                            "baseline_grid_export_revenue": 0.0,
+                            "total_community_import_cost": 0.0,
+                            "total_community_export_revenue": 0.0,
+                            "total_community_import_kwh": 0.0,
+                            "total_community_export_kwh": 0.0,
+                            "cost_basis": "tariff",
+                            "lmp_cost_usd": 0.0,
+                            "lmp_revenue_usd": 0.0,
+                            "interval_settlements": {"0": 0.0},
+                            "metadata": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "savings_vs_baseline": 0.0,
+                                "self_sufficiency": 1.0,
+                                "market_type": "uniform_price",
+                            },
+                        },
+                        "building_2": {
+                            "net_settlement": 0.0,
+                            "total_bought_kwh": 0.0,
+                            "total_sold_kwh": 0.0,
+                            "total_grid_import_kwh": 0.0,
+                            "total_grid_export_kwh": 0.0,
+                            "baseline_grid_import_kwh": 0.0,
+                            "baseline_grid_export_kwh": 0.0,
+                            "peak_grid_import_kw": 0.0,
+                            "baseline_peak_grid_import_kw": 0.0,
+                            "demand_charge_rate": 0.0,
+                            "actual_demand_charge": 0.0,
+                            "baseline_demand_charge": 0.0,
+                            "total_grid_import_cost": 0.0,
+                            "total_grid_export_revenue": 0.0,
+                            "baseline_grid_import_cost": 0.0,
+                            "baseline_grid_export_revenue": 0.0,
+                            "total_community_import_cost": 0.0,
+                            "total_community_export_revenue": 0.0,
+                            "total_community_import_kwh": 0.0,
+                            "total_community_export_kwh": 0.0,
+                            "cost_basis": "tariff",
+                            "lmp_cost_usd": 0.0,
+                            "lmp_revenue_usd": 0.0,
+                            "interval_settlements": {"0": 0.0},
+                            "metadata": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "savings_vs_baseline": 0.0,
+                                "self_sufficiency": 1.0,
+                                "market_type": "uniform_price",
+                            },
+                        },
+                    },
+                    "interval_results": [
+                        {
+                            "interval_idx": 0,
+                            "start_timestep": 0,
+                            "end_timestep": 0,
+                            "building_settlements": {
+                                "building_0": 0.0,
+                                "building_1": 0.0,
+                                "building_2": 0.0,
+                            },
+                            "avg_clearing_price": 0.0,
+                            "total_volume_kwh": 0.0,
+                        }
+                    ],
+                    "total_community_volume_kwh": 0.0,
+                    "total_community_revenue": 0.0,
+                    "metadata": {
+                        "num_intervals": 1,
+                        "settlement_interval_timesteps": 1,
+                        "timestep_minutes": 15,
+                        "market_type": "uniform_price",
+                    },
+                }
+
+                per_member = {
+                    "building_0": {
+                        "baseline_grid_bill": 0.0,
+                        "actual_grid_bill": 0.0,
+                        "actual_total_bill": 0.0,
+                        "settlement_savings": 0.0,
+                        "baseline_grid_import_kwh": 0.0,
+                        "baseline_grid_export_kwh": 0.0,
+                        "grid_import_kwh": 0.0,
+                        "grid_export_kwh": 0.0,
+                        "grid_import_cost": 0.0,
+                        "grid_export_revenue": 0.0,
+                        "demand_charge": 0.0,
+                        "community_import_cost": 0.0,
+                        "community_export_revenue": 0.0,
+                        "net_settlement": 0.0,
+                    },
+                    "building_1": {
+                        "baseline_grid_bill": 0.0,
+                        "actual_grid_bill": 0.0,
+                        "actual_total_bill": 0.0,
+                        "settlement_savings": 0.0,
+                        "baseline_grid_import_kwh": 0.0,
+                        "baseline_grid_export_kwh": 0.0,
+                        "grid_import_kwh": 0.0,
+                        "grid_export_kwh": 0.0,
+                        "grid_import_cost": 0.0,
+                        "grid_export_revenue": 0.0,
+                        "demand_charge": 0.0,
+                        "community_import_cost": 0.0,
+                        "community_export_revenue": 0.0,
+                        "net_settlement": 0.0,
+                    },
+                    "building_2": {
+                        "baseline_grid_bill": 0.0,
+                        "actual_grid_bill": 0.0,
+                        "actual_total_bill": 0.0,
+                        "settlement_savings": 0.0,
+                        "baseline_grid_import_kwh": 0.0,
+                        "baseline_grid_export_kwh": 0.0,
+                        "grid_import_kwh": 0.0,
+                        "grid_export_kwh": 0.0,
+                        "grid_import_cost": 0.0,
+                        "grid_export_revenue": 0.0,
+                        "demand_charge": 0.0,
+                        "community_import_cost": 0.0,
+                        "community_export_revenue": 0.0,
+                        "net_settlement": 0.0,
+                    },
+                }
+
                 result_data = {
                     "run_id": "scenario_d_rule_based_42",
                     "scenario_id": "scenario_d",
@@ -451,24 +688,7 @@ def self_test() -> int:
                         "actual_grid_bill": 0.0,
                         "actual_total_bill": 0.0,
                         "total_savings_vs_baseline": 0.0,
-                        "per_member": {
-                            "building_0": {
-                                "baseline_grid_bill": 0.0,
-                                "actual_grid_bill": 0.0,
-                                "actual_total_bill": 0.0,
-                                "settlement_savings": 0.0,
-                                "baseline_grid_import_kwh": 0.0,
-                                "baseline_grid_export_kwh": 0.0,
-                                "grid_import_kwh": 0.0,
-                                "grid_export_kwh": 0.0,
-                                "grid_import_cost": 0.0,
-                                "grid_export_revenue": 0.0,
-                                "demand_charge": 0.0,
-                                "community_import_cost": 0.0,
-                                "community_export_revenue": 0.0,
-                                "net_settlement": 0.0,
-                            }
-                        },
+                        "per_member": per_member,
                     },
                 }
                 manifest_data = {
@@ -489,6 +709,20 @@ def self_test() -> int:
                 run_dir.mkdir(parents=True, exist_ok=True)
                 (run_dir / "result.json").write_text(json.dumps(result_data))
                 (run_dir / "manifest.json").write_text(json.dumps(manifest_data))
+                # Write all required companion artifacts for protected sharing-enabled phases
+                (run_dir / "trajectories.jsonl").write_text('{"timestep": 0}\n')
+                (run_dir / "grid_diagnostics.jsonl").write_text('{"timestep": 0}\n')
+                # Zero-trade market_results.jsonl that passes all contract validations
+                (run_dir / "market_results.jsonl").write_text(
+                    json.dumps(market_data) + "\n"
+                )
+                # Zero-trade settlement_result.json that passes all contract validations
+                (run_dir / "settlement_result.json").write_text(
+                    json.dumps(settlement_data) + "\n"
+                )
+                (run_dir / "pandapower_network.json").write_text("{}")
+                (run_dir / "failure_history.json").write_text("[]")
+                (run_dir / "kpis.json").write_text("{}")
 
             # 13. complete artifact set without receipt fails closed
             cell_dir = output_dir / "scenario_d" / "scenario_d_rule_based_42"

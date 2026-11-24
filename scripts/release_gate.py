@@ -86,6 +86,7 @@ PLAN_SCHEMA_VERSION = 1
 REQUIRED_MAX_STEPS = 168
 REQUIRED_RETRIES = 0
 REQUIRED_PYTHON_VERSION = "3.11.17"
+DEFAULT_EXPERIMENT_MODULE = "experiments.run_experiment"
 
 # Canonical approval records live outside the checkout in this stable root.
 # Tests may override it with a temporary root before creating fixtures.
@@ -99,6 +100,28 @@ CELL_KEYS = frozenset({"scenario_id", "config", "controller", "seed"})
 # uses the ``<prefix>_abs/`` form with an absolute path.
 INPUT_ARTIFACT_PREFIXES = ("config", "rl_policy", "dataset")
 ABS_ARTIFACT_SUFFIX = "_abs"
+
+# Physical artifact files produced per run directory (writer-shaped).
+# These must all be present and included in artifact_hashes for protected
+# sharing-enabled phases (pooltou, lmp, p2p).
+PRODUCED_ARTIFACT_FILES = (
+    "result.json",
+    "manifest.json",
+    "trajectories.jsonl",
+    "grid_diagnostics.jsonl",
+    "market_results.jsonl",
+    "settlement_result.json",
+    "pandapower_network.json",
+    "failure_history.json",
+    "kpis.json",
+)
+# Plot files are also produced but are optional for receipt sealing
+PLOT_ARTIFACT_FILES = (
+    "plots/trajectories.png",
+    "plots/kpis.png",
+    "plots/grid_diagnostics.png",
+    "plots/fairness.png",
+)
 
 
 class GateError(Exception):
@@ -142,6 +165,11 @@ def parse_run_id(run_id: str) -> Optional[tuple[str, str, int]]:
 def run_id_for_cell(cell: dict) -> str:
     """The canonical run id of one plan cell."""
     return f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
+
+
+def invocation_id_for(plan: str, phase: str, subset: str) -> str:
+    """Canonical invocation identity: plan:phase:subset."""
+    return f"{plan}:{phase}:{subset}"
 
 
 # --------------------------------------------------------------------------- #
@@ -413,6 +441,7 @@ def expected_approval_identity(
     max_steps: int = REQUIRED_MAX_STEPS,
     retries: int = REQUIRED_RETRIES,
     python_version: str = REQUIRED_PYTHON_VERSION,
+    experiment_module: str = DEFAULT_EXPERIMENT_MODULE,
 ) -> dict:
     """The one invocation identity an approval must carry (shared by all tools).
 
@@ -433,6 +462,7 @@ def expected_approval_identity(
         "retries": retries,
         "python_version": python_version,
         "environment_lock_sha256": environment_lock_sha256,
+        "experiment_module": experiment_module,
     }
 
 
@@ -506,7 +536,10 @@ def approval_schema_errors(
         )
     )
     if isinstance(payload, dict):
-        allowed = set(bc.APPROVAL_REQUIRED_FIELDS) | {"fallback_approved"}
+        allowed = set(bc.APPROVAL_REQUIRED_FIELDS) | {
+            "fallback_approved",
+            "experiment_module",
+        }
         extra = sorted(set(payload) - allowed)
         if extra:
             errors.append(f"approval has unexpected keys {extra}")
@@ -529,6 +562,9 @@ def approval_schema_errors(
                     f"approval.subset '{subset}' not allowed for plan '{plan}' "
                     f"(allowed: {', '.join(allowed_subsets)})"
                 )
+        # QA gate: experiment_module must be present and match expected module
+        if "experiment_module" not in payload:
+            errors.append("approval.experiment_module is required")
     return errors
 
 
@@ -884,7 +920,7 @@ def artifact_set_from_disk(
     for cell in cells:
         run_id = run_id_for_cell(cell)
         run_dir = Path(output_dir) / cell["scenario_id"] / run_id
-        for name in ("result.json", "manifest.json"):
+        for name in PRODUCED_ARTIFACT_FILES:
             key = f"{cell['scenario_id']}/{run_id}/{name}"
             path = run_dir / name
             if not path.is_file():
@@ -1059,16 +1095,22 @@ def stored_receipt_errors(
 
 
 def expected_artifact_names(cells: list[dict]) -> list[str]:
-    """The exact produced-artifact names required for one inventory."""
+    """The exact produced-artifact names required for one inventory.
+
+    For protected sharing-enabled phases (pooltou, lmp, p2p), this includes
+    all physical artifacts the writer produces. For disabled-sharing phases
+    (tou_solo), settlement_result.json is absent but market_results.jsonl
+    still exists (empty).
+    """
     names: list[str] = []
     for cell in cells:
         run_id = run_id_for_cell(cell)
-        names.extend(
-            [
-                f"{cell['scenario_id']}/{run_id}/result.json",
-                f"{cell['scenario_id']}/{run_id}/manifest.json",
-            ]
-        )
+        base = f"{cell['scenario_id']}/{run_id}"
+        for name in PRODUCED_ARTIFACT_FILES:
+            names.append(f"{base}/{name}")
+        # Plots are optional for receipt sealing (not required)
+        # for name in PLOT_ARTIFACT_FILES:
+        #     names.append(f"{base}/{name}")
     return names
 
 
@@ -1163,6 +1205,7 @@ def receipt_payload(
     artifact_hashes: dict[str, str],
     python_version: str = REQUIRED_PYTHON_VERSION,
     environment_lock_sha256: Optional[str] = None,
+    experiment_module: str = DEFAULT_EXPERIMENT_MODULE,
 ) -> dict:
     """Build one Backend-B-schema receipt without inventing local fields."""
     receipt = {
@@ -1187,6 +1230,7 @@ def receipt_payload(
         "run_ids": list(run_ids),
         "artifact_hashes": dict(artifact_hashes),
         "python_version": python_version,
+        "experiment_module": experiment_module,
     }
     if environment_lock_sha256 is not None:
         receipt["environment_lock_sha256"] = environment_lock_sha256

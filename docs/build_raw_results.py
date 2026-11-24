@@ -111,6 +111,12 @@ def _receipt_hardening_errors(
             f"receipt output_dir {receipt.get('output_dir')!r} != matrix "
             f"{Path(os.path.abspath(matrix_dir))!r}"
         )
+    # Check receipt/approval reviewed_commit matches --reviewed-commit
+    if receipt.get("reviewed_commit") != reviewed_commit:
+        errors.append(
+            f"receipt reviewed_commit {receipt.get('reviewed_commit')!r} != "
+            f"--reviewed-commit {reviewed_commit!r}"
+        )
     return errors
 
 
@@ -134,26 +140,54 @@ def main() -> None:
     args = parser.parse_args()
 
     matrices = [Path(m) if Path(m).is_absolute() else ROOT / m for m in args.matrix]
+    receipt_paths = [
+        Path(r) if Path(r).is_absolute() else ROOT / r for r in args.receipt
+    ]
+
     errors: List[str] = rg.git_gate_errors(REPO, args.reviewed_commit)
     for matrix_dir in matrices:
         if not matrix_dir.is_dir():
             errors.append(f"matrix directory not found: {matrix_dir}")
-    for receipt_arg in args.receipt:
-        receipt_path = Path(receipt_arg)
-        if not receipt_path.is_absolute():
-            receipt_path = REPO / receipt_path
-        # A receipt hardens against every matrix it is claimed to package;
-        # accept it when it binds at least one requested matrix by name.
-        per_matrix = [
-            _receipt_hardening_errors(receipt_path, matrix_dir, args.reviewed_commit)
-            for matrix_dir in matrices
-        ]
-        if all(latest for latest in per_matrix):
-            best = min(per_matrix, key=len)
-            errors.append(
-                f"receipt {receipt_path} does not harden against any requested "
-                f"matrix; first failure: {best[0] if best else 'unknown'}"
-            )
+
+    # (6) Enforce one-to-one receipt-to-matrix mapping:
+    # - Every requested matrix must have exactly one matching receipt
+    # - Every receipt must match exactly one requested matrix
+    # - Reject unused/duplicate receipts
+    # - Bind receipt/approval reviewed_commit to --reviewed-commit
+    if len(matrices) != len(receipt_paths):
+        errors.append(
+            f"one-to-one mapping required: {len(matrices)} matrix(es) but "
+            f"{len(receipt_paths)} receipt(s) provided"
+        )
+    else:
+        # Check each matrix has exactly one matching receipt
+        matrix_matched = [False] * len(matrices)
+        receipt_used = [False] * len(receipt_paths)
+        for i, matrix_dir in enumerate(matrices):
+            matching_receipts = []
+            for j, receipt_path in enumerate(receipt_paths):
+                receipt_errors = _receipt_hardening_errors(
+                    receipt_path, matrix_dir, args.reviewed_commit
+                )
+                if not receipt_errors:
+                    matching_receipts.append(j)
+            if not matching_receipts:
+                errors.append(f"matrix {matrix_dir} has no matching receipt")
+            elif len(matching_receipts) > 1:
+                errors.append(
+                    f"matrix {matrix_dir} matches multiple receipts: "
+                    f"{[str(receipt_paths[j]) for j in matching_receipts]}"
+                )
+            else:
+                matrix_matched[i] = True
+                receipt_used[matching_receipts[0]] = True
+        # Check for unused receipts
+        for j, used in enumerate(receipt_used):
+            if not used:
+                errors.append(
+                    f"receipt {receipt_paths[j]} does not match any requested matrix (unused)"
+                )
+
     if errors:
         print("[build-raw-results] GATE FAILED (nothing written):")
         for error in errors:

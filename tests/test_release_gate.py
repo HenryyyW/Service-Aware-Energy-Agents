@@ -45,6 +45,7 @@ def _approval(**overrides) -> dict:
         "approver": "qa",
         "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": False,
+        "experiment_module": "experiments.run_experiment",
     }
     doc.update(overrides)
     return doc

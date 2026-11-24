@@ -107,7 +107,7 @@ def hardened_subset_errors(
     receipt, load_error = _load_json(receipt_path)
     if load_error:
         return [f"receipt {load_error}"]
-    sup.invocation_id_for(plan, phase, subset)
+    rg.invocation_id_for(plan, phase, subset)
     approval_path = receipt.get("approval_path") if isinstance(receipt, dict) else None
     if not isinstance(approval_path, str) or not approval_path:
         return ["receipt approval_path missing"]
@@ -225,9 +225,22 @@ def merge(
         )
         return 2
 
+    # (7) Determine required subsets from plan document, not CLI subset length
+    # Primary requires main AND d_audit; fallback requires all
+    required_subsets = (
+        list(rg.PRIMARY_SUBSETS) if plan == "primary" else list(rg.FALLBACK_SUBSETS)
+    )
+    # Validate CLI subsets are subset of required
+    for subset in subsets:
+        if subset not in required_subsets:
+            print(
+                f"[merge] REJECTED: subset '{subset}' not in required subsets for plan '{plan}'"
+            )
+            return 2
+
     invocation_states: dict[str, dict] = {}
     invalid = False
-    for subset in subsets:
+    for subset in required_subsets:
         receipt_path = output_dir / "receipts" / f"{subset}.json"
         if not os.path.lexists(receipt_path):
             invocation_states[subset] = {"receipt_state": "missing"}
@@ -275,7 +288,10 @@ def merge(
         if state.get("receipt_state") == "completed"
         and state.get("summary_finished") is True
     )
-    plan_complete = invocations_finished == len(subsets) and invocations_finished > 0
+    # plan_complete=true only when ALL required subsets are finished
+    plan_complete = (
+        invocations_finished == len(required_subsets) and invocations_finished > 0
+    )
     aggregate = {
         "schema_version": 1,
         "output_dir": str(output_dir),
@@ -283,7 +299,7 @@ def merge(
         "run_plan_id": plan_doc.get("plan_id"),
         "plan": plan,
         "phase": phase,
-        "expected_subsets": list(subsets),
+        "expected_subsets": required_subsets,
         "reviewed_commit": reviewed_commit,
         "invocation_states": invocation_states,
         "invocations_finished": invocations_finished,
@@ -302,7 +318,7 @@ def merge(
     rg.atomic_write_json(output_dir / "merge_summary.json", aggregate)
     print(
         f"[merge] wrote merge_status.json/merge_summary.json: "
-        f"invocations_finished={invocations_finished}/{len(subsets)} "
+        f"invocations_finished={invocations_finished}/{len(required_subsets)} "
         f"plan_complete={plan_complete}"
     )
     return 0
@@ -353,7 +369,7 @@ def self_test() -> int:
             def _write_valid_artifacts(
                 run_dir: Path, commit: str, scenario_id: str, controller: str, seed: int
             ):
-                """Write writer-shaped contract-valid result.json and manifest.json."""
+                """Write writer-shaped contract-valid result.json, manifest.json, and all required companion artifacts."""
                 import hashlib
 
                 config_payload = b"scenario: d"
@@ -400,7 +416,39 @@ def self_test() -> int:
                                 "community_import_cost": 0.0,
                                 "community_export_revenue": 0.0,
                                 "net_settlement": 0.0,
-                            }
+                            },
+                            "building_1": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "settlement_savings": 0.0,
+                                "baseline_grid_import_kwh": 0.0,
+                                "baseline_grid_export_kwh": 0.0,
+                                "grid_import_kwh": 0.0,
+                                "grid_export_kwh": 0.0,
+                                "grid_import_cost": 0.0,
+                                "grid_export_revenue": 0.0,
+                                "demand_charge": 0.0,
+                                "community_import_cost": 0.0,
+                                "community_export_revenue": 0.0,
+                                "net_settlement": 0.0,
+                            },
+                            "building_2": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "settlement_savings": 0.0,
+                                "baseline_grid_import_kwh": 0.0,
+                                "baseline_grid_export_kwh": 0.0,
+                                "grid_import_kwh": 0.0,
+                                "grid_export_kwh": 0.0,
+                                "grid_import_cost": 0.0,
+                                "grid_export_revenue": 0.0,
+                                "demand_charge": 0.0,
+                                "community_import_cost": 0.0,
+                                "community_export_revenue": 0.0,
+                                "net_settlement": 0.0,
+                            },
                         },
                     },
                 }
@@ -422,6 +470,190 @@ def self_test() -> int:
                 run_dir.mkdir(parents=True, exist_ok=True)
                 (run_dir / "result.json").write_text(json.dumps(result_data))
                 (run_dir / "manifest.json").write_text(json.dumps(manifest_data))
+                # Write all required companion artifacts for protected sharing-enabled phases
+                (run_dir / "trajectories.jsonl").write_text('{"timestep": 0}\n')
+                (run_dir / "grid_diagnostics.jsonl").write_text('{"timestep": 0}\n')
+                # Zero-trade market_results.jsonl that passes all contract validations
+                market_data = {
+                    "timestep": 0,
+                    "market_type": "uniform_price",
+                    "clearing_price": 0.0,
+                    "trades": {"building_0": 0.0, "building_1": 0.0, "building_2": 0.0},
+                    "settlements": {
+                        "building_0": 0.0,
+                        "building_1": 0.0,
+                        "building_2": 0.0,
+                    },
+                    "total_volume_kwh": 0.0,
+                    "external_grid": {
+                        "residual_pool_semantics": "unmatched_p2p_energy_remains_on_grid",
+                        "members": {
+                            "building_0": {
+                                "baseline_import_kw": 0.0,
+                                "baseline_export_kw": 0.0,
+                                "matched_p2p_import_kw": 0.0,
+                                "matched_p2p_export_kw": 0.0,
+                                "grid_import_kw": 0.0,
+                                "grid_export_kw": 0.0,
+                            },
+                            "building_1": {
+                                "baseline_import_kw": 0.0,
+                                "baseline_export_kw": 0.0,
+                                "matched_p2p_import_kw": 0.0,
+                                "matched_p2p_export_kw": 0.0,
+                                "grid_import_kw": 0.0,
+                                "grid_export_kw": 0.0,
+                            },
+                            "building_2": {
+                                "baseline_import_kw": 0.0,
+                                "baseline_export_kw": 0.0,
+                                "matched_p2p_import_kw": 0.0,
+                                "matched_p2p_export_kw": 0.0,
+                                "grid_import_kw": 0.0,
+                                "grid_export_kw": 0.0,
+                            },
+                        },
+                        "residual_pool_kwh": 0.0,
+                    },
+                }
+                (run_dir / "market_results.jsonl").write_text(
+                    json.dumps(market_data) + "\n"
+                )
+                # Zero-trade settlement_result.json that passes all contract validations
+                settlement_data = {
+                    "building_settlements": {
+                        "building_0": {
+                            "net_settlement": 0.0,
+                            "total_bought_kwh": 0.0,
+                            "total_sold_kwh": 0.0,
+                            "total_grid_import_kwh": 0.0,
+                            "total_grid_export_kwh": 0.0,
+                            "baseline_grid_import_kwh": 0.0,
+                            "baseline_grid_export_kwh": 0.0,
+                            "peak_grid_import_kw": 0.0,
+                            "baseline_peak_grid_import_kw": 0.0,
+                            "demand_charge_rate": 0.0,
+                            "actual_demand_charge": 0.0,
+                            "baseline_demand_charge": 0.0,
+                            "total_grid_import_cost": 0.0,
+                            "total_grid_export_revenue": 0.0,
+                            "baseline_grid_import_cost": 0.0,
+                            "baseline_grid_export_revenue": 0.0,
+                            "total_community_import_cost": 0.0,
+                            "total_community_export_revenue": 0.0,
+                            "total_community_import_kwh": 0.0,
+                            "total_community_export_kwh": 0.0,
+                            "cost_basis": "tariff",
+                            "lmp_cost_usd": 0.0,
+                            "lmp_revenue_usd": 0.0,
+                            "interval_settlements": {"0": 0.0},
+                            "metadata": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "savings_vs_baseline": 0.0,
+                                "self_sufficiency": 1.0,
+                                "market_type": "uniform_price",
+                            },
+                        },
+                        "building_1": {
+                            "net_settlement": 0.0,
+                            "total_bought_kwh": 0.0,
+                            "total_sold_kwh": 0.0,
+                            "total_grid_import_kwh": 0.0,
+                            "total_grid_export_kwh": 0.0,
+                            "baseline_grid_import_kwh": 0.0,
+                            "baseline_grid_export_kwh": 0.0,
+                            "peak_grid_import_kw": 0.0,
+                            "baseline_peak_grid_import_kw": 0.0,
+                            "demand_charge_rate": 0.0,
+                            "actual_demand_charge": 0.0,
+                            "baseline_demand_charge": 0.0,
+                            "total_grid_import_cost": 0.0,
+                            "total_grid_export_revenue": 0.0,
+                            "baseline_grid_import_cost": 0.0,
+                            "baseline_grid_export_revenue": 0.0,
+                            "total_community_import_cost": 0.0,
+                            "total_community_export_revenue": 0.0,
+                            "total_community_import_kwh": 0.0,
+                            "total_community_export_kwh": 0.0,
+                            "cost_basis": "tariff",
+                            "lmp_cost_usd": 0.0,
+                            "lmp_revenue_usd": 0.0,
+                            "interval_settlements": {"0": 0.0},
+                            "metadata": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "savings_vs_baseline": 0.0,
+                                "self_sufficiency": 1.0,
+                                "market_type": "uniform_price",
+                            },
+                        },
+                        "building_2": {
+                            "net_settlement": 0.0,
+                            "total_bought_kwh": 0.0,
+                            "total_sold_kwh": 0.0,
+                            "total_grid_import_kwh": 0.0,
+                            "total_grid_export_kwh": 0.0,
+                            "baseline_grid_import_kwh": 0.0,
+                            "baseline_grid_export_kwh": 0.0,
+                            "peak_grid_import_kw": 0.0,
+                            "baseline_peak_grid_import_kw": 0.0,
+                            "demand_charge_rate": 0.0,
+                            "actual_demand_charge": 0.0,
+                            "baseline_demand_charge": 0.0,
+                            "total_grid_import_cost": 0.0,
+                            "total_grid_export_revenue": 0.0,
+                            "baseline_grid_import_cost": 0.0,
+                            "baseline_grid_export_revenue": 0.0,
+                            "total_community_import_cost": 0.0,
+                            "total_community_export_revenue": 0.0,
+                            "total_community_import_kwh": 0.0,
+                            "total_community_export_kwh": 0.0,
+                            "cost_basis": "tariff",
+                            "lmp_cost_usd": 0.0,
+                            "lmp_revenue_usd": 0.0,
+                            "interval_settlements": {"0": 0.0},
+                            "metadata": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "savings_vs_baseline": 0.0,
+                                "self_sufficiency": 1.0,
+                                "market_type": "uniform_price",
+                            },
+                        },
+                    },
+                    "interval_results": [
+                        {
+                            "interval_idx": 0,
+                            "start_timestep": 0,
+                            "end_timestep": 0,
+                            "building_settlements": {
+                                "building_0": 0.0,
+                                "building_1": 0.0,
+                                "building_2": 0.0,
+                            },
+                            "avg_clearing_price": 0.0,
+                            "total_volume_kwh": 0.0,
+                        }
+                    ],
+                    "total_community_volume_kwh": 0.0,
+                    "total_community_revenue": 0.0,
+                    "metadata": {
+                        "num_intervals": 1,
+                        "settlement_interval_timesteps": 1,
+                        "timestep_minutes": 15,
+                        "market_type": "uniform_price",
+                    },
+                }
+                (run_dir / "settlement_result.json").write_text(
+                    json.dumps(settlement_data) + "\n"
+                )
+                (run_dir / "pandapower_network.json").write_text("{}")
+                (run_dir / "failure_history.json").write_text("[]")
+                (run_dir / "kpis.json").write_text("{}")
 
             def make_invocation(subset: str, cell: tuple[str, str, str, int]) -> Path:
                 scenario_id, config, controller, seed = cell

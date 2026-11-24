@@ -33,99 +33,23 @@ import pytest
 
 from scripts import run_benchmark_supervisor as sup
 
-FAKE_MODULE = """\
-import argparse, json, pathlib, hashlib, subprocess, sys
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--config")
-parser.add_argument("--controller")
-parser.add_argument("--seed", type=int)
-parser.add_argument("--run-id")
-parser.add_argument("--output-dir")
-parser.add_argument("--max-steps", type=int, default=None)
-parser.add_argument("--regime", default=None)
-parser.add_argument("--rl-policy", default=None)
-parser.add_argument("--llm-backend", default=None)
-parser.add_argument("--llm-model", default=None)
-args, _unknown = parser.parse_known_args()
-run_dir = pathlib.Path(args.output_dir) / pathlib.Path(args.config).stem / args.run_id
-run_dir.mkdir(parents=True, exist_ok=True)
+def _write_fake_module(fake_dir: Path) -> None:
+    """Write a fake experiment module by copying the working test module."""
+    import shutil
 
-# Capture release provenance once, mirror into both result.json and manifest.json
-config_payload = b"scenario: d"  # simplified for test
-scenario_config_sha256 = hashlib.sha256(config_payload).hexdigest()
-try:
-    git_commit = subprocess.run(
-        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10
-    ).stdout.strip() or "a" * 40
-except Exception:
-    git_commit = "a" * 40
+    # Copy the working fake module from the test file
+    source = Path(__file__).parent / "test_fake_module.py"
+    shutil.copy2(source, fake_dir / "fake_experiment.py")
 
-pricing_regime = args.regime or "pool_tou"
-cost_basis = "tariff" if pricing_regime in ("pool_tou", "tou_solo", "p2p") else "lmp"
 
-provenance = {
-    "scenario_config_sha256": scenario_config_sha256,
-    "git_commit": git_commit,
-    "git_dirty": False,
-}
+def _write_fake_module(fake_dir: Path) -> None:
+    """Write a fake experiment module by copying the working test module."""
+    import shutil
 
-result_data = {
-    "run_id": args.run_id,
-    "scenario_id": pathlib.Path(args.config).stem,
-    "controller_type": args.controller,
-    "controller_config": {},
-    "status": "completed",
-    "random_seed": args.seed,
-    "start_time": "2026-11-23T00:00:00+00:00",
-    "end_time": "2026-11-23T00:30:00+00:00",
-    "scenario_config_sha256": scenario_config_sha256,
-    "git_commit": git_commit,
-    "pricing_regime": pricing_regime,
-    "cost_basis": cost_basis,
-    "energy": {"total_cost": 1.0},
-    "service": {},
-    "grid": {},
-    "agent": {},
-    "energy_sharing": {
-        "market_type": "uniform_price",
-        "timestep_minutes": 15,
-        "total_community_volume_kwh": 0.0,
-        "total_community_revenue": 0.0,
-        "baseline_grid_bill": 0.0,
-        "actual_grid_bill": 0.0,
-        "actual_total_bill": 0.0,
-        "total_savings_vs_baseline": 0.0,
-        "per_member": {"building_0": {
-            "baseline_grid_bill": 0.0, "actual_grid_bill": 0.0,
-            "actual_total_bill": 0.0, "settlement_savings": 0.0,
-            "baseline_grid_import_kwh": 0.0, "baseline_grid_export_kwh": 0.0,
-            "grid_import_kwh": 0.0, "grid_export_kwh": 0.0,
-            "grid_import_cost": 0.0, "grid_export_revenue": 0.0,
-            "demand_charge": 0.0, "community_import_cost": 0.0,
-            "community_export_revenue": 0.0, "net_settlement": 0.0
-        }}
-    },
-}
-(run_dir / "result.json").write_text(json.dumps(result_data))
-
-manifest_data = {
-    "run_id": args.run_id,
-    "scenario_id": pathlib.Path(args.config).stem,
-    "controller": {"type": args.controller},
-    "random_seed": args.seed,
-    "scenario_config_sha256": scenario_config_sha256,
-    "git_commit": git_commit,
-    "git_dirty": False,
-    "python": "3.11.17",
-    "packages": {"numpy": "1.26.0"},
-    "timestep_minutes": 15,
-    "history_steps": 168,
-    "pricing_regime": pricing_regime,
-    "cost_basis": cost_basis,
-}
-(run_dir / "manifest.json").write_text(json.dumps(manifest_data))
-"""
+    # Copy the working fake module from the test file (in repo root)
+    source = Path(__file__).resolve().parents[1] / "test_fake_module.py"
+    shutil.copy2(source, fake_dir / "fake_experiment.py")
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -199,7 +123,9 @@ def _fixture(tmp_path: Path) -> dict:
         }
     ]
     inventory_sha = hashlib.sha256(
-        json.dumps(inventory_cells, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        json.dumps(inventory_cells, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8"
+        )
     ).hexdigest()
     approval.write_text(
         json.dumps(
@@ -221,13 +147,14 @@ def _fixture(tmp_path: Path) -> dict:
                 "approver": "e2e",
                 "approved_at": datetime.now(timezone.utc).isoformat(),
                 "fallback_approved": False,
+                "experiment_module": "fake_experiment",
             },
             indent=2,
         )
     )
     fake_dir = tmp_path / "fake_module"
     fake_dir.mkdir()
-    (fake_dir / "fake_experiment.py").write_text(FAKE_MODULE)
+    _write_fake_module(fake_dir)
     return {
         "repo": repo,
         "commit": commit,
@@ -288,6 +215,7 @@ def fx(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(sup, "REPO", fixture["repo"])
     # Override APPROVAL_ROOT for the test
     import scripts.release_gate as rg
+
     monkeypatch.setattr(rg, "APPROVAL_ROOT", fixture["approval_root"])
     existing = os.environ.get("PYTHONPATH", "")
     monkeypatch.setenv(
