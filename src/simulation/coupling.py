@@ -1,6 +1,7 @@
 """Coupling module for CityLearn-pandapower co-simulation."""
 
 from typing import Optional, List, Dict, Any, Tuple
+import copy
 import numpy as np
 from dataclasses import dataclass
 from datetime import datetime
@@ -53,6 +54,7 @@ class CoSimulationStepResult:
 
     timestep: int
     citylearn_result: SimulationStepResult
+    raw_observations: Dict[str, Any]
     grid_diagnostics: DiagnosticReport
     power_flow_converged: bool
     combined_violations: List[str]
@@ -166,6 +168,7 @@ class SimulationCoupler:
         """Execute one co-simulation step."""
         # Step CityLearn
         observations, cl_result = self.citylearn.step(requested_actions)
+        raw_observations = copy.deepcopy(cl_result.observations)
 
         # Apply failure injection at the START of the timestep
         failure_events = self.failure_injector.step(self.current_timestep)
@@ -706,6 +709,7 @@ class SimulationCoupler:
         cosim_result = CoSimulationStepResult(
             timestep=self.current_timestep,
             citylearn_result=cl_result,
+            raw_observations=raw_observations,
             grid_diagnostics=grid_diagnostics,
             power_flow_converged=power_flow_converged,
             combined_violations=combined_violations,
@@ -1422,6 +1426,7 @@ class SimulationCoupler:
                     a.model_dump() for a in h.citylearn_result.applied_actions.actions
                 ],
                 "observations": h.citylearn_result.observations,
+                "raw_observations": h.raw_observations,
                 "rewards": h.citylearn_result.rewards,
                 "costs": h.citylearn_result.costs,
                 "constraint_violations": h.citylearn_result.constraint_violations,

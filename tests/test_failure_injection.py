@@ -1,5 +1,8 @@
 """Tests for failure injection in Scenario E."""
 
+import json
+import math
+
 import pytest
 from datetime import datetime
 
@@ -421,6 +424,92 @@ class TestFailureInjectionIntegration:
         assert (
             obs_during[sensor_key] != obs_during[sensor_key]
         ), f"Sensor {sensor_key} should be NaN during failure"  # NaN check
+
+    def test_raw_observations_preserved_distinct_from_delivered(
+        self, scenario_config_with_failures, tmp_path
+    ):
+        """Raw pre-injection observations stay finite and distinct from delivered values."""
+        from src.schemas.action import RequestedActions
+
+        coupler = SimulationCoupler(
+            scenario_config_with_failures, data_dir=str(tmp_path)
+        )
+        coupler.reset()
+        sensor_key = "building_0_net_electricity_consumption"
+
+        results = {}
+        for t in range(97):
+            results[t] = coupler.step(RequestedActions(timestep=t, actions=[]))
+
+        clean = results[95]
+        failed = results[96]
+
+        assert clean.timestep == 95
+        assert clean.raw_observations is not clean.citylearn_result.observations
+        assert math.isfinite(clean.raw_observations[sensor_key])
+        assert math.isfinite(clean.citylearn_result.observations[sensor_key])
+        assert clean.raw_observations[sensor_key] == pytest.approx(
+            clean.citylearn_result.observations[sensor_key]
+        )
+
+        assert failed.timestep == 96
+        assert failed.raw_observations is not failed.citylearn_result.observations
+        assert math.isfinite(failed.raw_observations[sensor_key])
+        assert math.isnan(failed.citylearn_result.observations[sensor_key])
+        assert failed.raw_observations[sensor_key] != (
+            failed.citylearn_result.observations[sensor_key]
+        )
+
+        # The raw snapshot must not be altered by the failure mutation.
+        assert math.isfinite(results[95].raw_observations[sensor_key])
+
+    def test_export_results_includes_raw_and_delivered_observations(
+        self, scenario_config_with_failures, tmp_path
+    ):
+        """The real export path binds raw and delivered observations to both timesteps."""
+        from src.schemas.action import RequestedActions
+
+        coupler = SimulationCoupler(
+            scenario_config_with_failures, data_dir=str(tmp_path)
+        )
+        coupler.reset()
+        for t in range(97):
+            coupler.step(RequestedActions(timestep=t, actions=[]))
+
+        output_dir = tmp_path / "export"
+        coupler.export_results(str(output_dir))
+
+        with open(output_dir / "trajectories.jsonl", encoding="utf-8") as f:
+            trajectories = [json.loads(line) for line in f]
+
+        assert len(trajectories) == 97
+        effective_timestep = (
+            scenario_config_with_failures.effective_timestep_minutes
+            or scenario_config_with_failures.timestep_minutes
+        )
+        for expected_timestep, trajectory in enumerate(trajectories):
+            assert trajectory["timestep"] == expected_timestep
+            assert trajectory["timestamp_minutes"] == (
+                expected_timestep * effective_timestep
+            )
+            assert "raw_observations" in trajectory
+            assert "observations" in trajectory
+            json.dumps(trajectory)
+
+        sensor_key = "building_0_net_electricity_consumption"
+        clean = trajectories[95]
+        failed = trajectories[96]
+
+        assert clean["timestamp_minutes"] == 95 * effective_timestep
+        assert math.isfinite(clean["raw_observations"][sensor_key])
+        assert math.isfinite(clean["observations"][sensor_key])
+
+        assert failed["timestamp_minutes"] == 96 * effective_timestep
+        assert math.isfinite(failed["raw_observations"][sensor_key])
+        assert math.isnan(failed["observations"][sensor_key])
+        assert failed["raw_observations"][sensor_key] != (
+            failed["observations"][sensor_key]
+        )
 
     def test_sensor_failure_diagnostic_delta_verifiable(
         self, scenario_config_with_failures, tmp_path
