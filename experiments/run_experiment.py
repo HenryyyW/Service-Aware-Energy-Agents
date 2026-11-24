@@ -1002,6 +1002,7 @@ class ExperimentRunner:
         result_dict["end_time"] = result.end_time.isoformat() if result.end_time else ""
         result_dict["scenario_config_sha256"] = provenance["scenario_config_sha256"]
         result_dict["git_commit"] = provenance["git_commit"]
+        result_dict["git_dirty"] = provenance["git_dirty"]
         # Pricing regime bookkeeping (phase 2 M1); absent for phase 1 runs.
         if self.pricing_regime is not None:
             result_dict["pricing_regime"] = self.pricing_regime

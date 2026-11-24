@@ -55,15 +55,6 @@ except ImportError:  # direct script execution
 
 REPO = Path(__file__).resolve().parents[1]
 REQUIRED_RESULT_BLOCKS = ("energy", "service", "grid", "agent")
-REQUIRED_MANIFEST_KEYS = (
-    "run_id",
-    "scenario_id",
-    "controller",
-    "random_seed",
-    "scenario_config_sha256",
-    "git_commit",
-    "git_dirty",
-)
 MEMBER_KEYS = ("member_id", "building_id", "id")
 
 
@@ -96,63 +87,18 @@ def runtime_members(result: dict) -> list[str]:
     return []
 
 
-def result_shape_errors(result: dict, cell: dict, manifest: dict) -> list[str]:
+def result_shape_errors(result: dict) -> list[str]:
+    """Check operational result blocks not owned by the release contract.
+
+    Release identity, root regime bookkeeping and manifest/result agreement
+    are delegated to ``scripts.release_gate.release_artifact_errors`` and the
+    authoritative contract in ``src.benchmark_contract``.
+    """
     errors: list[str] = []
-    run_id = f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
+    run_id = result.get("run_id", "<unknown>")
     for key in REQUIRED_RESULT_BLOCKS:
         if not isinstance(result.get(key), dict):
             errors.append(f"{run_id}: result.{key} must be an object")
-    if result.get("run_id") != run_id:
-        errors.append(f"{run_id}: result.run_id {result.get('run_id')!r} != {run_id!r}")
-    if result.get("scenario_id") != cell["scenario_id"]:
-        errors.append(
-            f"{run_id}: result.scenario_id {result.get('scenario_id')!r} != "
-            f"{cell['scenario_id']!r}"
-        )
-    if result.get("random_seed") != cell["seed"]:
-        errors.append(
-            f"{run_id}: result.random_seed {result.get('random_seed')!r} != "
-            f"{cell['seed']!r}"
-        )
-    if not isinstance(result.get("status"), str) or not result.get("status"):
-        errors.append(f"{run_id}: result.status must be a non-empty string")
-    # Root-level regime bookkeeping only. ``energy.cost_basis`` is a real
-    # runtime EnergyMetrics field, so only ``pricing_regime`` (and a nested
-    # ``cost_basis`` outside the energy block) indicates stale bookkeeping.
-    for block in REQUIRED_RESULT_BLOCKS + ("energy_sharing",):
-        payload = result.get(block)
-        if not isinstance(payload, dict):
-            continue
-        if "pricing_regime" in payload:
-            errors.append(
-                f"{run_id}: result.{block}.pricing_regime is nested; "
-                f"pricing_regime must be at the result root"
-            )
-        if block != "energy" and "cost_basis" in payload:
-            errors.append(
-                f"{run_id}: result.{block}.cost_basis is nested; "
-                f"cost_basis must be at the result root"
-            )
-    manifest_regime = manifest.get("pricing_regime")
-    if manifest_regime is not None:
-        if result.get("pricing_regime") != manifest_regime:
-            errors.append(
-                f"{run_id}: result.pricing_regime {result.get('pricing_regime')!r} "
-                f"!= manifest {manifest_regime!r}"
-            )
-        if result.get("cost_basis") != manifest.get("cost_basis"):
-            errors.append(
-                f"{run_id}: result.cost_basis {result.get('cost_basis')!r} != "
-                f"manifest {manifest.get('cost_basis')!r}"
-            )
-    if (
-        cell.get("regime") is not None
-        and result.get("pricing_regime") != cell["regime"]
-    ):
-        errors.append(
-            f"{run_id}: plan regime {cell['regime']!r} != result "
-            f"{result.get('pricing_regime')!r}"
-        )
     return errors
 
 
@@ -241,28 +187,18 @@ def verify(
         if not isinstance(result, dict) or not isinstance(manifest, dict):
             errors.append(f"{run_id}: result.json/manifest.json must be JSON objects")
             continue
-        missing = [key for key in REQUIRED_MANIFEST_KEYS if key not in manifest]
-        if missing:
-            errors.append(f"{run_id}: manifest missing keys {missing}")
-        if manifest.get("run_id") != run_id:
-            errors.append(
-                f"{run_id}: manifest.run_id {manifest.get('run_id')!r} != {run_id!r}"
+        errors.extend(result_shape_errors(result))
+        errors.extend(
+            f"{run_id}: {error}"
+            for error in rg.release_artifact_errors(
+                run_dir,
+                expected_commit=reviewed_commit,
+                expected_pricing_regime=rg.PHASE_REGIMES[phase],
+                expected_run_id=run_id,
+                expected_scenario_id=cell["scenario_id"],
+                expected_random_seed=cell["seed"],
             )
-        if manifest.get("scenario_id") != cell["scenario_id"]:
-            errors.append(f"{run_id}: manifest.scenario_id mismatch")
-        if manifest.get("random_seed") != cell["seed"]:
-            errors.append(f"{run_id}: manifest.random_seed mismatch")
-        if manifest.get("git_commit") != reviewed_commit:
-            errors.append(
-                f"{run_id}: manifest.git_commit {manifest.get('git_commit')!r} != "
-                f"reviewed {reviewed_commit!r}"
-            )
-        if manifest.get("git_dirty") is not False:
-            errors.append(
-                f"{run_id}: manifest.git_dirty {manifest.get('git_dirty')!r} is not "
-                f"false (a release run must be produced from a clean tree)"
-            )
-        errors.extend(result_shape_errors(result, cell, manifest))
+        )
         if require_trajectories:
             traj = run_dir / "trajectories.jsonl"
             if not traj.is_file() or traj.stat().st_size == 0:
@@ -337,28 +273,56 @@ def _write_plan(repo: Path, commit: str, cell: dict) -> Path:
     return plan
 
 
-def _runtime_result(cell: dict, *, nested_regime: bool = False) -> dict:
+def _runtime_result(cell: dict, commit: str, *, nested_regime: bool = False) -> dict:
     run_id = f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
     members = [f"building_{i}" for i in range(5)]
     result = {
         "run_id": run_id,
         "scenario_id": cell["scenario_id"],
         "controller_type": cell["controller"],
+        "controller_config": {"type": cell["controller"]},
         "status": "completed",
         "random_seed": cell["seed"],
         "start_time": "2026-11-23T00:00:00+00:00",
         "end_time": "2026-11-23T00:30:00+00:00",
+        "scenario_config_sha256": "0" * 64,
+        "git_commit": commit,
         "energy": {"total_cost": 10.0, "cost_basis": "tariff"},
         "service": {"ev_completion_rate": 1.0},
         "grid": {"voltage_violations_count": 0},
         "agent": {},
         "energy_sharing": {
             "market_type": "uniform_price",
-            "per_member": {member: {"actual_total_bill": 1.0} for member in members},
+            "timestep_minutes": 60,
+            "total_community_volume_kwh": 0.0,
+            "total_community_revenue": 0.0,
+            "baseline_grid_bill": 5.0,
+            "actual_grid_bill": 5.0,
+            "actual_total_bill": 5.0,
+            "total_savings_vs_baseline": 0.0,
+            "per_member": {
+                member: {
+                    "baseline_grid_bill": 1.0,
+                    "actual_grid_bill": 1.0,
+                    "actual_total_bill": 1.0,
+                    "settlement_savings": 0.0,
+                    "baseline_grid_import_kwh": 1.0,
+                    "baseline_grid_export_kwh": 0.0,
+                    "grid_import_kwh": 1.0,
+                    "grid_export_kwh": 0.0,
+                    "grid_import_cost": 1.0,
+                    "grid_export_revenue": 0.0,
+                    "demand_charge": 0.0,
+                    "community_import_cost": 0.0,
+                    "community_export_revenue": 0.0,
+                    "net_settlement": 0.0,
+                }
+                for member in members
+            },
         },
     }
     if nested_regime:
-        result["energy"]["pricing_regime"] = "pool_tou"
+        result["energy_sharing"]["pricing_regime"] = "pool_tou"
     else:
         result["pricing_regime"] = "pool_tou"
         result["cost_basis"] = "tariff"
@@ -411,7 +375,7 @@ def self_test() -> int:
         run_id = "scenario_d_rule_based_42"
         run_dir = matrix / "scenario_d" / run_id
         run_dir.mkdir(parents=True)
-        (run_dir / "result.json").write_text(json.dumps(_runtime_result(cell)))
+        (run_dir / "result.json").write_text(json.dumps(_runtime_result(cell, commit)))
         (run_dir / "manifest.json").write_text(
             json.dumps(_runtime_manifest(cell, commit))
         )
@@ -451,7 +415,9 @@ def self_test() -> int:
         # Nested regime bookkeeping is a fixture/validator failure.
         result_path = run_dir / "result.json"
         good_result = json.loads(result_path.read_text())
-        result_path.write_text(json.dumps(_runtime_result(cell, nested_regime=True)))
+        result_path.write_text(
+            json.dumps(_runtime_result(cell, commit, nested_regime=True))
+        )
         check(
             "nested pricing_regime rejected (root required)",
             any("must be at the result root" in e for e in run()),

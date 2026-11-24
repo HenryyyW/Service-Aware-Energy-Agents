@@ -46,15 +46,6 @@ except ImportError:  # direct script execution
     import release_gate as rg  # type: ignore
 
 REPO = Path(__file__).resolve().parents[1]
-REQUIRED_MANIFEST_KEYS = (
-    "run_id",
-    "scenario_id",
-    "controller",
-    "random_seed",
-    "scenario_config_sha256",
-    "git_commit",
-    "git_dirty",
-)
 
 
 def _load_json(path: Path) -> tuple[Optional[object], Optional[str]]:
@@ -71,36 +62,23 @@ def run_dirs(matrix: Path) -> list[Path]:
 
 
 def manifest_errors(run_dir: Path, reviewed_commit: str) -> list[str]:
+    """Validate one writer-shaped result/manifest through the shared contract.
+
+    The function name is retained for callers that use this operational
+    verifier, but release identity is no longer duplicated locally.  The
+    authoritative checks live in ``scripts.release_gate.release_artifact_errors``
+    and ``src.benchmark_contract``.
+    """
     errors: list[str] = []
     label = run_dir.name
     result_path = run_dir / "result.json"
     if not result_path.is_file() or result_path.stat().st_size == 0:
         errors.append(f"{label}: result.json missing or empty")
-    manifest, load_error = _load_json(run_dir / "manifest.json")
-    if load_error:
-        return errors + [f"{label}: {load_error}"]
-    if not isinstance(manifest, dict):
-        return errors + [f"{label}: manifest.json is not a JSON object"]
-    missing = [key for key in REQUIRED_MANIFEST_KEYS if key not in manifest]
-    if missing:
-        errors.append(f"{label}: manifest missing keys {missing}")
-    if manifest.get("run_id") != label:
-        errors.append(
-            f"{label}: manifest.run_id {manifest.get('run_id')!r} != directory "
-            f"{label!r}"
-        )
-    digest = manifest.get("scenario_config_sha256")
-    if not rg.SHA256_RE.match(str(digest)):
-        errors.append(f"{label}: manifest.scenario_config_sha256 is not 64-hex")
-    if manifest.get("git_commit") != reviewed_commit:
-        errors.append(
-            f"{label}: manifest.git_commit {manifest.get('git_commit')!r} != "
-            f"reviewed {reviewed_commit!r}"
-        )
-    if manifest.get("git_dirty") is not False:
-        errors.append(
-            f"{label}: manifest.git_dirty {manifest.get('git_dirty')!r} is not false"
-        )
+    contract_errors = rg.release_artifact_errors(
+        run_dir,
+        expected_commit=reviewed_commit,
+    )
+    errors.extend(f"{label}: {error}" for error in contract_errors)
     return errors
 
 
