@@ -89,6 +89,9 @@ APPROVAL_REQUIRED_FIELDS = (
     "environment_lock_sha256",
     "approver",
     "approved_at",
+    "experiment_module",
+    "input_bindings",
+    "fallback_approved",
 )
 
 RECEIPT_REQUIRED_FIELDS = (
@@ -112,6 +115,10 @@ RECEIPT_REQUIRED_FIELDS = (
     "completed_at",
     "run_ids",
     "artifact_hashes",
+    "python_version",
+    "environment_lock_sha256",
+    "experiment_module",
+    "input_bindings",
 )
 
 _HEX_40 = re.compile(r"^[0-9a-f]{40}$")
@@ -210,6 +217,100 @@ def _canonical_path(value: Any, field: str) -> Tuple[Optional[str], List[str]]:
     return canonical, []
 
 
+def _safe_sorted(values: Iterable[Any]) -> List[Any]:
+    """Sort malformed mixed-type names without raising a TypeError."""
+
+    return sorted(values, key=lambda value: (type(value).__name__, repr(value)))
+
+
+def _unexpected_key_errors(
+    payload: Mapping[Any, Any], allowed: Iterable[str], label: str
+) -> List[str]:
+    """Return a stable error for every key outside an exact schema."""
+
+    allowed_set = set(allowed)
+    extra = [key for key in payload.keys() if key not in allowed_set]
+    if not extra:
+        return []
+    return [f"{label} has unexpected keys: {_safe_sorted(extra)}"]
+
+
+def _input_binding_errors(bindings: Any, field: str) -> List[str]:
+    """Validate the exact ``{path, sha256}`` launch-input binding shape."""
+
+    errors: List[str] = []
+    if not isinstance(bindings, Mapping):
+        return [f"{field} must be an object"]
+    if not bindings:
+        return [f"{field} must be a non-empty object"]
+
+    allowed = {"path", "sha256"}
+    for key, binding in bindings.items():
+        if not isinstance(key, str) or not key.strip():
+            errors.append(f"{field} keys must be non-empty strings")
+            continue
+        prefix = f"{field}.{key}"
+        if not isinstance(binding, Mapping):
+            errors.append(f"{prefix} must be an object")
+            continue
+        missing = allowed - set(binding.keys())
+        extra = [name for name in binding.keys() if name not in allowed]
+        if missing or extra:
+            errors.append(f"{prefix} must contain exactly path and sha256")
+        _, path_errors = _canonical_path(binding.get("path"), f"{prefix}.path")
+        errors.extend(path_errors)
+        errors.extend(
+            _identity_errors(binding.get("sha256"), f"{prefix}.sha256", digest=True)
+        )
+    return errors
+
+
+def _summary_binding_errors(
+    bindings: Any,
+    path_value: Any,
+    digest_value: Any,
+    field: str,
+) -> List[str]:
+    """Require a summary path/digest pair to match one bound input exactly."""
+
+    if not isinstance(bindings, Mapping):
+        return [f"{field} does not match an approval input binding"]
+
+    canonical, path_errors = _canonical_path(path_value, f"{field}_path")
+    path_match = False
+    digest_match = False
+    pair_match = False
+    for binding in bindings.values():
+        if not isinstance(binding, Mapping):
+            continue
+        bound_path, bound_path_errors = _canonical_path(
+            binding.get("path"), "approval.input_bindings.path"
+        )
+        bound_digest = binding.get("sha256")
+        same_path = (
+            not path_errors
+            and not bound_path_errors
+            and canonical is not None
+            and bound_path is not None
+            and canonical == bound_path
+        )
+        same_digest = bound_digest == digest_value
+        path_match = path_match or same_path
+        digest_match = digest_match or same_digest
+        pair_match = pair_match or (same_path and same_digest)
+
+    errors: List[str] = []
+    if not path_match:
+        errors.append(f"{field}_path does not match an approval input binding")
+    if not digest_match:
+        errors.append(f"{field}_sha256 does not match an approval input binding")
+    if path_match and digest_match and not pair_match:
+        errors.append(
+            f"{field}_path and {field}_sha256 must match the same approval input binding"
+        )
+    return errors
+
+
 def _inside(path: str, root: str) -> bool:
     try:
         return os.path.commonpath(
@@ -264,6 +365,7 @@ def approval_schema_errors(
     for field in APPROVAL_REQUIRED_FIELDS:
         if field not in payload:
             errors.append(f"approval.{field} is required")
+    errors.extend(_unexpected_key_errors(payload, APPROVAL_REQUIRED_FIELDS, "approval"))
 
     if payload.get("status") != "approved":
         errors.append("approval.status must be 'approved'")
@@ -312,19 +414,27 @@ def approval_schema_errors(
     if checkout and output_dir and _inside(output_dir, checkout):
         errors.append("approval.output_dir must be outside the checkout")
 
-    phase = payload.get("phase")
-    fallback = payload.get("fallback_approved", False)
+    plan = payload.get("plan")
+    fallback = payload.get("fallback_approved")
     if not isinstance(fallback, bool):
-        errors.append("approval.fallback_approved must be a boolean when present")
-    elif phase == "fallback":
+        errors.append("approval.fallback_approved must be a boolean")
+    elif plan == "fallback":
         if fallback is not True:
-            errors.append("approval.fallback_approved must be true for fallback")
+            errors.append("approval.fallback_approved must be true for fallback plan")
     elif fallback:
-        errors.append("approval.fallback_approved is only allowed for fallback")
+        errors.append("approval.fallback_approved is only allowed for fallback plan")
 
-    if require_fallback_for is not None and phase == require_fallback_for:
+    if require_fallback_for is not None and plan == require_fallback_for:
         if payload.get("fallback_approved") is not True:
-            errors.append("approval.fallback_approved must be true for fallback")
+            errors.append("approval.fallback_approved must be true for fallback plan")
+
+    experiment_module = payload.get("experiment_module")
+    if not isinstance(experiment_module, str) or not experiment_module.strip():
+        errors.append("approval.experiment_module must be a non-empty string")
+
+    errors.extend(
+        _input_binding_errors(payload.get("input_bindings"), "approval.input_bindings")
+    )
 
     return errors
 
@@ -364,6 +474,8 @@ def approval_identity_errors(
         "environment_lock_sha256",
         "approver",
         "approved_at",
+        "experiment_module",
+        "input_bindings",
     ):
         if field not in expected:
             continue
@@ -380,6 +492,19 @@ def approval_identity_errors(
             errors.extend(actual_errors)
             if wanted_canonical != actual_canonical:
                 errors.append("approval.output_dir does not match the invocation")
+        elif field == "input_bindings":
+            if not isinstance(wanted, Mapping) or not isinstance(actual, Mapping):
+                errors.append("approval.input_bindings must be an object")
+            elif set(wanted.keys()) != set(actual.keys()):
+                errors.append(
+                    "approval.input_bindings keys do not match the invocation"
+                )
+            else:
+                for key in wanted:
+                    if wanted[key] != actual[key]:
+                        errors.append(
+                            f"approval.input_bindings.{key} does not match the invocation"
+                        )
         elif actual != wanted:
             errors.append(f"approval.{field} does not match the invocation")
 
@@ -413,11 +538,28 @@ def receipt_errors(
     for field in RECEIPT_REQUIRED_FIELDS:
         if field not in receipt:
             errors.append(f"receipt.{field} is required")
+    errors.extend(_unexpected_key_errors(receipt, RECEIPT_REQUIRED_FIELDS, "receipt"))
     if require_completed and receipt.get("status") != "completed":
         errors.append("receipt.status must be 'completed'")
 
-    for field in ("receipt_id", "invocation_id", "plan", "phase", "subset", "plan_id"):
+    for field in ("receipt_id", "plan", "phase", "subset", "plan_id"):
         errors.extend(_identity_errors(receipt.get(field), f"receipt.{field}"))
+
+    invocation_id = receipt.get("invocation_id")
+    plan = receipt.get("plan")
+    phase = receipt.get("phase")
+    subset = receipt.get("subset")
+    if all(isinstance(value, str) for value in (plan, phase, subset)):
+        expected_invocation_id = f"{plan}:{phase}:{subset}"
+        if invocation_id != expected_invocation_id:
+            errors.append(
+                "receipt.invocation_id must be "
+                f"'{expected_invocation_id}' (canonical plan:phase:subset)"
+            )
+    errors.extend(_identity_errors(invocation_id, "receipt.invocation_id"))
+
+    if receipt.get("python_version") != "3.11.17":
+        errors.append("receipt.python_version must be '3.11.17'")
 
     errors.extend(
         _identity_errors(
@@ -496,6 +638,8 @@ def receipt_errors(
             "output_dir",
             "python_version",
             "environment_lock_sha256",
+            "experiment_module",
+            "input_bindings",
         )
         if field in receipt
     }
@@ -512,6 +656,59 @@ def receipt_errors(
             errors.append(
                 "receipt.approval_file_sha256 does not match the approval file"
             )
+
+    errors.extend(
+        _input_binding_errors(receipt.get("input_bindings"), "receipt.input_bindings")
+    )
+
+    receipt_experiment_module = receipt.get("experiment_module")
+    if receipt_experiment_module != approval.get("experiment_module"):
+        errors.append("receipt.experiment_module does not match approval")
+
+    receipt_bindings = receipt.get("input_bindings")
+    approval_bindings = approval.get("input_bindings")
+    if isinstance(receipt_bindings, Mapping) and isinstance(approval_bindings, Mapping):
+        if set(receipt_bindings.keys()) != set(approval_bindings.keys()):
+            errors.append("receipt.input_bindings keys do not match approval")
+        else:
+            for key in receipt_bindings:
+                if receipt_bindings[key] != approval_bindings[key]:
+                    errors.append(
+                        f"receipt.input_bindings.{key} does not match approval"
+                    )
+    elif receipt_bindings != approval_bindings:
+        errors.append("receipt.input_bindings does not match approval")
+
+    if isinstance(receipt_bindings, Mapping) and isinstance(artifact_hashes, Mapping):
+        for key, binding in receipt_bindings.items():
+            if not isinstance(binding, Mapping):
+                continue
+            if key not in artifact_hashes:
+                errors.append(
+                    f"input binding '{key}' is missing from receipt.artifact_hashes"
+                )
+            elif artifact_hashes[key] != binding.get("sha256"):
+                errors.append(
+                    f"input binding '{key}' digest does not match receipt.artifact_hashes"
+                )
+
+    if isinstance(receipt_bindings, Mapping):
+        errors.extend(
+            _summary_binding_errors(
+                receipt_bindings,
+                receipt.get("config_path"),
+                receipt.get("config_sha256"),
+                "receipt.config",
+            )
+        )
+        errors.extend(
+            _summary_binding_errors(
+                receipt_bindings,
+                receipt.get("policy_path"),
+                receipt.get("policy_sha256"),
+                "receipt.policy",
+            )
+        )
 
     return errors
 
@@ -579,11 +776,21 @@ def artifact_set_errors(
             errors.append(f"artifact.{name} digest does not match its receipt")
 
     if expected_artifacts is not None:
-        expected = set(expected_artifacts)
+        try:
+            expected_values = list(expected_artifacts)
+        except TypeError:
+            expected_values = []
+            errors.append("expected artifact names must be an iterable of strings")
+        expected = set()
+        for name in expected_values:
+            if not isinstance(name, str) or not name.strip():
+                errors.append("expected artifact names must be non-empty strings")
+                continue
+            expected.add(name)
         actual = set(k for k in artifacts if k not in {"receipt", "artifacts"})
-        for name in sorted(expected - actual):
+        for name in _safe_sorted(expected - actual):
             errors.append(f"artifact.{name} is required")
-        for name in sorted(actual - expected):
+        for name in _safe_sorted(actual - expected):
             errors.append(f"artifact.{name} is not in the expected set")
 
     for identity in ("invocation_id", "phase", "subset", "plan_id", "reviewed_commit"):
@@ -2000,9 +2207,7 @@ def validate_result_artifact(
         if expected_pricing_regime not in SUPPORTED_PRICING_REGIMES:
             errors.append("expected_pricing_regime is not a runner regime")
         elif pricing_regime != expected_pricing_regime:
-            errors.append(
-                "result.pricing_regime does not match the release phase"
-            )
+            errors.append("result.pricing_regime does not match the release phase")
     expected_cost_basis = REGIME_COST_BASIS.get(pricing_regime)
     if result.get("cost_basis") != expected_cost_basis:
         errors.append("result.cost_basis does not match pricing_regime")

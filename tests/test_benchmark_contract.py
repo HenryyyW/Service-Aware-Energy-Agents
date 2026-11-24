@@ -25,13 +25,16 @@ from src.benchmark_contract import (
     validate_settlement_artifact,
 )
 
-COMMIT = "352234cc04e9c36995609bba47f573ff5a18c42f"
+COMMIT = "532511f9d3d9344fedeaf6aa6219db5ae61b3581"
 CONFIG_DIGEST = "a" * 64
 LOCK_DIGEST = "b" * 64
 INVENTORY_DIGEST = "c" * 64
 ARTIFACT_DIGEST = "d" * 64
 APPROVAL_DIGEST = "e" * 64
 MEMBERS = ("building_0", "building_1", "building_2")
+CONFIG_INPUT_KEY = "config/scenario.yaml"
+POLICY_INPUT_KEY = "policy/environment.yaml"
+ENVIRONMENT_INPUT_KEY = "environment/uv.lock"
 
 
 def _external_grid():
@@ -337,34 +340,65 @@ def _manifest():
     }
 
 
-def _approval(tmp_path, *, phase="main", subset="subset_a", approval_id="approval_1"):
+def _approval(
+    tmp_path,
+    *,
+    plan="primary",
+    phase="main",
+    subset="subset_a",
+    approval_id="approval_1",
+):
     return {
         "status": "approved",
         "launch_approved": True,
         "approval_id": approval_id,
         "reviewed_commit": COMMIT,
-        "plan": "primary",
+        "plan": plan,
         "phase": phase,
         "subset": subset,
         "plan_id": "plan_2026_11_23",
         "inventory_sha256": INVENTORY_DIGEST,
-        "output_dir": str(tmp_path / "runs" / phase / subset),
+        "output_dir": str(tmp_path / "runs" / plan / phase / subset),
         "max_steps": 168,
         "retries": 0,
         "python_version": "3.11.17",
         "environment_lock_sha256": LOCK_DIGEST,
         "approver": "release-owner",
         "approved_at": "2026-11-23T12:00:00+00:00",
+        "experiment_module": "experiments.run_experiment",
+        "input_bindings": {
+            CONFIG_INPUT_KEY: {
+                "path": str(tmp_path / "configs" / "scenario.yaml"),
+                "sha256": CONFIG_DIGEST,
+            },
+            POLICY_INPUT_KEY: {
+                "path": str(tmp_path / "configs" / "policy.yaml"),
+                "sha256": LOCK_DIGEST,
+            },
+            ENVIRONMENT_INPUT_KEY: {
+                "path": str(tmp_path / "environment" / "uv.lock"),
+                "sha256": LOCK_DIGEST,
+            },
+        },
         "fallback_approved": False,
     }
 
 
-def _receipt(
-    tmp_path, approval, *, phase="main", subset="subset_a", invocation="inv_1"
-):
+def _receipt(tmp_path, approval, *, phase="main", subset="subset_a", invocation=None):
+    invocation_id = invocation or f"{approval['plan']}:{phase}:{subset}"
+    input_bindings = copy.deepcopy(approval["input_bindings"])
+    artifact_hashes = {
+        key: binding["sha256"] for key, binding in input_bindings.items()
+    }
+    artifact_hashes.update(
+        {
+            "result.json": ARTIFACT_DIGEST,
+            "manifest.json": ARTIFACT_DIGEST,
+        }
+    )
     return {
-        "receipt_id": f"receipt_{invocation}",
-        "invocation_id": invocation,
+        "receipt_id": f"receipt_{invocation_id}",
+        "invocation_id": invocation_id,
         "status": "completed",
         "plan": approval["plan"],
         "phase": phase,
@@ -377,19 +411,18 @@ def _receipt(
             tmp_path / "approvals" / f"{approval['approval_id']}.json"
         ),
         "approval_file_sha256": APPROVAL_DIGEST,
-        "config_path": str(tmp_path / "configs" / "scenario.yaml"),
-        "config_sha256": CONFIG_DIGEST,
-        "policy_path": str(tmp_path / "configs" / "policy.yaml"),
-        "policy_sha256": LOCK_DIGEST,
+        "config_path": input_bindings[CONFIG_INPUT_KEY]["path"],
+        "config_sha256": input_bindings[CONFIG_INPUT_KEY]["sha256"],
+        "policy_path": input_bindings[POLICY_INPUT_KEY]["path"],
+        "policy_sha256": input_bindings[POLICY_INPUT_KEY]["sha256"],
         "started_at": "2026-11-23T12:01:00+00:00",
         "completed_at": "2026-11-23T12:10:00+00:00",
         "run_ids": ["release_run"],
-        "artifact_hashes": {
-            "result.json": ARTIFACT_DIGEST,
-            "manifest.json": ARTIFACT_DIGEST,
-        },
-        "python_version": "3.11.17",
-        "environment_lock_sha256": LOCK_DIGEST,
+        "artifact_hashes": artifact_hashes,
+        "python_version": approval["python_version"],
+        "environment_lock_sha256": approval["environment_lock_sha256"],
+        "experiment_module": approval["experiment_module"],
+        "input_bindings": input_bindings,
     }
 
 
@@ -863,6 +896,15 @@ def test_wrong_root_regime_rejected():
     assert any("market_type does not match" in error for error in errors)
 
 
+def test_expected_pricing_regime_is_bound():
+    result = _result()
+    assert validate_result_artifact(result, expected_pricing_regime="pool_tou") == []
+    errors = validate_result_artifact(result, expected_pricing_regime="lmp")
+    assert any(
+        "pricing_regime does not match the release phase" in error for error in errors
+    )
+
+
 def test_result_release_fields_are_mandatory():
     for field in RELEASE_IDENTITY_FIELDS:
         result = _result()
@@ -1049,18 +1091,62 @@ def test_approval_policy_values_are_exact(tmp_path):
     assert any("python_version" in error for error in errors)
 
 
-def test_fallback_approval_only_for_fallback(tmp_path):
+def test_approval_extra_keys_rejected(tmp_path):
+    approval = _approval(tmp_path)
+    approval["unexpected"] = True
+    errors = approval_schema_errors(approval)
+    assert any("unexpected keys" in error for error in errors)
+
+
+def test_approval_requires_experiment_module_and_input_bindings(tmp_path):
+    approval = _approval(tmp_path)
+    approval.pop("experiment_module")
+    approval.pop("input_bindings")
+    errors = approval_schema_errors(approval)
+    assert any("experiment_module is required" in error for error in errors)
+    assert any("input_bindings is required" in error for error in errors)
+
+
+def test_approval_input_bindings_are_exact(tmp_path):
+    approval = _approval(tmp_path)
+    approval["input_bindings"][CONFIG_INPUT_KEY]["unexpected"] = True
+    errors = approval_schema_errors(approval)
+    assert any("must contain exactly path and sha256" in error for error in errors)
+
+
+def test_approval_identity_binds_launch_inputs(tmp_path):
+    approval = _approval(tmp_path)
+    expected = {
+        "experiment_module": approval["experiment_module"],
+        "input_bindings": approval["input_bindings"],
+    }
+    assert approval_identity_errors(approval, expected) == []
+
+    expected["experiment_module"] = "experiments.other"
+    expected["input_bindings"] = copy.deepcopy(approval["input_bindings"])
+    expected["input_bindings"][CONFIG_INPUT_KEY]["sha256"] = "f" * 64
+    errors = approval_identity_errors(approval, expected)
+    assert any("experiment_module does not match" in error for error in errors)
+    assert any(
+        "input_bindings" in error and "does not match" in error for error in errors
+    )
+
+
+def test_fallback_approval_keyed_by_plan_not_phase(tmp_path):
     approval = _approval(tmp_path)
     approval["fallback_approved"] = True
     assert any(
-        "only allowed for fallback" in error
+        "only allowed for fallback plan" in error
         for error in approval_schema_errors(approval)
     )
 
     approval = _approval(tmp_path, phase="fallback")
+    assert not any("fallback" in error for error in approval_schema_errors(approval))
+
+    approval = _approval(tmp_path, plan="fallback")
     approval["fallback_approved"] = False
     assert any(
-        "must be true for fallback" in error
+        "must be true for fallback plan" in error
         for error in approval_schema_errors(approval)
     )
 
@@ -1178,7 +1264,7 @@ def test_main_and_audit_receipts_validate_against_separate_approvals(tmp_path):
         audit_approval,
         phase="d_audit",
         subset="audit_subset",
-        invocation="inv_audit",
+        invocation="primary:d_audit:audit_subset",
     )
     assert (
         receipt_errors(audit, approval=audit_approval, approval_sha256=APPROVAL_DIGEST)
@@ -1221,6 +1307,76 @@ def test_receipt_config_policy_and_run_bindings_are_checked(tmp_path):
     assert any("run_ids must not contain duplicates" in error for error in errors)
 
 
+def test_receipt_extra_keys_rejected(tmp_path):
+    approval = _approval(tmp_path)
+    receipt = _receipt(tmp_path, approval)
+    receipt["unexpected"] = True
+    errors = receipt_errors(receipt, approval=approval)
+    assert any("unexpected keys" in error for error in errors)
+
+
+def test_receipt_requires_python_version_and_environment_lock(tmp_path):
+    approval = _approval(tmp_path)
+    receipt = _receipt(tmp_path, approval)
+    receipt.pop("python_version")
+    receipt.pop("environment_lock_sha256")
+    errors = receipt_errors(receipt, approval=approval)
+    assert any("receipt.python_version is required" in error for error in errors)
+    assert any(
+        "receipt.environment_lock_sha256 is required" in error for error in errors
+    )
+
+
+def test_receipt_invocation_id_must_be_canonical(tmp_path):
+    approval = _approval(tmp_path)
+    receipt = _receipt(tmp_path, approval)
+    receipt["invocation_id"] = "self-declared"
+    errors = receipt_errors(receipt, approval=approval)
+    assert any("canonical plan:phase:subset" in error for error in errors)
+
+
+def test_receipt_launch_inputs_must_match_approval(tmp_path):
+    approval = _approval(tmp_path)
+    receipt = _receipt(tmp_path, approval)
+    receipt["experiment_module"] = "experiments.other"
+    receipt["input_bindings"][CONFIG_INPUT_KEY]["sha256"] = "f" * 64
+    errors = receipt_errors(receipt, approval=approval)
+    assert any("experiment_module does not match approval" in error for error in errors)
+    assert any(
+        "input_bindings" in error and "does not match approval" in error
+        for error in errors
+    )
+
+
+def test_receipt_input_bindings_must_be_in_artifact_hashes(tmp_path):
+    approval = _approval(tmp_path)
+    receipt = _receipt(tmp_path, approval)
+    receipt["artifact_hashes"].pop(CONFIG_INPUT_KEY)
+    errors = receipt_errors(receipt, approval=approval)
+    assert any(
+        f"input binding '{CONFIG_INPUT_KEY}' is missing" in error for error in errors
+    )
+
+
+def test_receipt_config_and_policy_pairs_match_one_bound_input(tmp_path):
+    approval = _approval(tmp_path)
+    receipt = _receipt(tmp_path, approval)
+    receipt["config_sha256"] = approval["input_bindings"][POLICY_INPUT_KEY]["sha256"]
+    errors = receipt_errors(receipt, approval=approval)
+    assert any(
+        "config_path and receipt.config_sha256 must match the same" in error
+        for error in errors
+    )
+
+    receipt = _receipt(tmp_path, approval)
+    receipt["policy_sha256"] = approval["input_bindings"][CONFIG_INPUT_KEY]["sha256"]
+    errors = receipt_errors(receipt, approval=approval)
+    assert any(
+        "policy_path and receipt.policy_sha256 must match the same" in error
+        for error in errors
+    )
+
+
 def test_artifact_set_requires_matching_completed_receipt(tmp_path):
     approval = _approval(tmp_path)
     receipt = _receipt(tmp_path, approval)
@@ -1239,7 +1395,7 @@ def test_artifact_set_requires_matching_completed_receipt(tmp_path):
             artifact_set,
             approval=approval,
             approval_sha256=APPROVAL_DIGEST,
-            expected_artifacts=("result.json", "manifest.json"),
+            expected_artifacts=tuple(receipt["artifact_hashes"]),
         )
         == []
     )
@@ -1297,6 +1453,78 @@ def test_artifact_set_identity_mismatch_rejected(tmp_path):
         artifact_set, approval=approval, approval_sha256=APPROVAL_DIGEST
     )
     assert any("invocation_id does not match" in error for error in errors)
+
+
+def test_artifact_set_requires_exact_produced_companions(tmp_path):
+    approval = _approval(tmp_path)
+    receipt = _receipt(tmp_path, approval)
+    companions = (
+        "trajectories.jsonl",
+        "market_results.jsonl",
+        "settlement_result.json",
+    )
+    for name in companions:
+        receipt["artifact_hashes"][name] = ARTIFACT_DIGEST
+    artifact_set = {
+        "artifacts": dict(receipt["artifact_hashes"]),
+        "receipt": receipt,
+    }
+    assert (
+        artifact_set_errors(
+            artifact_set,
+            approval=approval,
+            approval_sha256=APPROVAL_DIGEST,
+            expected_artifacts=tuple(receipt["artifact_hashes"]),
+        )
+        == []
+    )
+
+    errors = artifact_set_errors(
+        artifact_set,
+        approval=approval,
+        approval_sha256=APPROVAL_DIGEST,
+        expected_artifacts=tuple(
+            name for name in receipt["artifact_hashes"] if name not in companions
+        ),
+    )
+    assert any("is not in the expected set" in error for error in errors)
+
+    artifact_set["artifacts"]["extra.json"] = ARTIFACT_DIGEST
+    errors = artifact_set_errors(
+        artifact_set,
+        approval=approval,
+        approval_sha256=APPROVAL_DIGEST,
+        expected_artifacts=tuple(receipt["artifact_hashes"]),
+    )
+    assert any("extra.json has no receipt binding" in error for error in errors)
+
+
+def test_malformed_mixed_keys_return_structured_errors(tmp_path):
+    approval = _approval(tmp_path)
+    approval[7] = "unexpected"
+    approval["input_bindings"][9] = {
+        "path": str(tmp_path / "bad"),
+        "sha256": CONFIG_DIGEST,
+    }
+    errors = approval_schema_errors(approval)
+    assert errors and all(isinstance(error, str) for error in errors)
+
+    receipt = _receipt(tmp_path, _approval(tmp_path))
+    receipt[7] = "unexpected"
+    errors = receipt_errors(receipt, approval=_approval(tmp_path))
+    assert errors and all(isinstance(error, str) for error in errors)
+
+    artifact_set = {
+        "artifacts": {7: ARTIFACT_DIGEST},
+        "receipt": receipt,
+    }
+    errors = artifact_set_errors(
+        artifact_set,
+        approval=_approval(tmp_path),
+        approval_sha256=APPROVAL_DIGEST,
+        expected_artifacts=("result.json", 7),
+    )
+    assert errors and all(isinstance(error, str) for error in errors)
 
 
 @pytest.mark.parametrize(
