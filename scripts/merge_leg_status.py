@@ -41,6 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -106,7 +107,7 @@ def hardened_subset_errors(
     receipt, load_error = _load_json(receipt_path)
     if load_error:
         return [f"receipt {load_error}"]
-    invocation_id = sup.invocation_id_for(plan, phase, subset)
+    sup.invocation_id_for(plan, phase, subset)
     approval_path = receipt.get("approval_path") if isinstance(receipt, dict) else None
     if not isinstance(approval_path, str) or not approval_path:
         return ["receipt approval_path missing"]
@@ -114,27 +115,42 @@ def hardened_subset_errors(
     if not approval_file.is_absolute():
         approval_file = Path(os.path.abspath(REPO / approval_file))
     try:
-        approval = rg.load_approval(approval_file, REPO)
+        approval = rg.load_approval(approval_file, REPO, approval_root=rg.APPROVAL_ROOT)
     except rg.GateError as exc:
         return [
             f"receipt's stored approval identity failed: {exc} "
             f"(approval tamper or move rejected)"
         ]
-    identity = dict(
-        invocation_id=invocation_id,
-        run_plan_id=plan_doc.get("run_plan_id"),
+    cells, inventory_errors = rg.derive_inventory(plan_doc, plan, phase, subset)
+    errors.extend(inventory_errors)
+    expected_identity = rg.expected_approval_identity(
         plan=plan,
         phase=phase,
         subset=subset,
+        plan_id=plan_doc.get("plan_id", ""),
         reviewed_commit=reviewed_commit,
-        output_dir_name=Path(output_dir).name,
-        approval_path=approval.path,
-        approval_sha256=approval.sha256,
+        inventory_sha256=rg.inventory_digest(cells),
+        output_dir=output_dir,
+        environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
         max_steps=rg.REQUIRED_MAX_STEPS,
         retries=rg.REQUIRED_RETRIES,
+        python_version=rg.REQUIRED_PYTHON_VERSION,
     )
-    errors.extend(rg.receipt_identity_errors(receipt, **identity))
-    errors.extend(rg.receipt_binding_errors(receipt, REPO))
+    # Use shared contract stored_receipt_errors which validates receipt schema,
+    # approval binding, artifact set, and run_ids.
+    policy_paths: dict[str, Path] = {}  # merge doesn't have policy context
+    stored_errors, _ = rg.stored_receipt_errors(
+        receipt_path,
+        repo_root=REPO,
+        output_dir=output_dir,
+        cells=cells,
+        expected_approval=expected_identity,
+        bound_inputs=rg.bound_input_bindings(cells, REPO, policy_paths=policy_paths),
+        approval_root=rg.APPROVAL_ROOT,
+    )
+    errors.extend(stored_errors)
+
+    # Additional checks: approval/receipt field consistency
     approval_doc = approval.doc
     for key in ("plan", "phase", "subset", "reviewed_commit"):
         if approval_doc.get(key) != receipt.get(key):
@@ -142,14 +158,15 @@ def hardened_subset_errors(
                 f"approval {key} {approval_doc.get(key)!r} != receipt "
                 f"{receipt.get(key)!r} (approval/recipient mismatch)"
             )
-    if approval_doc.get("output_dir_name") != Path(output_dir).name:
+    if approval_doc.get("output_dir") != str(Path(os.path.abspath(output_dir))):
         errors.append(
-            f"approval output_dir_name {approval_doc.get('output_dir_name')!r} "
-            f"!= output dir {Path(output_dir).name!r}"
+            f"approval output_dir {approval_doc.get('output_dir')!r} "
+            f"!= output dir {output_dir!r}"
         )
-    cells = receipt.get("cells") if isinstance(receipt, dict) else None
-    if isinstance(cells, list):
-        for run_id in cells:
+    # Verify every receipt cell has complete artifacts
+    cells_list = receipt.get("cells") if isinstance(receipt, dict) else None
+    if isinstance(cells_list, list):
+        for run_id in cells_list:
             parsed = rg.parse_run_id(str(run_id))
             if parsed is None:
                 errors.append(f"receipt cell '{run_id}' is not a run id")
@@ -263,7 +280,7 @@ def merge(
         "schema_version": 1,
         "output_dir": str(output_dir),
         "output_dir_name": output_dir.name,
-        "run_plan_id": plan_doc.get("run_plan_id"),
+        "run_plan_id": plan_doc.get("plan_id"),
         "plan": plan,
         "phase": phase,
         "expected_subsets": list(subsets),
@@ -314,6 +331,9 @@ def self_test() -> int:
             failures.append(label)
             print(f"[merge-self-test] FAIL {label} {detail}")
 
+    def run_id_for_cell(cell: dict) -> str:
+        return f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
+
     original_repo = REPO
     global_repos = [sup.REPO]
     try:
@@ -327,17 +347,31 @@ def self_test() -> int:
                 / "out"
                 / (f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary")
             )
-            approval_dir = root / "approvals"
-            approval_dir.mkdir(parents=True)
+            # Approvals must be at canonical location
+            approval_root = root / "approval-root"
 
             def make_invocation(subset: str, cell: tuple[str, str, str, int]) -> Path:
                 scenario_id, config, controller, seed = cell
-                approval_path = approval_dir / f"ap-{subset}.json"
+                approval_dir = approval_root / "primary" / "pooltou" / subset
+                approval_dir.mkdir(parents=True, exist_ok=True)
+                approval_path = approval_dir / "ap-001.json"
+                # Use the same inventory cell for both subsets
+                inventory_cell = {
+                    "scenario_id": scenario_id,
+                    "config": config,
+                    "controller": controller,
+                    "seed": seed,
+                }
+                inventory_sha = rg.inventory_digest([inventory_cell])
+                lock_sha = rg.sha256_file(repo / "uv.lock")
                 pf._write_approval(
                     approval_path,
                     commit=commit,
-                    output_name=output_dir.name,
+                    output_dir=output_dir,
                     subset=subset,
+                    approval_id="ap-001",
+                    inventory_sha256=inventory_sha,
+                    environment_lock_sha256=lock_sha,
                 )
                 run_id = f"{scenario_id}_{controller}_{seed}"
                 cell_dir = output_dir / scenario_id / run_id
@@ -352,33 +386,48 @@ def self_test() -> int:
                 (output_dir / f"summary_{subset}.json").write_text(
                     json.dumps(summary, indent=2)
                 )
-                receipt = {
-                    "schema_version": 1,
-                    "invocation_id": f"primary:pooltou:{subset}",
-                    "run_plan_id": "plan-fixture",
-                    "plan": "primary",
-                    "phase": "pooltou",
-                    "subset": subset,
-                    "reviewed_commit": commit,
-                    "output_dir_name": output_dir.name,
-                    "approval_path": str(approval_path),
-                    "approval_sha256": rg.sha256_file(approval_path),
-                    "state": "completed",
-                    "max_steps": 168,
-                    "retries": 0,
-                    "started_at": datetime.now(timezone.utc).isoformat(),
-                    "completed_at": datetime.now(timezone.utc).isoformat(),
-                    "counts": {"completed": 1},
-                    "cells": [run_id],
-                    "config_sha256": {config: rg.sha256_file(repo / config)},
-                    "policy_sha256": {},
-                    "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
-                    "dataset_sha256": "0" * 64,
-                }
+                # Build proper receipt using shared contract
+                cells_list = [
+                    {
+                        "scenario_id": scenario_id,
+                        "config": config,
+                        "controller": controller,
+                        "seed": seed,
+                    }
+                ]
+                config_path, config_sha256 = rg.config_binding(cells_list, repo)
+                policy_path, policy_sha256 = rg.policy_binding(cells_list, repo)
+                artifact_hashes, _ = rg.artifact_set_from_disk(
+                    output_dir,
+                    cells_list,
+                    repo,
+                    bound_inputs=rg.bound_input_bindings(cells_list, repo),
+                )
+                run_ids = [run_id_for_cell(c) for c in cells_list]
+                payload = rg.receipt_payload(
+                    plan="primary",
+                    phase="pooltou",
+                    subset=subset,
+                    plan_id="plan-fixture",
+                    reviewed_commit=commit,
+                    output_dir=output_dir,
+                    inventory_sha256=rg.inventory_digest(cells_list),
+                    approval_path=approval_path,
+                    approval_sha256=rg.sha256_file(approval_path),
+                    config_path=config_path,
+                    config_sha256=config_sha256,
+                    policy_path=policy_path,
+                    policy_sha256=policy_sha256,
+                    started_at=datetime.now(timezone.utc).isoformat(),
+                    completed_at=datetime.now(timezone.utc).isoformat(),
+                    run_ids=run_ids,
+                    artifact_hashes=artifact_hashes,
+                    environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+                )
                 receipts = output_dir / "receipts"
                 receipts.mkdir(parents=True, exist_ok=True)
                 receipt_path = receipts / f"{subset}.json"
-                receipt_path.write_text(json.dumps(receipt, indent=2))
+                rg.write_receipt(receipt_path, payload)
                 return receipt_path
 
             def run_merge(**overrides) -> int:
@@ -393,6 +442,10 @@ def self_test() -> int:
                 )
                 values.update(overrides)
                 args = argparse.Namespace(**values)
+                # Override APPROVAL_ROOT for the test
+                import scripts.release_gate as rg
+
+                rg.APPROVAL_ROOT = approval_root
                 return merge(
                     Path(args.output_dir),
                     plan=args.plan,
@@ -404,11 +457,14 @@ def self_test() -> int:
 
             sup.REPO = repo
             globals()["REPO"] = repo
-            main_cell = ("scenario_a", "configs/scenario_a.yaml", "rule_based", 42)
+            main_cell = ("scenario_d", "configs/scenario_d.yaml", "rule_based", 42)
             audit_cell = ("scenario_d", "configs/scenario_d.yaml", "rule_based", 42)
-            (repo / "configs" / "scenario_a.yaml").write_text("scenario: a\n")
+            (repo / "configs" / "scenario_d.yaml").write_text("scenario: d\n")
             _git_quiet(repo, "add", "-A")
-            _git_quiet(repo, "commit", "-qm", "scenario a config")
+            try:
+                _git_quiet(repo, "commit", "-qm", "scenario d config")
+            except subprocess.CalledProcessError:
+                pass  # No changes to commit
             commit = pf._commit_of(repo)
             plan_path = pf._write_plan(repo, commit)
 
@@ -427,14 +483,17 @@ def self_test() -> int:
             # 2. tampered receipt digest fails closed
             receipt_path = output_dir / "receipts" / "main.json"
             receipt = json.loads(receipt_path.read_text())
-            receipt["approval_sha256"] = "f" * 64
+            receipt["artifact_hashes"]["result.json"] = "f" * 64
             receipt_path.write_text(json.dumps(receipt, indent=2))
             code = run_merge()
-            check("tampered receipt digest fails closed (exit 2)", code == 2)
-            receipt["approval_sha256"] = rg.sha256_file(approval_dir / "ap-main.json")
-            receipt_path.write_text(json.dumps(receipt, indent=2))
+            check("tampered receipt artifact fails closed (exit 2)", code == 2)
+            # Restore
+            (output_dir / "receipts" / "main.json").unlink()
+            make_invocation("main", main_cell)
             # 3. tampered approval file (digest mismatch) fails closed
-            approval_path = approval_dir / "ap-main.json"
+            approval_path = (
+                approval_root / "primary" / "pooltou" / "main" / "ap-001.json"
+            )
             original = approval_path.read_text()
             doc = json.loads(original)
             doc["approver"] = "someone-else"
@@ -443,7 +502,7 @@ def self_test() -> int:
             check("tampered approval file fails closed (exit 2)", code == 2)
             approval_path.write_text(original)
             # 4. missing artifact set for a receipt cell fails closed
-            cell_dir = output_dir / "scenario_a" / "scenario_a_rule_based_42"
+            cell_dir = output_dir / "scenario_d" / "scenario_d_rule_based_42"
             (cell_dir / "result.json").unlink()
             code = run_merge()
             check("receipt cell without artifacts fails closed", code == 2)

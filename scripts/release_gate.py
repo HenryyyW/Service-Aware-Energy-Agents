@@ -1,16 +1,26 @@
 #!/usr/bin/env python3
 """Shared protected-release gate primitives for the SAEA benchmark rerun.
 
-QA-owned on branch ``rebuild/qa-gates-2026-11-23``. Backend B is rebuilding
-the authoritative shared contract (``src/benchmark_contract.py``) on a
-parallel branch; this module is deliberately independent of it and must be
-switched to consume B's API in the integration phase without changing the
-call-site semantics:
+R2 integration (branch ``rebuild/release-candidate-2026-11-23``): Backend B's
+authoritative contract (``src/benchmark_contract.py``) is the single source of
+truth for the approval, receipt and artifact-set semantics. This module keeps
+only the *operational* gate logic that the contract does not cover and
+delegates every duplicated schema rule to the contract.
 
-* one exact approval schema, validated from a single read, with the raw-byte
-  digest carried forward (single-read digest);
-* one approval record per invocation, stored outside the worktree;
-* each receipt validated against its own stored approval identity;
+shared contract (authoritative, called through this module):
+
+* ``read_approval`` -- one read of the approval bytes, raw-byte digest;
+* ``approval_schema_errors`` / ``approval_identity_errors`` -- the one
+  approval schema and its binding to the invocation it authorises;
+* ``receipt_errors`` -- the one receipt schema and its binding to its own
+  stored approval;
+* ``artifact_set_errors`` -- the fail-closed artifact/receipt binding;
+* ``approval_path`` -- the canonical approval location outside the checkout.
+
+QA-owned operational gates (not part of the contract):
+
+* plan document parsing and exact inventory derivation per plan/subset;
+* the inventory digest (canonical JSON) that the approval binds;
 * a git gate (actual HEAD == reviewed commit, clean tree including untracked
   files) that runs before any write or subprocess;
 * writes only through exclusive temporary files committed with
@@ -29,13 +39,24 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import re
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
+
+try:
+    from src import benchmark_contract as bc
+except ImportError:  # direct script execution from scripts/
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from src import benchmark_contract as bc
+
+# Re-export shared contract constants for backward compatibility
+RECEIPT_REQUIRED_FIELDS = bc.RECEIPT_REQUIRED_FIELDS
+APPROVAL_REQUIRED_FIELDS = bc.APPROVAL_REQUIRED_FIELDS
 
 RESERVED_NS_PREFIX = "baxis_rerun_"
 PLANS = ("primary", "fallback")
@@ -53,59 +74,23 @@ RUN_ID_RE = re.compile(
     r"^(?P<scenario>scenario_[a-z]+)_(?P<controller>.+)_(?P<seed>\d+)$"
 )
 
-APPROVAL_SCHEMA_VERSION = 1
-RECEIPT_SCHEMA_VERSION = 1
 PLAN_SCHEMA_VERSION = 1
 REQUIRED_MAX_STEPS = 168
 REQUIRED_RETRIES = 0
+REQUIRED_PYTHON_VERSION = "3.11.17"
 
-APPROVAL_KEYS = frozenset(
-    {
-        "schema_version",
-        "approval_id",
-        "run_plan_id",
-        "plan",
-        "phase",
-        "subset",
-        "reviewed_commit",
-        "output_dir_name",
-        "max_steps",
-        "retries",
-        "python",
-        "uv_lock_sha256",
-        "approved_at",
-        "approver",
-        "fallback_approved",
-    }
-)
-
-RECEIPT_KEYS = frozenset(
-    {
-        "schema_version",
-        "invocation_id",
-        "run_plan_id",
-        "plan",
-        "phase",
-        "subset",
-        "reviewed_commit",
-        "output_dir_name",
-        "approval_path",
-        "approval_sha256",
-        "state",
-        "max_steps",
-        "retries",
-        "started_at",
-        "completed_at",
-        "counts",
-        "cells",
-        "config_sha256",
-        "policy_sha256",
-        "uv_lock_sha256",
-        "dataset_sha256",
-    }
-)
+# Canonical approval records live outside the checkout in this stable root.
+# Tests may override it with a temporary root before creating fixtures.
+APPROVAL_ROOT = Path.home() / ".saea-approvals"
 
 CELL_KEYS = frozenset({"scenario_id", "config", "controller", "seed"})
+
+# Artifact-set key prefixes. Produced artifacts are named
+# ``<scenario_id>/<run_id>/<file>``; bound inputs are named
+# ``<prefix>/<repo-relative path>``. A file that lives outside the checkout
+# uses the ``<prefix>_abs/`` form with an absolute path.
+INPUT_ARTIFACT_PREFIXES = ("config", "rl_policy", "dataset")
+ABS_ARTIFACT_SUFFIX = "_abs"
 
 
 class GateError(Exception):
@@ -117,7 +102,16 @@ def _is_int(value: object) -> bool:
 
 
 def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
+    """SHA-256 of raw bytes (delegated to the shared contract)."""
+    return bc.sha256_bytes(data)
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def parse_run_id(run_id: str) -> Optional[tuple[str, str, int]]:
@@ -137,12 +131,9 @@ def parse_run_id(run_id: str) -> Optional[tuple[str, str, int]]:
     )
 
 
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def run_id_for_cell(cell: dict) -> str:
+    """The canonical run id of one plan cell."""
+    return f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
 
 
 # --------------------------------------------------------------------------- #
@@ -201,7 +192,7 @@ def canonical_output_name_errors(
 ) -> list[str]:
     """Protected mode must write into the exact canonical namespace."""
     errors: list[str] = []
-    name = output_dir.name
+    name = Path(output_dir).name
     match = CANONICAL_OUTPUT_RE.match(name)
     if match is None:
         errors.append(
@@ -322,12 +313,12 @@ def load_plan_file(path: Path) -> dict:
         raise GateError(
             f"plan schema_version {doc.get('schema_version')!r} != {PLAN_SCHEMA_VERSION}"
         )
-    if not isinstance(doc.get("run_plan_id"), str) or not doc.get("run_plan_id"):
-        raise GateError("plan run_plan_id must be a non-empty string")
+    if not isinstance(doc.get("plan_id"), str) or not doc.get("plan_id"):
+        raise GateError("plan plan_id must be a non-empty string")
     if not COMMIT_RE.match(str(doc.get("reviewed_commit", ""))):
         raise GateError("plan reviewed_commit must be a 40-hex SHA")
-    if not SHA256_RE.match(str(doc.get("uv_lock_sha256", ""))):
-        raise GateError("plan uv_lock_sha256 must be a 64-hex digest")
+    if not SHA256_RE.match(str(doc.get("environment_lock_sha256", ""))):
+        raise GateError("plan environment_lock_sha256 must be a 64-hex digest")
     subsets = doc.get("subsets")
     if not isinstance(subsets, dict):
         raise GateError("plan subsets must be an object")
@@ -388,7 +379,7 @@ def derive_inventory(
         if cell_errors:
             errors.extend(cell_errors)
             continue
-        run_id = f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
+        run_id = run_id_for_cell(cell)
         if run_id in seen:
             errors.append(f"subsets.{plan}.{subset}[{index}]: duplicate cell {run_id}")
         seen.add(run_id)
@@ -396,8 +387,83 @@ def derive_inventory(
     return cells, errors
 
 
+def inventory_digest(cells: list[dict]) -> str:
+    """Canonical digest of one exact inventory (the approval binds this)."""
+    return bc.sha256_bytes(bc.canonical_json_bytes(cells))
+
+
+def expected_approval_identity(
+    *,
+    plan: str,
+    phase: str,
+    subset: str,
+    plan_id: str,
+    reviewed_commit: str,
+    inventory_sha256: str,
+    output_dir: Path,
+    environment_lock_sha256: str,
+    max_steps: int = REQUIRED_MAX_STEPS,
+    retries: int = REQUIRED_RETRIES,
+    python_version: str = REQUIRED_PYTHON_VERSION,
+) -> dict:
+    """The one invocation identity an approval must carry (shared by all tools).
+
+    The comparison itself is the shared contract's
+    ``approval_identity_errors``; this helper only assembles the expected
+    identity so the supervisor, preflight and the downstream verifiers can
+    never drift apart.
+    """
+    return {
+        "plan": plan,
+        "phase": phase,
+        "subset": subset,
+        "plan_id": plan_id,
+        "reviewed_commit": reviewed_commit,
+        "inventory_sha256": inventory_sha256,
+        "output_dir": str(Path(os.path.abspath(output_dir))),
+        "max_steps": max_steps,
+        "retries": retries,
+        "python_version": python_version,
+        "environment_lock_sha256": environment_lock_sha256,
+    }
+
+
+def interpreter_version_errors(
+    python_executable: str, expected_version: str
+) -> list[str]:
+    """The launch interpreter must be the reviewed interpreter.
+
+    The approval binds an interpreter *version*; the supervisor therefore has
+    to run under that interpreter and launch the cells with it. Both halves
+    are checked here (no subprocess: the running interpreter is inspected).
+    """
+    errors: list[str] = []
+    try:
+        running = platform.python_version()
+    except Exception as exc:  # pragma: no cover - platform always answers
+        errors.append(f"cannot determine the running interpreter version: {exc}")
+        running = ""
+    if running != expected_version:
+        errors.append(
+            f"running interpreter Python {running} != approval-bound "
+            f"{expected_version}"
+        )
+    try:
+        launch = Path(python_executable).resolve()
+        current = Path(sys.executable).resolve()
+    except OSError as exc:  # pragma: no cover - resolve rarely fails
+        errors.append(f"cannot resolve the launch interpreter: {exc}")
+        return errors
+    if launch != current:
+        errors.append(
+            f"protected mode launches '{launch}' but the gate runs under "
+            f"'{current}'; the approval binds one reviewed interpreter"
+        )
+    return errors
+
+
 # --------------------------------------------------------------------------- #
-# approval documents (one exact schema, single read, outside the worktree)
+# approval documents (shared contract: schema, identity, canonical location)
 # --------------------------------------------------------------------------- #
 @dataclass
 class ApprovalRecord:
@@ -406,85 +472,162 @@ class ApprovalRecord:
     doc: dict
 
 
-def _tz_aware_iso(value: object, label: str) -> Optional[str]:
-    if not isinstance(value, str) or not value:
-        return f"{label} must be a non-empty ISO-8601 timestamp"
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return f"{label} is not a valid ISO-8601 timestamp: {value!r}"
-    if parsed.tzinfo is None or parsed.utcoffset() is None:
-        return f"{label} must be timezone-aware: {value!r}"
-    return None
+def approval_schema_errors(
+    payload: object,
+    checkout_root: Optional[Path] = None,
+    require_fallback_for: Optional[str] = None,
+) -> list[str]:
+    """Shared-contract approval schema (Backend B's contract is authoritative).
 
+    On top of the contract, the QA gate keeps fail-closed rules of its
+    own: an approval must carry *exactly* the contract's approval fields (the
+    contract's own ``APPROVAL_REQUIRED_FIELDS`` tuple) plus the optional
+    ``fallback_approved`` marker. The key set is therefore derived from the
+    contract, never duplicated locally, and legacy keys (``schema_version``,
+    ``run_plan_id``, ``output_dir_name``, ``python``, ``uv_lock_sha256``)
+    can no longer drift into the protected path.
 
-def approval_schema_errors(doc: object) -> list[str]:
-    errors: list[str] = []
-    if not isinstance(doc, dict):
-        return ["approval document must be a JSON object"]
-    keys = set(doc)
-    missing = APPROVAL_KEYS - keys
-    extra = keys - APPROVAL_KEYS
-    if missing:
-        errors.append(f"approval missing keys {sorted(missing)}")
-    if extra:
-        errors.append(f"approval has unexpected keys {sorted(extra)}")
-    if doc.get("schema_version") != APPROVAL_SCHEMA_VERSION or isinstance(
-        doc.get("schema_version"), bool
-    ):
-        errors.append(
-            f"approval schema_version {doc.get('schema_version')!r} != "
-            f"{APPROVAL_SCHEMA_VERSION}"
+    Additionally, the QA gate validates plan/subset enum values which the
+    shared contract does not enforce (it only checks field format).
+    """
+    errors: list[str] = list(
+        bc.approval_schema_errors(
+            payload,
+            checkout_root=None if checkout_root is None else str(checkout_root),
+            require_fallback_for=require_fallback_for,
         )
-    for key in ("approval_id", "run_plan_id", "python", "approver"):
-        value = doc.get(key)
-        if not isinstance(value, str) or not value:
-            errors.append(f"approval {key} must be a non-empty string")
-    plan = doc.get("plan")
-    if plan not in PLANS:
-        errors.append(f"approval plan {plan!r} not in {list(PLANS)}")
-    phase = doc.get("phase")
-    if phase not in PHASES:
-        errors.append(f"approval phase {phase!r} not in {list(PHASES)}")
-    subset = doc.get("subset")
-    if plan == "primary" and subset not in PRIMARY_SUBSETS:
-        errors.append(
-            f"approval subset {subset!r} not allowed for primary "
-            f"(allowed: {', '.join(PRIMARY_SUBSETS)})"
-        )
-    if plan == "fallback" and subset not in FALLBACK_SUBSETS:
-        errors.append(
-            f"approval subset {subset!r} not allowed for fallback "
-            f"(allowed: {', '.join(FALLBACK_SUBSETS)})"
-        )
-    if not COMMIT_RE.match(str(doc.get("reviewed_commit", ""))):
-        errors.append("approval reviewed_commit must be a 40-hex SHA")
-    output_name = doc.get("output_dir_name")
-    if not isinstance(output_name, str) or not output_name.startswith(
-        RESERVED_NS_PREFIX
-    ):
-        errors.append(
-            f"approval output_dir_name must start with '{RESERVED_NS_PREFIX}'"
-        )
-    elif len(Path(output_name).parts) != 1 or output_name in (".", ".."):
-        errors.append("approval output_dir_name must be a single path component")
-    if doc.get("max_steps") != REQUIRED_MAX_STEPS or not _is_int(doc.get("max_steps")):
-        errors.append(f"approval max_steps must be exactly {REQUIRED_MAX_STEPS}")
-    if doc.get("retries") != REQUIRED_RETRIES or not _is_int(doc.get("retries")):
-        errors.append(f"approval retries must be exactly {REQUIRED_RETRIES}")
-    if not SHA256_RE.match(str(doc.get("uv_lock_sha256", ""))):
-        errors.append("approval uv_lock_sha256 must be a 64-hex digest")
-    timestamp_error = _tz_aware_iso(doc.get("approved_at"), "approval approved_at")
-    if timestamp_error:
-        errors.append(timestamp_error)
-    fallback_flag = doc.get("fallback_approved")
-    if not isinstance(fallback_flag, bool):
-        errors.append("approval fallback_approved must be a boolean")
-    elif plan == "fallback" and fallback_flag is not True:
-        errors.append("fallback plan requires fallback_approved=true")
-    elif plan == "primary" and fallback_flag is not False:
-        errors.append("primary plan requires fallback_approved=false")
+    )
+    if isinstance(payload, dict):
+        allowed = set(bc.APPROVAL_REQUIRED_FIELDS) | {"fallback_approved"}
+        extra = sorted(set(payload) - allowed)
+        if extra:
+            errors.append(f"approval has unexpected keys {extra}")
+        # QA gate: validate plan enum
+        plan = payload.get("plan")
+        if plan is not None and plan not in PLANS:
+            errors.append(f"approval.plan '{plan}' not in {list(PLANS)}")
+        # QA gate: validate phase enum
+        phase = payload.get("phase")
+        if phase is not None and phase not in PHASES:
+            errors.append(f"approval.phase '{phase}' not in {list(PHASES)}")
+        # QA gate: validate subset enum per plan
+        subset = payload.get("subset")
+        if subset is not None:
+            allowed_subsets = (
+                FALLBACK_SUBSETS if plan == "fallback" else PRIMARY_SUBSETS
+            )
+            if subset not in allowed_subsets:
+                errors.append(
+                    f"approval.subset '{subset}' not allowed for plan '{plan}' "
+                    f"(allowed: {', '.join(allowed_subsets)})"
+                )
     return errors
+
+
+def approval_identity_errors(
+    approval: object,
+    expected: object,
+    *,
+    approval_sha256: Optional[str] = None,
+    expected_sha256: Optional[str] = None,
+) -> list[str]:
+    """Shared-contract binding between an approval and the invocation it allows."""
+    return bc.approval_identity_errors(
+        approval,
+        expected,
+        approval_sha256=approval_sha256,
+        expected_sha256=expected_sha256,
+    )
+
+
+def receipt_errors(
+    receipt: object,
+    approval: object = None,
+    approval_sha256: Optional[str] = None,
+    require_completed: bool = True,
+    checkout_root: Optional[Path] = None,
+) -> list[str]:
+    """Shared-contract receipt schema and its binding to its own approval."""
+    return bc.receipt_errors(
+        receipt,
+        approval=approval,
+        approval_sha256=approval_sha256,
+        require_completed=require_completed,
+        checkout_root=None if checkout_root is None else str(checkout_root),
+    )
+
+
+def artifact_set_errors(
+    artifact_set: object,
+    receipt: object = None,
+    approval: object = None,
+    approval_sha256: Optional[str] = None,
+    expected_artifacts: Optional[Iterable[str]] = None,
+    checkout_root: Optional[Path] = None,
+) -> list[str]:
+    """Shared-contract artifact-set/receipt binding (fail closed, no auto-seal)."""
+    return bc.artifact_set_errors(
+        artifact_set,
+        receipt=receipt,
+        approval=approval,
+        approval_sha256=approval_sha256,
+        expected_artifacts=expected_artifacts,
+        checkout_root=None if checkout_root is None else str(checkout_root),
+    )
+
+
+def read_approval(path: Path) -> tuple[dict, str]:
+    """Read an approval exactly once (shared contract): payload + byte digest."""
+    try:
+        return bc.read_approval(path)
+    except FileNotFoundError as exc:
+        raise GateError(f"approval file not found: {path}") from exc
+    except OSError as exc:
+        raise GateError(f"approval file unreadable: {exc}") from exc
+    except ValueError as exc:
+        raise GateError(str(exc)) from exc
+
+
+def approval_location_errors(
+    approval_path: Path,
+    worktree_root: Path,
+    *,
+    plan: str,
+    phase: str,
+    subset: str,
+    approval_id: str,
+    approval_root: Optional[Path] = None,
+) -> list[str]:
+    """The approval must live at the canonical location outside the checkout.
+
+    The layout comes from the shared contract
+    (``<root>/<plan>/<phase>/<subset>/<approval_id>.json``). The root is
+    supplied explicitly by the caller because deriving it from the supplied
+    path would make any path self-canonical. It must be outside the worktree,
+    so one invocation has exactly one approval record and it can never live
+    inside the checkout it authorises.
+    """
+    absolute = Path(os.path.abspath(approval_path))
+    root = Path(os.path.abspath(approval_root or APPROVAL_ROOT))
+    try:
+        expected = bc.approval_path(
+            plan,
+            phase,
+            subset,
+            approval_id,
+            approval_root=str(root),
+            checkout_root=str(worktree_root),
+        )
+    except ValueError as exc:
+        return [f"approval file {absolute} is not at a canonical location: {exc}"]
+    if os.path.normcase(expected) != os.path.normcase(str(absolute)):
+        return [
+            f"approval file {absolute} does not match the canonical approval "
+            f"location {expected} "
+            f"(<root>/{plan}/{phase}/{subset}/{approval_id}.json outside the "
+            f"checkout)"
+        ]
+    return []
 
 
 def approval_path_errors(approval_path: Path, worktree_root: Path) -> list[str]:
@@ -516,154 +659,399 @@ def approval_path_errors(approval_path: Path, worktree_root: Path) -> list[str]:
     return errors
 
 
-def load_approval(approval_path: Path, worktree_root: Path) -> ApprovalRecord:
-    """Read the approval file exactly once, validate it, return its digest.
+def load_approval(
+    approval_path: Path,
+    worktree_root: Path,
+    *,
+    approval_root: Optional[Path] = None,
+) -> ApprovalRecord:
+    """Read the approval exactly once and validate it with the shared contract.
 
-    The bytes are read a single time; the returned SHA-256 digest is the only
-    identity downstream code may compare against (single-read digest).
+    The bytes are read a single time (shared contract ``read_approval``); the
+    SHA-256 digest of exactly those bytes is the only approval identity
+    downstream code may compare against (single-read digest).
     """
     placement = approval_path_errors(approval_path, worktree_root)
     if placement:
         raise GateError("; ".join(placement))
-    try:
-        data = Path(approval_path).read_bytes()
-    except FileNotFoundError:
-        raise GateError(f"approval file not found: {approval_path}")
-    except OSError as exc:
-        raise GateError(f"approval file unreadable: {exc}")
-    digest = sha256_bytes(data)
-    try:
-        doc = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise GateError(f"approval file is not valid UTF-8 JSON: {exc}")
-    errors = approval_schema_errors(doc)
+    doc, digest = read_approval(approval_path)
+    errors = approval_schema_errors(doc, checkout_root=worktree_root)
     if errors:
         raise GateError("; ".join(errors))
-    return ApprovalRecord(path=str(Path(approval_path)), sha256=digest, doc=doc)
+    location = approval_location_errors(
+        approval_path,
+        worktree_root,
+        plan=str(doc.get("plan")),
+        phase=str(doc.get("phase")),
+        subset=str(doc.get("subset")),
+        approval_id=str(doc.get("approval_id")),
+        approval_root=approval_root,
+    )
+    if location:
+        raise GateError("; ".join(location))
+    return ApprovalRecord(
+        path=str(Path(os.path.abspath(approval_path))), sha256=digest, doc=doc
+    )
 
 
 # --------------------------------------------------------------------------- #
-# receipts (immutable, invocation-bound, byte-bound)
+# receipts (shared contract schema + on-disk byte re-binding)
 # --------------------------------------------------------------------------- #
-def receipt_identity_errors(
-    receipt: dict,
+def load_json(path: Path) -> Optional[dict]:
+    """Load a JSON object, or None when it is missing/unreadable/not an object."""
+    try:
+        payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def artifact_key(prefix: str, path: Path, repo_root: Path) -> str:
+    """The artifact-set key of one bound input file.
+
+    Files inside the checkout are keyed repo-relative
+    (``config/configs/m1/pool_tou/scenario_d.yaml``); files outside it use
+    the ``<prefix>_abs/`` form with an absolute path.
+    """
+    absolute = Path(os.path.abspath(path))
+    root = Path(os.path.abspath(repo_root))
+    try:
+        relative = absolute.relative_to(root)
+    except ValueError:
+        return f"{prefix}{ABS_ARTIFACT_SUFFIX}/{absolute.as_posix()}"
+    return f"{prefix}/{relative.as_posix()}"
+
+
+def artifact_path_from_key(key: str, repo_root: Path) -> Optional[Path]:
+    """Resolve an artifact-set key back to a file (None for unknown keys)."""
+    prefix, separator, remainder = key.partition("/")
+    if not separator:
+        return None
+    if prefix.endswith(ABS_ARTIFACT_SUFFIX):
+        return Path(remainder)
+    if prefix not in INPUT_ARTIFACT_PREFIXES:
+        return None
+    return Path(repo_root) / remainder
+
+
+def is_input_artifact_key(key: str) -> bool:
+    """True when *key* names a bound input (config/policy/dataset) file."""
+    prefix = key.partition("/")[0]
+    return prefix in INPUT_ARTIFACT_PREFIXES or prefix.endswith(ABS_ARTIFACT_SUFFIX)
+
+
+def artifact_set_from_disk(
+    output_dir: Path,
+    cells: list[dict],
+    repo_root: Path,
     *,
-    invocation_id: str,
-    run_plan_id: str,
+    receipt: Optional[dict] = None,
+    bound_inputs: Optional[Iterable[tuple[str, Path]]] = None,
+) -> tuple[dict, list[str]]:
+    """Digests of every artifact and bound input of one invocation.
+
+    Produced artifacts are named ``<scenario_id>/<run_id>/<file>`` relative to
+    *output_dir*. Bound inputs are named ``config/<repo-relative>`` (or the
+    analogous ``rl_policy``/``dataset`` prefix) and are re-hashed from their
+    real bytes. The same names are used by the receipt writer and by every
+    verifier, so the shared contract can compare the two sets exactly.
+
+    When *receipt* is supplied, its recorded input keys are also re-hashed.
+    This is deliberate: a receipt may bind more than one config or policy,
+    while Backend B's receipt schema exposes only one summary config/policy
+    pair. The exact artifact map remains the authoritative two-way binding.
+    """
+    hashes: dict[str, str] = {}
+    errors: list[str] = []
+    for cell in cells:
+        run_id = run_id_for_cell(cell)
+        run_dir = Path(output_dir) / cell["scenario_id"] / run_id
+        for name in ("result.json", "manifest.json"):
+            key = f"{cell['scenario_id']}/{run_id}/{name}"
+            path = run_dir / name
+            if not path.is_file():
+                errors.append(f"artifact {key} is missing")
+                continue
+            hashes[key] = sha256_file(path)
+    inputs: list[tuple[str, Path]] = list(bound_inputs or [])
+    bound = (receipt or {}).get("artifact_hashes")
+    if isinstance(bound, dict):
+        for key in bound:
+            if key in hashes or not is_input_artifact_key(str(key)):
+                continue
+            path = artifact_path_from_key(str(key), repo_root)
+            if path is None:
+                errors.append(f"receipt artifact key '{key}' is not resolvable")
+                continue
+            inputs.append((str(key), path))
+    for key, path in inputs:
+        if key in hashes:
+            continue
+        if not path.is_file():
+            errors.append(f"artifact {key} is unreadable/missing ({path})")
+            continue
+        hashes[key] = sha256_file(path)
+    return hashes, errors
+
+
+def cells_for_receipt(plan_doc: dict, receipt: dict) -> tuple[list[dict], list[str]]:
+    """The planned inventory cells a receipt claims to cover."""
+    return derive_inventory(
+        plan_doc,
+        str(receipt.get("plan")),
+        str(receipt.get("phase")),
+        str(receipt.get("subset")),
+    )
+
+
+def stored_receipt_errors(
+    receipt_path: Path,
+    *,
+    repo_root: Path,
+    output_dir: Path,
+    cells: list[dict],
+    expected_approval: Optional[dict] = None,
+    bound_inputs: Optional[Iterable[tuple[str, Path]]] = None,
+    approval_root: Optional[Path] = None,
+) -> tuple[list[str], Optional[dict]]:
+    """Harden one stored receipt against the shared contract and the real bytes.
+
+    * the receipt must satisfy the shared contract schema and bind its own
+      stored approval (the approval file is re-read once and its raw-byte
+      digest recomputed, so tampering with either side is rejected);
+    * the artifact set rebuilt from disk must match the receipt exactly
+      (shared contract ``artifact_set_errors``): a missing artifact, an extra
+      artifact or a changed byte fails closed;
+    * the recorded run ids must be exactly the planned inventory;
+    * *expected_approval* (when given) is the invocation identity the
+      approval must still match.
+    """
+    receipt = load_json(Path(receipt_path))
+    if receipt is None:
+        return [f"receipt {receipt_path} unreadable/corrupt"], None
+    approval_path = receipt.get("approval_path")
+    if not isinstance(approval_path, str) or not approval_path:
+        return ["receipt.approval_path is required"], receipt
+    approval_file = Path(approval_path)
+    if not approval_file.is_absolute():
+        approval_file = Path(repo_root) / approval_file
+    try:
+        approval, approval_digest = read_approval(approval_file)
+    except GateError as exc:
+        return [f"receipt's stored approval identity failed: {exc}"], receipt
+    location_errors = approval_location_errors(
+        approval_file,
+        repo_root,
+        plan=str(approval.get("plan")),
+        phase=str(approval.get("phase")),
+        subset=str(approval.get("subset")),
+        approval_id=str(approval.get("approval_id")),
+        approval_root=approval_root,
+    )
+
+    errors: list[str] = list(location_errors)
+    errors.extend(
+        receipt_errors(
+            receipt,
+            approval=approval,
+            approval_sha256=approval_digest,
+            checkout_root=repo_root,
+        )
+    )
+    if expected_approval is not None:
+        errors.extend(
+            approval_identity_errors(
+                approval,
+                expected_approval,
+                approval_sha256=approval_digest,
+            )
+        )
+
+    planned_run_ids = [run_id_for_cell(cell) for cell in cells]
+    recorded_run_ids = receipt.get("run_ids")
+    if isinstance(recorded_run_ids, list):
+        if sorted(str(item) for item in recorded_run_ids) != sorted(planned_run_ids):
+            errors.append(
+                "receipt.run_ids do not match the planned inventory "
+                f"(planned {len(planned_run_ids)} cell(s), receipt records "
+                f"{len(recorded_run_ids)})"
+            )
+
+    hashes, hash_errors = artifact_set_from_disk(
+        output_dir,
+        cells,
+        repo_root,
+        receipt=receipt,
+        bound_inputs=bound_inputs,
+    )
+    errors.extend(hash_errors)
+    artifact_set: dict = {"artifacts": hashes, "receipt": receipt}
+    for key in (
+        "invocation_id",
+        "phase",
+        "subset",
+        "plan_id",
+        "reviewed_commit",
+        "run_ids",
+    ):
+        if key in receipt:
+            artifact_set[key] = receipt[key]
+    errors.extend(
+        artifact_set_errors(
+            artifact_set,
+            receipt=receipt,
+            approval=approval,
+            approval_sha256=approval_digest,
+            expected_artifacts=(
+                set(receipt.get("artifact_hashes", {}))
+                if isinstance(receipt.get("artifact_hashes"), dict)
+                else None
+            ),
+            checkout_root=repo_root,
+        )
+    )
+    # De-duplicate while preserving order (the contract is checked twice:
+    # once directly and once through the artifact-set binding).
+    unique: list[str] = []
+    for error in errors:
+        if error not in unique:
+            unique.append(error)
+    return unique, receipt
+
+
+def expected_artifact_names(cells: list[dict]) -> list[str]:
+    """The exact produced-artifact names required for one inventory."""
+    names: list[str] = []
+    for cell in cells:
+        run_id = run_id_for_cell(cell)
+        names.extend(
+            [
+                f"{cell['scenario_id']}/{run_id}/result.json",
+                f"{cell['scenario_id']}/{run_id}/manifest.json",
+            ]
+        )
+    return names
+
+
+def bound_input_bindings(
+    cells: list[dict],
+    repo_root: Path,
+    *,
+    policy_paths: Optional[dict[str, Path]] = None,
+) -> list[tuple[str, Path]]:
+    """Every config/policy/environment input bound by one inventory."""
+    bindings: list[tuple[str, Path]] = []
+    seen: set[str] = set()
+    for cell in cells:
+        path = Path(repo_root) / cell["config"]
+        key = artifact_key("config", path, repo_root)
+        if key not in seen:
+            seen.add(key)
+            bindings.append((key, path))
+    for cell in cells:
+        if cell.get("controller") != "rl":
+            continue
+        path = (policy_paths or {}).get(cell["scenario_id"])
+        if path is None:
+            continue
+        key = artifact_key("rl_policy", Path(path), repo_root)
+        if key not in seen:
+            seen.add(key)
+            bindings.append((key, Path(path)))
+    lock = Path(repo_root) / "uv.lock"
+    lock_key = artifact_key("policy", lock, repo_root)
+    if lock_key not in seen:
+        seen.add(lock_key)
+        bindings.append((lock_key, lock))
+    return bindings
+
+
+def config_binding(cells: list[dict], repo_root: Path) -> tuple[Path, str]:
+    """The receipt's summary config binding.
+
+    Backend B's receipt schema exposes one summary config pair. Protected
+    invocations may use several scenario configs, so the first planned config
+    is the summary while *all* configs remain in ``artifact_hashes``.
+    """
+    if not cells:
+        raise GateError("cannot bind a config for an empty inventory")
+    path = Path(repo_root) / cells[0]["config"]
+    return path, sha256_file(path)
+
+
+def policy_binding(
+    cells: list[dict],
+    repo_root: Path,
+    *,
+    policy_paths: Optional[dict[str, Path]] = None,
+) -> tuple[Path, str]:
+    """The receipt's summary policy binding.
+
+    The environment lock is the mandatory policy for every invocation. If RL
+    cells have policies, the first RL policy is the summary and all RL policy
+    files remain in ``artifact_hashes``.
+    """
+    policies = policy_paths or {}
+    rl_cells = [cell for cell in cells if cell.get("controller") == "rl"]
+    if rl_cells:
+        scenario_id = rl_cells[0]["scenario_id"]
+        path = policies.get(scenario_id)
+        if path is None:
+            raise GateError(f"RL policy for {scenario_id} is not bound")
+        return Path(path), sha256_file(Path(path))
+    path = Path(repo_root) / "uv.lock"
+    return path, sha256_file(path)
+
+
+def receipt_payload(
+    *,
     plan: str,
     phase: str,
     subset: str,
+    plan_id: str,
     reviewed_commit: str,
-    output_dir_name: str,
-    approval_path: str,
+    output_dir: Path,
+    inventory_sha256: str,
+    approval_path: Path,
     approval_sha256: str,
-    max_steps: int,
-    retries: int,
-) -> list[str]:
-    errors: list[str] = []
-    if not isinstance(receipt, dict):
-        return ["receipt is not a JSON object"]
-    keys = set(receipt)
-    missing = RECEIPT_KEYS - keys
-    extra = keys - RECEIPT_KEYS
-    if missing:
-        errors.append(f"receipt missing keys {sorted(missing)}")
-    if extra:
-        errors.append(f"receipt has unexpected keys {sorted(extra)}")
-    if receipt.get("state") != "completed":
-        errors.append(
-            f"receipt state {receipt.get('state')!r} != 'completed' "
-            f"(partial/corrupt receipts never count as done)"
-        )
-    for key, expected in (
-        ("invocation_id", invocation_id),
-        ("run_plan_id", run_plan_id),
-        ("plan", plan),
-        ("phase", phase),
-        ("subset", subset),
-        ("reviewed_commit", reviewed_commit),
-        ("output_dir_name", output_dir_name),
-        ("approval_path", approval_path),
-        ("approval_sha256", approval_sha256),
-        ("max_steps", max_steps),
-        ("retries", retries),
-    ):
-        if receipt.get(key) != expected:
-            errors.append(
-                f"receipt {key} {receipt.get(key)!r} != invocation {expected!r}"
-            )
-    timestamp_error = _tz_aware_iso(receipt.get("completed_at"), "receipt completed_at")
-    if timestamp_error:
-        errors.append(timestamp_error)
-    started_error = _tz_aware_iso(receipt.get("started_at"), "receipt started_at")
-    if started_error:
-        errors.append(started_error)
-    counts = receipt.get("counts")
-    cells = receipt.get("cells")
-    if not isinstance(counts, dict) or not _is_int(counts.get("completed")):
-        errors.append("receipt counts.completed must be an integer")
-    if (
-        not isinstance(cells, list)
-        or not cells
-        or not all(isinstance(cell, str) for cell in cells)
-    ):
-        errors.append("receipt cells must be a non-empty list of run id strings")
-    elif isinstance(counts, dict) and counts.get("completed") != len(cells):
-        errors.append(
-            f"receipt counts.completed {counts.get('completed')!r} != "
-            f"len(cells) {len(cells)}"
-        )
-    return errors
-
-
-def receipt_binding_errors(receipt: dict, repo_root: Path) -> list[str]:
-    """Recompute every recorded byte binding against the actual repo files."""
-    errors: list[str] = []
-    if not isinstance(receipt, dict):
-        return ["receipt is not a JSON object"]
-    for label in ("config_sha256", "policy_sha256"):
-        bindings = receipt.get(label)
-        if bindings is None:
-            continue
-        if not isinstance(bindings, dict):
-            errors.append(f"receipt {label} must be an object of path -> sha256")
-            continue
-        for rel_path, recorded in bindings.items():
-            if not SHA256_RE.match(str(recorded)):
-                errors.append(f"receipt {label}[{rel_path}] is not a 64-hex digest")
-                continue
-            actual = Path(repo_root) / rel_path
-            try:
-                current = sha256_file(actual)
-            except OSError as exc:
-                errors.append(f"receipt {label}[{rel_path}]: file unreadable: {exc}")
-                continue
-            if current != recorded:
-                errors.append(
-                    f"receipt {label}[{rel_path}] digest {recorded} != actual "
-                    f"{current} (file changed after the invocation)"
-                )
-    for label in ("uv_lock_sha256", "dataset_sha256"):
-        recorded = receipt.get(label)
-        if recorded is None:
-            if label == "dataset_sha256":
-                # No dataset is declared by the plan; nothing to bind.
-                continue
-            errors.append(f"receipt {label} must be a 64-hex digest")
-        elif not SHA256_RE.match(str(recorded)):
-            errors.append(f"receipt {label} must be a 64-hex digest")
-    uv_lock = Path(repo_root) / "uv.lock"
-    try:
-        current = sha256_file(uv_lock)
-    except OSError as exc:
-        errors.append(f"uv.lock unreadable: {exc}")
-    else:
-        if receipt.get("uv_lock_sha256") != current:
-            errors.append(
-                f"receipt uv_lock_sha256 {receipt.get('uv_lock_sha256')!r} != "
-                f"actual {current}"
-            )
-    return errors
+    config_path: Path,
+    config_sha256: str,
+    policy_path: Path,
+    policy_sha256: str,
+    started_at: str,
+    completed_at: str,
+    run_ids: list[str],
+    artifact_hashes: dict[str, str],
+    python_version: str = REQUIRED_PYTHON_VERSION,
+    environment_lock_sha256: Optional[str] = None,
+) -> dict:
+    """Build one Backend-B-schema receipt without inventing local fields."""
+    receipt = {
+        "receipt_id": f"receipt_{plan}_{phase}_{subset}",
+        "invocation_id": f"{plan}:{phase}:{subset}",
+        "status": "completed",
+        "plan": plan,
+        "phase": phase,
+        "subset": subset,
+        "plan_id": plan_id,
+        "reviewed_commit": reviewed_commit,
+        "output_dir": str(Path(os.path.abspath(output_dir))),
+        "inventory_sha256": inventory_sha256,
+        "approval_path": str(Path(os.path.abspath(approval_path))),
+        "approval_file_sha256": approval_sha256,
+        "config_path": str(Path(os.path.abspath(config_path))),
+        "config_sha256": config_sha256,
+        "policy_path": str(Path(os.path.abspath(policy_path))),
+        "policy_sha256": policy_sha256,
+        "started_at": started_at,
+        "completed_at": completed_at,
+        "run_ids": list(run_ids),
+        "artifact_hashes": dict(artifact_hashes),
+        "python_version": python_version,
+    }
+    if environment_lock_sha256 is not None:
+        receipt["environment_lock_sha256"] = environment_lock_sha256
+    return receipt
 
 
 def write_receipt(path: Path, payload: dict) -> None:
@@ -727,7 +1115,7 @@ def git_gate_errors(repo_root: Path, reviewed_commit: str) -> list[str]:
 
 
 def env_binding_errors(plan_doc: dict, repo_root: Path) -> list[str]:
-    """Gate B byte bindings recorded in the plan: uv.lock and the dataset."""
+    """Gate B byte bindings recorded in the plan: the environment lock and the dataset."""
     errors: list[str] = []
     uv_lock = Path(repo_root) / "uv.lock"
     try:
@@ -735,10 +1123,10 @@ def env_binding_errors(plan_doc: dict, repo_root: Path) -> list[str]:
     except OSError as exc:
         errors.append(f"uv.lock unreadable: {exc}")
     else:
-        if plan_doc.get("uv_lock_sha256") != current:
+        if plan_doc.get("environment_lock_sha256") != current:
             errors.append(
                 f"uv.lock SHA-256 {current} != plan-recorded "
-                f"{plan_doc.get('uv_lock_sha256')!r}"
+                f"{plan_doc.get('environment_lock_sha256')!r}"
             )
     dataset_rel = plan_doc.get("dataset_path")
     dataset_expected = plan_doc.get("dataset_sha256")
@@ -758,3 +1146,14 @@ def env_binding_errors(plan_doc: dict, repo_root: Path) -> list[str]:
                     f"{dataset_expected}"
                 )
     return errors
+
+
+def plan_output_note(plan_doc: dict) -> str:
+    """The plan's human-readable note about protected output placement."""
+    notes = plan_doc.get("notes")
+    if not isinstance(notes, list):
+        return ""
+    for note in notes:
+        if isinstance(note, str) and "output" in note.lower():
+            return note
+    return ""

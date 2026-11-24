@@ -316,13 +316,14 @@ def _fixture_repo(root: Path) -> tuple[Path, str]:
 def _write_plan(repo: Path, commit: str, cell: dict) -> Path:
     plan = repo / "docs" / "release" / "run_plan.json"
     plan.parent.mkdir(parents=True, exist_ok=True)
+    lock_sha = rg.sha256_file(repo / "uv.lock")
     plan.write_text(
         json.dumps(
             {
                 "schema_version": 1,
-                "run_plan_id": "plan-fixture",
+                "plan_id": "plan-fixture",
                 "reviewed_commit": commit,
-                "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
+                "environment_lock_sha256": lock_sha,
                 "subsets": {
                     "primary": {"main": None, "d_audit": [cell]},
                     "fallback": {"all": None},

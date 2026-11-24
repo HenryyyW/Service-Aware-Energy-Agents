@@ -2,7 +2,7 @@
 """Read-only preflight for a protected SAEA release invocation.
 
 Validates exactly what ``scripts/run_benchmark_supervisor.py`` validates in
-protected mode ??by calling the supervisor's own
+protected mode by calling the supervisor's own
 :func:`validate_release_contract`, so the two entry points can never drift:
 
 * explicit release identity (plan/phase/subset/commit/approval), legacy
@@ -37,6 +37,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -182,28 +183,36 @@ def _write_approval(
     path: Path,
     *,
     commit: str,
-    output_name: str,
+    output_dir: Path,
     plan: str = "primary",
     phase: str = "pooltou",
     subset: str = "d_audit",
+    plan_id: str = "plan-fixture",
+    inventory_sha256: str = "0" * 64,
+    environment_lock_sha256: str = "0" * 64,
+    approval_id: str = "ap-001",
 ) -> None:
+    """Write a Backend B schema approval for testing."""
+    import os
     from datetime import datetime, timezone
 
     doc = {
-        "schema_version": 1,
-        "approval_id": "ap-001",
-        "run_plan_id": "plan-fixture",
+        "status": "approved",
+        "launch_approved": True,
+        "approval_id": approval_id,
+        "reviewed_commit": commit,
         "plan": plan,
         "phase": phase,
         "subset": subset,
-        "reviewed_commit": commit,
-        "output_dir_name": output_name,
+        "plan_id": plan_id,
+        "inventory_sha256": inventory_sha256,
+        "output_dir": str(Path(os.path.abspath(output_dir))),
         "max_steps": 168,
         "retries": 0,
-        "python": sys.executable,
-        "uv_lock_sha256": "0" * 64,
-        "approved_at": datetime.now(timezone.utc).isoformat(),
+        "python_version": "3.11.17",
+        "environment_lock_sha256": environment_lock_sha256,
         "approver": "self-test",
+        "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": plan == "fallback",
     }
     path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
@@ -216,24 +225,27 @@ def _write_plan(repo: Path, commit: str) -> Path:
     # clean tree including untracked files. Real releases pass an absolute
     # plan path the same way.
     plan = repo.parent / "run_plan.json"
+    lock_sha = rg.sha256_file(repo / "uv.lock")
+    inventory_cells = [
+        {
+            "scenario_id": "scenario_d",
+            "config": "configs/scenario_d.yaml",
+            "controller": "rule_based",
+            "seed": 42,
+        }
+    ]
+    rg.inventory_digest(inventory_cells)
     plan.write_text(
         json.dumps(
             {
                 "schema_version": 1,
-                "run_plan_id": "plan-fixture",
+                "plan_id": "plan-fixture",
                 "reviewed_commit": commit,
-                "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
+                "environment_lock_sha256": lock_sha,
                 "subsets": {
                     "primary": {
-                        "main": None,
-                        "d_audit": [
-                            {
-                                "scenario_id": "scenario_d",
-                                "config": "configs/scenario_d.yaml",
-                                "controller": "rule_based",
-                                "seed": 42,
-                            }
-                        ],
+                        "main": inventory_cells,
+                        "d_audit": inventory_cells,
                     },
                     "fallback": {"all": None},
                 },
@@ -246,6 +258,8 @@ def _write_plan(repo: Path, commit: str) -> Path:
 
 
 def self_test() -> int:
+    from scripts import release_gate as rg
+
     failures: list[str] = []
     checks = 0
 
@@ -258,6 +272,9 @@ def self_test() -> int:
             failures.append(label)
             print(f"[preflight-self-test] FAIL {label} {detail}")
 
+    def run_id_for_cell(cell: dict) -> str:
+        return f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
+
     original_repo = sup.REPO
     try:
         with tempfile.TemporaryDirectory() as tmp:
@@ -268,11 +285,34 @@ def self_test() -> int:
             output_dir = (
                 root
                 / "out"
-                / ("baxis_rerun_pooltou_contract60_" f"{commit[:7]}_2026-11-23_primary")
+                / (f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary")
             )
-            approval = root / "approvals" / "ap-001.json"
-            approval.parent.mkdir(parents=True, exist_ok=True)
-            _write_approval(approval, commit=commit, output_name=output_dir.name)
+            # Approval must be at canonical location
+            approval_root = root / "approval-root"
+            approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
+            approval_dir.mkdir(parents=True)
+            approval_path = approval_dir / "ap-001.json"
+            _write_approval(
+                approval_path,
+                commit=commit,
+                output_dir=output_dir,
+                inventory_sha256=rg.inventory_digest(
+                    [
+                        {
+                            "scenario_id": "scenario_d",
+                            "config": "configs/scenario_d.yaml",
+                            "controller": "rule_based",
+                            "seed": 42,
+                        }
+                    ]
+                ),
+                environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+            )
+
+            # Override APPROVAL_ROOT for the test
+            import scripts.release_gate as rg
+
+            rg.APPROVAL_ROOT = approval_root
 
             def probe(
                 **overrides,
@@ -282,7 +322,7 @@ def self_test() -> int:
                     phase="pooltou",
                     subset="d_audit",
                     commit=commit,
-                    approval_file=str(approval),
+                    approval_file=str(approval_path),
                     plan_file=str(plan_path),
                     output_dir=str(output_dir),
                     max_steps=168,
@@ -338,7 +378,7 @@ def self_test() -> int:
             check("commit mismatch rejected", len(errors) > 0)
             # 8. approval inside the worktree is rejected
             inside = repo / "approval-inside.json"
-            _write_approval(inside, commit=commit, output_name=output_dir.name)
+            _write_approval(inside, commit=commit, output_dir=output_dir)
             errors, _, _ = probe(approval_file=str(inside))
             check(
                 "approval inside worktree rejected",
@@ -352,8 +392,10 @@ def self_test() -> int:
                 any("not found" in e for e in errors),
             )
             # 10. approval schema tamper (extra key) is rejected
-            tampered = root / "approvals" / "tampered.json"
-            _write_approval(tampered, commit=commit, output_name=output_dir.name)
+            tampered_dir = root / "approvals"
+            tampered_dir.mkdir(exist_ok=True)
+            tampered = tampered_dir / "tampered.json"
+            _write_approval(tampered, commit=commit, output_dir=output_dir)
             doc = json.loads(tampered.read_text())
             doc["extra"] = True
             tampered.write_text(json.dumps(doc))
@@ -370,8 +412,8 @@ def self_test() -> int:
                 "malformed plan structured failure",
                 any("not valid UTF-8 JSON" in e for e in errors),
             )
-            # 12. inventory pending owner confirmation fails closed
-            errors, _, _ = probe(subset="main")
+            # 12. inventory pending owner confirmation fails closed (fallback plan has no inventory)
+            errors, _, _ = probe(plan="fallback", subset="all")
             check(
                 "pending inventory fails closed",
                 any("pending owner confirmation" in e for e in errors),
@@ -389,6 +431,54 @@ def self_test() -> int:
             check(
                 "fail-closed performed no writes",
                 not (output_dir / "receipts" / "d_audit.json").exists(),
+            )
+            # 14. valid completed receipt with full artifacts is idempotent
+            receipt_dir = output_dir / "receipts"
+            receipt_dir.mkdir(parents=True)
+            cells = [
+                {
+                    "scenario_id": "scenario_d",
+                    "config": "configs/scenario_d.yaml",
+                    "controller": "rule_based",
+                    "seed": 42,
+                }
+            ]
+            config_path, config_sha256 = rg.config_binding(cells, repo)
+            policy_path, policy_sha256 = rg.policy_binding(cells, repo)
+            artifact_hashes, _ = rg.artifact_set_from_disk(
+                output_dir,
+                cells,
+                repo,
+                bound_inputs=rg.bound_input_bindings(cells, repo),
+            )
+            run_ids = [run_id_for_cell(cell) for cell in cells]
+            payload = rg.receipt_payload(
+                plan="primary",
+                phase="pooltou",
+                subset="d_audit",
+                plan_id="plan-fixture",
+                reviewed_commit=commit,
+                output_dir=output_dir,
+                inventory_sha256=rg.inventory_digest(cells),
+                approval_path=approval_path,
+                approval_sha256=rg.sha256_file(approval_path),
+                config_path=config_path,
+                config_sha256=config_sha256,
+                policy_path=policy_path,
+                policy_sha256=policy_sha256,
+                started_at=datetime.now(timezone.utc).isoformat(),
+                completed_at=datetime.now(timezone.utc).isoformat(),
+                run_ids=run_ids,
+                artifact_hashes=artifact_hashes,
+                environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+            )
+            receipt_path = receipt_dir / "d_audit.json"
+            rg.write_receipt(receipt_path, payload)
+            errors, ctx, _ = probe(dry_run=False)
+            check("valid completed receipt is idempotent", errors == [], str(errors))
+            check(
+                "idempotent flag set",
+                bool(ctx) and ctx.get("idempotent_complete") is True,
             )
     finally:
         sup.REPO = original_repo

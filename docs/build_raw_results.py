@@ -13,9 +13,9 @@ directory.
 Protected packaging gates (run before any write; failures exit 2 with zero
 writes):
 
-* git gate ??actual ``HEAD`` equals ``--reviewed-commit`` and the worktree
+* git gate -- actual ``HEAD`` equals ``--reviewed-commit`` and the worktree
   is clean including untracked files;
-* hardened receipts ??every ``--receipt`` must be ``completed``, re-validate
+* hardened receipts -- every ``--receipt`` must be ``completed``, re-validate
   against its own stored approval identity (the approval file is re-read and
   its raw-byte digest recomputed, so tampering with either side is
   rejected), bind the reviewed commit and the packaged matrix directory by
@@ -23,7 +23,7 @@ writes):
   actual repository files, and have a complete artifact set for every
   recorded cell;
 * the output is written through an exclusive temp file committed with
-  ``os.replace`` ??no predictable ``raw_results.json.tmp`` and no symlinked
+  ``os.replace`` -- no predictable ``raw_results.json.tmp`` and no symlinked
   or non-regular target is ever followed.
 
 Usage::
@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -77,70 +78,44 @@ def build(matrix_dir: Path) -> Path:
 def _receipt_hardening_errors(
     receipt_path: Path, matrix_dir: Path, reviewed_commit: str
 ) -> List[str]:
-    try:
-        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return [f"receipt {receipt_path} not found"]
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return [f"receipt {receipt_path} unreadable/corrupt: {exc}"]
+    receipt, load_error = rg.load_json(receipt_path)
+    if load_error:
+        return [f"receipt {receipt_path}: {load_error}"]
     if not isinstance(receipt, dict):
         return [f"receipt {receipt_path} is not a JSON object"]
-    approval_path = receipt.get("approval_path")
-    if not isinstance(approval_path, str) or not approval_path:
-        return [f"receipt {receipt_path} has no approval_path"]
-    approval_file = Path(approval_path)
-    if not approval_file.is_absolute():
-        approval_file = REPO / approval_file
+    # Use shared contract stored_receipt_errors for full hardening
     try:
-        approval = rg.load_approval(approval_file, REPO)
+        plan_doc = rg.load_plan_file(REPO / "docs" / "release" / "run_plan.json")
     except rg.GateError as exc:
-        return [f"receipt {receipt_path}: stored approval identity failed: {exc}"]
-    output_name = Path(matrix_dir).name
-    identity = dict(
-        invocation_id=str(receipt.get("invocation_id")),
-        run_plan_id=receipt.get("run_plan_id"),
-        plan=approval.doc.get("plan"),
-        phase=approval.doc.get("phase"),
-        subset=approval.doc.get("subset"),
-        reviewed_commit=reviewed_commit,
-        output_dir_name=output_name,
-        approval_path=approval.path,
-        approval_sha256=approval.sha256,
-        max_steps=rg.REQUIRED_MAX_STEPS,
-        retries=rg.REQUIRED_RETRIES,
+        return [f"plan load failed: {exc}"]
+    cells, inventory_errors = rg.derive_inventory(
+        plan_doc,
+        str(receipt.get("plan")),
+        str(receipt.get("phase")),
+        str(receipt.get("subset")),
     )
-    errors = rg.receipt_identity_errors(receipt, **identity)
-    errors.extend(rg.receipt_binding_errors(receipt, REPO))
-    if approval.doc.get("reviewed_commit") != reviewed_commit:
-        errors.append("approval reviewed_commit != --reviewed-commit")
-    if approval.doc.get("output_dir_name") != output_name:
+    errors: list[str] = list(inventory_errors)
+    policy_paths: dict[str, Path] = {}  # builder doesn't have policy context
+    stored_errors, _ = rg.stored_receipt_errors(
+        receipt_path,
+        repo_root=REPO,
+        output_dir=matrix_dir,
+        cells=cells,
+        bound_inputs=rg.bound_input_bindings(cells, REPO, policy_paths=policy_paths),
+        approval_root=rg.APPROVAL_ROOT,
+    )
+    errors.extend(stored_errors)
+    # Check output_dir matches matrix name
+    if str(Path(os.path.abspath(matrix_dir))) != receipt.get("output_dir"):
         errors.append(
-            f"approval output_dir_name {approval.doc.get('output_dir_name')!r} "
-            f"!= packaged matrix name {output_name!r}"
+            f"receipt output_dir {receipt.get('output_dir')!r} != matrix "
+            f"{Path(os.path.abspath(matrix_dir))!r}"
         )
-    cells = receipt.get("cells")
-    if isinstance(cells, list):
-        for run_id in cells:
-            parsed = rg.parse_run_id(str(run_id))
-            if parsed is None:
-                errors.append(f"receipt cell '{run_id}' is not a run id")
-                continue
-            scenario_id, controller, seed = parsed
-            result = (
-                matrix_dir
-                / scenario_id
-                / f"{scenario_id}_{controller}_{seed}"
-                / "result.json"
-            )
-            if not (result.is_file() and result.stat().st_size > 0):
-                errors.append(
-                    f"receipt cell {run_id}: result.json missing/incomplete "
-                    f"({result})"
-                )
     return errors
 
 
 def main() -> None:
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix", action="append", required=True)
     parser.add_argument(

@@ -4,8 +4,7 @@ Covers the QA gates that do not depend on Backend B's shared contract:
 exact approval schema with a single-read digest, approval placement outside
 the worktree, the reserved ``baxis_rerun_*`` namespace, canonical output
 names, symlink-safe atomic writes, the actual-HEAD/clean-tree git gate,
-receipt identity and byte bindings, plan inventory derivation, and
-unambiguous run-id parsing.
+plan inventory derivation, and unambiguous run-id parsing.
 """
 
 from __future__ import annotations
@@ -22,24 +21,29 @@ import pytest
 from scripts import release_gate as rg
 
 COMMIT = "a" * 40
+INV_DIGEST = "b" * 64
+LOCK_DIGEST = "c" * 64
+OUT_DIR = "C:/tmp/out"
 
 
 def _approval(**overrides) -> dict:
     doc = {
-        "schema_version": 1,
+        "status": "approved",
+        "launch_approved": True,
         "approval_id": "ap-001",
-        "run_plan_id": "plan-fixture",
+        "reviewed_commit": COMMIT,
         "plan": "primary",
         "phase": "pooltou",
         "subset": "d_audit",
-        "reviewed_commit": COMMIT,
-        "output_dir_name": "baxis_rerun_pooltou_contract60_aaaaaaa_2026-11-23_primary",
+        "plan_id": "plan-fixture",
+        "inventory_sha256": INV_DIGEST,
+        "output_dir": OUT_DIR,
         "max_steps": 168,
         "retries": 0,
-        "python": "python.exe",
-        "uv_lock_sha256": "0" * 64,
-        "approved_at": datetime.now(timezone.utc).isoformat(),
+        "python_version": "3.11.17",
+        "environment_lock_sha256": LOCK_DIGEST,
         "approver": "qa",
+        "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": False,
     }
     doc.update(overrides)
@@ -87,13 +91,12 @@ def test_valid_approval_doc_has_no_schema_errors():
     [
         ({"extra": True}, "unexpected keys"),
         ({"approval_id": ""}, "approval_id"),
-        ({"schema_version": 2}, "schema_version"),
         ({"plan": "tertiary"}, "plan"),
         ({"subset": "all"}, "subset"),
         ({"max_steps": 100}, "max_steps"),
         ({"retries": 1}, "retries"),
         ({"reviewed_commit": "abc"}, "reviewed_commit"),
-        ({"output_dir_name": "not_reserved"}, "output_dir_name"),
+        ({"output_dir": "relative"}, "must be absolute"),
         ({"approved_at": "2026-11-23T00:00:00"}, "timezone-aware"),
         ({"fallback_approved": True}, "fallback_approved"),
     ],
@@ -107,14 +110,22 @@ def test_missing_approval_keys_are_reported():
     doc = _approval()
     doc.pop("approver")
     errors = rg.approval_schema_errors(doc)
-    assert any("missing keys" in error for error in errors)
+    assert any("required" in error for error in errors)
 
 
 def test_load_approval_reads_the_file_once_and_returns_raw_byte_digest(
     tmp_path: Path, monkeypatch
 ):
     repo, _ = _repo(tmp_path)
-    path = _write_approval(tmp_path)
+    # Write approval to canonical location
+    approval_root = tmp_path / "approval-root"
+    approval_root.mkdir()
+    approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
+    approval_dir.mkdir(parents=True)
+    path = approval_dir / "ap-001.json"
+    doc = _approval()
+    doc["approval_id"] = "ap-001"
+    path.write_text(json.dumps(doc, indent=2))
     expected = hashlib.sha256(path.read_bytes()).hexdigest()
     calls = {"count": 0}
     original = Path.read_bytes
@@ -125,7 +136,7 @@ def test_load_approval_reads_the_file_once_and_returns_raw_byte_digest(
         return original(self)
 
     monkeypatch.setattr(Path, "read_bytes", counting)
-    record = rg.load_approval(path, repo)
+    record = rg.load_approval(path, repo, approval_root=approval_root)
     assert calls["count"] == 1
     assert record.sha256 == expected
     assert record.doc["approval_id"] == "ap-001"
@@ -136,13 +147,13 @@ def test_approval_inside_worktree_is_rejected(tmp_path: Path):
     inside = repo / "approval.json"
     inside.write_text(json.dumps(_approval()))
     with pytest.raises(rg.GateError, match="outside the worktree"):
-        rg.load_approval(inside, repo)
+        rg.load_approval(inside, repo, approval_root=rg.APPROVAL_ROOT)
 
 
 def test_approval_missing_is_a_structured_error(tmp_path: Path):
     repo, _ = _repo(tmp_path)
     with pytest.raises(rg.GateError, match="not found"):
-        rg.load_approval(tmp_path / "nope.json", repo)
+        rg.load_approval(tmp_path / "nope.json", repo, approval_root=rg.APPROVAL_ROOT)
 
 
 def test_approval_symlink_alias_into_worktree_is_rejected(tmp_path: Path):
@@ -154,8 +165,8 @@ def test_approval_symlink_alias_into_worktree_is_rejected(tmp_path: Path):
         os.symlink(inside, alias)
     except (OSError, NotImplementedError):
         pytest.skip("symlink creation is not permitted on this account")
-    with pytest.raises(rg.GateError, match="symlink alias"):
-        rg.load_approval(alias, repo)
+    with pytest.raises(rg.GateError, match="symlink alias|inside the worktree"):
+        rg.load_approval(alias, repo, approval_root=rg.APPROVAL_ROOT)
 
 
 # --------------------------------------------------------------------------- #
@@ -234,9 +245,9 @@ def test_atomic_write_rejects_directory_target(tmp_path: Path):
 
 def test_write_receipt_is_immutable(tmp_path: Path):
     path = tmp_path / "receipts" / "d_audit.json"
-    rg.write_receipt(path, {"state": "completed"})
-    with pytest.raises(rg.GateError, match="immutable"):
-        rg.write_receipt(path, {"state": "completed"})
+    rg.write_receipt(path, {"status": "completed"})
+    with pytest.raises(rg.GateError, match="immutable|already exists"):
+        rg.write_receipt(path, {"status": "completed"})
 
 
 # --------------------------------------------------------------------------- #
@@ -261,93 +272,6 @@ def test_git_gate_rejects_wrong_head(tmp_path: Path):
 
 
 # --------------------------------------------------------------------------- #
-# receipts
-# --------------------------------------------------------------------------- #
-def _receipt(**overrides) -> dict:
-    doc = {
-        "schema_version": 1,
-        "invocation_id": "primary:pooltou:d_audit",
-        "run_plan_id": "plan-fixture",
-        "plan": "primary",
-        "phase": "pooltou",
-        "subset": "d_audit",
-        "reviewed_commit": COMMIT,
-        "output_dir_name": "baxis_rerun_pooltou_contract60_aaaaaaa_2026-11-23_primary",
-        "approval_path": "/outside/ap.json",
-        "approval_sha256": "c" * 64,
-        "state": "completed",
-        "max_steps": 168,
-        "retries": 0,
-        "started_at": datetime.now(timezone.utc).isoformat(),
-        "completed_at": datetime.now(timezone.utc).isoformat(),
-        "counts": {"completed": 1, "total": 1},
-        "cells": ["scenario_d_rule_based_42"],
-        "config_sha256": {},
-        "policy_sha256": {},
-        "uv_lock_sha256": "d" * 64,
-        "dataset_sha256": "e" * 64,
-    }
-    doc.update(overrides)
-    return doc
-
-
-def _identity(receipt: dict) -> dict:
-    return dict(
-        invocation_id=receipt["invocation_id"],
-        run_plan_id=receipt["run_plan_id"],
-        plan=receipt["plan"],
-        phase=receipt["phase"],
-        subset=receipt["subset"],
-        reviewed_commit=receipt["reviewed_commit"],
-        output_dir_name=receipt["output_dir_name"],
-        approval_path=receipt["approval_path"],
-        approval_sha256=receipt["approval_sha256"],
-        max_steps=receipt["max_steps"],
-        retries=receipt["retries"],
-    )
-
-
-def test_receipt_identity_accepts_completed_binding():
-    receipt = _receipt()
-    assert rg.receipt_identity_errors(receipt, **_identity(receipt)) == []
-
-
-@pytest.mark.parametrize("state", ["partial", "running", "failed", "sealed"])
-def test_receipt_rejects_non_completed_state(state):
-    receipt = _receipt(state=state)
-    errors = rg.receipt_identity_errors(receipt, **_identity(receipt))
-    assert any("state" in error for error in errors)
-
-
-def test_receipt_requires_timezone_aware_completion():
-    receipt = _receipt(completed_at="2026-11-23T00:00:00")
-    errors = rg.receipt_identity_errors(receipt, **_identity(receipt))
-    assert any("timezone-aware" in error for error in errors)
-
-
-def test_receipt_counts_must_match_cells():
-    receipt = _receipt(counts={"completed": 2, "total": 2})
-    errors = rg.receipt_identity_errors(receipt, **_identity(receipt))
-    assert any("len(cells)" in error for error in errors)
-
-
-def test_receipt_config_byte_binding_is_recomputed(tmp_path: Path):
-    repo, _ = _repo(tmp_path)
-    config = repo / "configs" / "scenario_d.yaml"
-    config.parent.mkdir(parents=True)
-    config.write_text("scenario: d\n")
-    digest = rg.sha256_file(config)
-    receipt = _receipt(
-        config_sha256={"configs/scenario_d.yaml": digest},
-        uv_lock_sha256=rg.sha256_file(repo / "uv.lock"),
-    )
-    assert rg.receipt_binding_errors(receipt, repo) == []
-    config.write_text("scenario: d-changed\n")
-    errors = rg.receipt_binding_errors(receipt, repo)
-    assert any("changed after the invocation" in error for error in errors)
-
-
-# --------------------------------------------------------------------------- #
 # plan / inventory
 # --------------------------------------------------------------------------- #
 def _plan(tmp_path: Path, *, main=None) -> Path:
@@ -356,9 +280,9 @@ def _plan(tmp_path: Path, *, main=None) -> Path:
         json.dumps(
             {
                 "schema_version": 1,
-                "run_plan_id": "plan-fixture",
+                "plan_id": "plan-fixture",
                 "reviewed_commit": COMMIT,
-                "uv_lock_sha256": "0" * 64,
+                "environment_lock_sha256": "0" * 64,
                 "subsets": {
                     "primary": {
                         "main": main,

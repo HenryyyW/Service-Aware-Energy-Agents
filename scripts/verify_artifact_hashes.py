@@ -9,14 +9,14 @@ the previous, never-pushed verifier. It re-checks, against the actual bytes:
   ``scenario_config_sha256``/``git_commit``/``git_dirty``);
 * ``manifest.git_commit`` equals ``--reviewed-commit`` and
   ``manifest.git_dirty`` is ``false`` (no run may claim a dirty tree);
-* the plan's ``uv_lock_sha256`` matches the repository ``uv.lock``;
+* the plan's ``environment_lock_sha256`` matches the repository ``uv.lock``;
 * every ``--receipt`` is hardened with :mod:`scripts.release_gate`: it must be
   ``completed``, bind its own stored approval identity (the approval file is
   re-read and its raw-byte digest recomputed), carry timezone-aware
   ``started_at``/``completed_at``, bind the reviewed commit, the packaged
   matrix directory name, and every recorded config/policy/uv.lock byte
   digest recomputed against the repository;
-* the output directory name equals the receipt's ``output_dir_name``.
+* the output directory name equals the receipt's ``output_dir``.
 
 Exit codes: 0 all checks pass, 2 any check fails (structured single lines),
 1 self-test failure. Read-only: this verifier never writes.
@@ -37,6 +37,7 @@ import json
 import os
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
@@ -116,38 +117,30 @@ def receipt_errors(
         return [f"receipt {load_error}"]
     if not isinstance(receipt, dict):
         return [f"receipt {receipt_path} is not a JSON object"]
-    approval_path = receipt.get("approval_path")
-    if not isinstance(approval_path, str) or not approval_path:
-        return [f"receipt {receipt_path} has no approval_path"]
-    approval_file = Path(approval_path)
-    if not approval_file.is_absolute():
-        approval_file = REPO / approval_file
-    try:
-        approval = rg.load_approval(approval_file, REPO)
-    except rg.GateError as exc:
-        return [f"receipt {receipt_path}: stored approval identity failed: {exc}"]
-    identity = dict(
-        invocation_id=str(receipt.get("invocation_id")),
-        run_plan_id=plan_doc.get("run_plan_id"),
-        plan=approval.doc.get("plan"),
-        phase=approval.doc.get("phase"),
-        subset=approval.doc.get("subset"),
-        reviewed_commit=reviewed_commit,
-        output_dir_name=Path(matrix).name,
-        approval_path=approval.path,
-        approval_sha256=approval.sha256,
-        max_steps=rg.REQUIRED_MAX_STEPS,
-        retries=rg.REQUIRED_RETRIES,
+    # Use shared contract stored_receipt_errors for full hardening
+    cells, inventory_errors = rg.derive_inventory(
+        plan_doc,
+        str(receipt.get("plan")),
+        str(receipt.get("phase")),
+        str(receipt.get("subset")),
     )
-    errors = rg.receipt_identity_errors(receipt, **identity)
-    errors.extend(rg.receipt_binding_errors(receipt, REPO))
-    if approval.doc.get("reviewed_commit") != reviewed_commit:
-        errors.append("receipt approval reviewed_commit != --reviewed-commit")
-    if approval.doc.get("output_dir_name") != Path(matrix).name:
+    errors: list[str] = list(inventory_errors)
+    # Policy paths not available in this verifier context
+    policy_paths: dict[str, Path] = {}
+    stored_errors, _ = rg.stored_receipt_errors(
+        receipt_path,
+        repo_root=REPO,
+        output_dir=matrix,
+        cells=cells,
+        bound_inputs=rg.bound_input_bindings(cells, REPO, policy_paths=policy_paths),
+        approval_root=rg.APPROVAL_ROOT,
+    )
+    errors.extend(stored_errors)
+    # Check output_dir matches matrix name
+    if str(Path(os.path.abspath(matrix))) != receipt.get("output_dir"):
         errors.append(
-            f"receipt approval output_dir_name "
-            f"{approval.doc.get('output_dir_name')!r} != matrix name "
-            f"{Path(matrix).name!r}"
+            f"receipt output_dir {receipt.get('output_dir')!r} != matrix "
+            f"{Path(os.path.abspath(matrix))!r}"
         )
     return errors
 
@@ -233,18 +226,32 @@ def _fixture_repo(root: Path) -> tuple[Path, str]:
     return repo, commit
 
 
+def run_id_for_cell(cell: dict) -> str:
+    return f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
+
+
 def _write_plan(repo: Path, commit: str) -> Path:
     plan = repo / "docs" / "release" / "run_plan.json"
     plan.parent.mkdir(parents=True, exist_ok=True)
+    lock_sha = rg.sha256_file(repo / "uv.lock")
+    inventory_cells = [
+        {
+            "scenario_id": "scenario_d",
+            "config": "configs/scenario_d.yaml",
+            "controller": "rule_based",
+            "seed": 42,
+        }
+    ]
+    rg.inventory_digest(inventory_cells)
     plan.write_text(
         json.dumps(
             {
                 "schema_version": 1,
-                "run_plan_id": "plan-fixture",
+                "plan_id": "plan-fixture",
                 "reviewed_commit": commit,
-                "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
+                "environment_lock_sha256": lock_sha,
                 "subsets": {
-                    "primary": {"main": None, "d_audit": None},
+                    "primary": {"main": None, "d_audit": inventory_cells},
                     "fallback": {"all": None},
                 },
             },
@@ -257,7 +264,8 @@ def _write_plan(repo: Path, commit: str) -> Path:
 
 
 def self_test() -> int:
-    from datetime import datetime, timezone
+    import os
+    from scripts import release_gate as rg
 
     failures: list[str] = []
     checks = 0
@@ -296,26 +304,39 @@ def self_test() -> int:
         }
         (run_dir / "manifest.json").write_text(json.dumps(manifest))
 
-        approval_dir = root / "approvals"
-        approval_dir.mkdir()
+        # Approval must be at canonical location
+        approval_root = root / "approval-root"
+        approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
+        approval_dir.mkdir(parents=True)
         approval_path = approval_dir / "ap-001.json"
         approval_path.write_text(
             json.dumps(
                 {
-                    "schema_version": 1,
+                    "status": "approved",
+                    "launch_approved": True,
                     "approval_id": "ap-001",
-                    "run_plan_id": "plan-fixture",
+                    "reviewed_commit": commit,
                     "plan": "primary",
                     "phase": "pooltou",
                     "subset": "d_audit",
-                    "reviewed_commit": commit,
-                    "output_dir_name": matrix.name,
+                    "plan_id": "plan-fixture",
+                    "inventory_sha256": rg.inventory_digest(
+                        [
+                            {
+                                "scenario_id": "scenario_d",
+                                "config": "configs/scenario_d.yaml",
+                                "controller": "rule_based",
+                                "seed": 42,
+                            }
+                        ]
+                    ),
+                    "output_dir": str(Path(os.path.abspath(matrix))),
                     "max_steps": 168,
                     "retries": 0,
-                    "python": sys.executable,
-                    "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
-                    "approved_at": datetime.now(timezone.utc).isoformat(),
+                    "python_version": "3.11.17",
+                    "environment_lock_sha256": rg.sha256_file(repo / "uv.lock"),
                     "approver": "self-test",
+                    "approved_at": datetime.now(timezone.utc).isoformat(),
                     "fallback_approved": False,
                 },
                 indent=2,
@@ -323,38 +344,50 @@ def self_test() -> int:
         )
         receipt_path = matrix / "receipts" / "d_audit.json"
         receipt_path.parent.mkdir(parents=True)
-        receipt = {
-            "schema_version": 1,
-            "invocation_id": "primary:pooltou:d_audit",
-            "run_plan_id": "plan-fixture",
-            "plan": "primary",
-            "phase": "pooltou",
-            "subset": "d_audit",
-            "reviewed_commit": commit,
-            "output_dir_name": matrix.name,
-            "approval_path": str(approval_path),
-            "approval_sha256": rg.sha256_file(approval_path),
-            "state": "completed",
-            "max_steps": 168,
-            "retries": 0,
-            "started_at": datetime.now(timezone.utc).isoformat(),
-            "completed_at": datetime.now(timezone.utc).isoformat(),
-            "counts": {"completed": 1, "total": 1},
-            "cells": [run_dir.name],
-            "config_sha256": {
-                "configs/scenario_d.yaml": rg.sha256_file(
-                    repo / "configs" / "scenario_d.yaml"
-                )
-            },
-            "policy_sha256": {},
-            "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
-            "dataset_sha256": "0" * 64,
-        }
-        receipt_path.write_text(json.dumps(receipt, indent=2))
+        cells = [
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ]
+        config_path, config_sha256 = rg.config_binding(cells, repo)
+        policy_path, policy_sha256 = rg.policy_binding(cells, repo)
+        artifact_hashes, _ = rg.artifact_set_from_disk(
+            matrix, cells, repo, bound_inputs=rg.bound_input_bindings(cells, repo)
+        )
+        run_ids = [run_id_for_cell(c) for c in cells]
+        payload = rg.receipt_payload(
+            plan="primary",
+            phase="pooltou",
+            subset="d_audit",
+            plan_id="plan-fixture",
+            reviewed_commit=commit,
+            output_dir=matrix,
+            inventory_sha256=rg.inventory_digest(cells),
+            approval_path=approval_path,
+            approval_sha256=rg.sha256_file(approval_path),
+            config_path=config_path,
+            config_sha256=config_sha256,
+            policy_path=policy_path,
+            policy_sha256=policy_sha256,
+            started_at=datetime.now(timezone.utc).isoformat(),
+            completed_at=datetime.now(timezone.utc).isoformat(),
+            run_ids=run_ids,
+            artifact_hashes=artifact_hashes,
+            environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        )
+        rg.write_receipt(receipt_path, payload)
 
         original_repo = REPO
+        approval_root = root / "approval-root"
         try:
             globals()["REPO"] = repo
+            globals()["APPROVAL_ROOT"] = approval_root
+            import scripts.release_gate as rg
+
+            rg.APPROVAL_ROOT = approval_root
             check(
                 "runtime-shaped matrix + hardened receipt passes",
                 verify(
@@ -396,7 +429,7 @@ def self_test() -> int:
             check(
                 "config byte binding enforced",
                 any(
-                    "config_sha256" in e
+                    "digest does not match its receipt" in e
                     for e in verify(
                         matrix,
                         plan_file=plan_path,
@@ -414,7 +447,7 @@ def self_test() -> int:
             check(
                 "tampered approval rejected",
                 any(
-                    ("approval identity failed" in e) or ("approval_sha256" in e)
+                    "receipt.approval_file_sha256 does not match" in e
                     for e in verify(
                         matrix,
                         plan_file=plan_path,

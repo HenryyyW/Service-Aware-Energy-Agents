@@ -93,15 +93,14 @@ def _fixture(tmp_path: Path) -> dict:
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
     plan = tmp_path / "run_plan.json"
+    lock_sha = hashlib.sha256((repo / "uv.lock").read_bytes()).hexdigest()
     plan.write_text(
         json.dumps(
             {
                 "schema_version": 1,
-                "run_plan_id": "plan-fixture",
+                "plan_id": "plan-fixture",
                 "reviewed_commit": commit,
-                "uv_lock_sha256": hashlib.sha256(
-                    (repo / "uv.lock").read_bytes()
-                ).hexdigest(),
+                "environment_lock_sha256": lock_sha,
                 "subsets": {
                     "primary": {
                         "main": None,
@@ -120,27 +119,41 @@ def _fixture(tmp_path: Path) -> dict:
             indent=2,
         )
     )
-    approval = tmp_path / "approvals" / "ap-d_audit.json"
-    approval.parent.mkdir(parents=True)
+    # Approval must be at canonical location outside checkout
+    approval_root = tmp_path / "approval-root"
+    approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
+    approval_dir.mkdir(parents=True)
+    approval = approval_dir / "ap-d_audit.json"
+    inventory_cells = [
+        {
+            "scenario_id": "scenario_d",
+            "config": "configs/m1/pool_tou/scenario_d.yaml",
+            "controller": "rule_based",
+            "seed": 42,
+        }
+    ]
+    inventory_sha = hashlib.sha256(
+        json.dumps(inventory_cells, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
     approval.write_text(
         json.dumps(
             {
-                "schema_version": 1,
+                "status": "approved",
+                "launch_approved": True,
                 "approval_id": "ap-d_audit",
-                "run_plan_id": "plan-fixture",
+                "reviewed_commit": commit,
                 "plan": "primary",
                 "phase": "pooltou",
                 "subset": "d_audit",
-                "reviewed_commit": commit,
-                "output_dir_name": output_dir.name,
+                "plan_id": "plan-fixture",
+                "inventory_sha256": inventory_sha,
+                "output_dir": str(output_dir.absolute()),
                 "max_steps": 168,
                 "retries": 0,
-                "python": sys.executable,
-                "uv_lock_sha256": hashlib.sha256(
-                    (repo / "uv.lock").read_bytes()
-                ).hexdigest(),
-                "approved_at": datetime.now(timezone.utc).isoformat(),
+                "python_version": "3.11.17",
+                "environment_lock_sha256": lock_sha,
                 "approver": "e2e",
+                "approved_at": datetime.now(timezone.utc).isoformat(),
                 "fallback_approved": False,
             },
             indent=2,
@@ -156,6 +169,7 @@ def _fixture(tmp_path: Path) -> dict:
         "plan": plan,
         "approval": approval,
         "fake_dir": fake_dir,
+        "approval_root": approval_root,
     }
 
 
@@ -206,6 +220,9 @@ def _snapshot(root: Path) -> dict[str, tuple[int, int, str]]:
 def fx(tmp_path: Path, monkeypatch):
     fixture = _fixture(tmp_path)
     monkeypatch.setattr(sup, "REPO", fixture["repo"])
+    # Override APPROVAL_ROOT for the test
+    import scripts.release_gate as rg
+    monkeypatch.setattr(rg, "APPROVAL_ROOT", fixture["approval_root"])
     existing = os.environ.get("PYTHONPATH", "")
     monkeypatch.setenv(
         "PYTHONPATH",
@@ -220,11 +237,11 @@ def test_full_artifact_run_writes_one_immutable_receipt(fx):
     receipt = fx["output_dir"] / "receipts" / "d_audit.json"
     assert receipt.is_file()
     doc = json.loads(receipt.read_text())
-    assert doc["state"] == "completed"
-    assert doc["cells"] == ["scenario_d_rule_based_42"]
+    assert doc["status"] == "completed"
+    assert doc["run_ids"] == ["scenario_d_rule_based_42"]
     assert doc["approval_path"] == str(fx["approval"])
     assert (
-        doc["approval_sha256"]
+        doc["approval_file_sha256"]
         == hashlib.sha256(fx["approval"].read_bytes()).hexdigest()
     )
     assert (fx["output_dir"] / "summary_d_audit.json").is_file()
