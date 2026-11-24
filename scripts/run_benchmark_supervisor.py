@@ -7,9 +7,31 @@ heartbeat ``status.json`` current, retries a failed run, and skips runs that
 already finished. Designed for multi-hour benchmark sweeps on a single machine:
 if the process dies, rerun the same command and it continues where it stopped.
 
+Two modes:
+
+* **legacy** — the original operator interface: explicit ``--scenarios``,
+  ``--controllers``, ``--seeds`` (all three required). Legacy mode fails
+  closed before any write or launch when the output path touches the
+  reserved ``baxis_rerun_*`` release namespace, contains a symlink
+  component, or resolves into it.
+* **protected** (release mode) — explicit release identity:
+  ``--plan/--phase/--subset/--commit/--approval-file``. The inventory is
+  derived from the machine-readable plan document (never from legacy
+  arrays; they must be absent, and ``--force``/``--no-manifest-check`` are
+  rejected). Every gate in :mod:`scripts.release_gate` runs *before* any
+  write or subprocess: exact approval schema read once (single-read
+  digest), approval outside the worktree, canonical output namespace,
+  actual-HEAD/clean-tree git gate (untracked included), env byte
+  bindings, and the receipt/artifact state machine. A complete artifact
+  set without a matching completed receipt fails closed and is never
+  auto-sealed; an exact repeat with a valid receipt is idempotent; a
+  partial or tampered repeat fails without relaunching or mutating
+  anything. Protected dry-run performs zero writes. On full completion a
+  single immutable receipt (``receipts/<subset>.json``) is written.
+
 Examples::
 
-    # dry run: show the plan without launching anything
+    # dry run: show the plan without launching anything (zero writes)
     python scripts/run_benchmark_supervisor.py \
         --scenarios configs/scenario_a.yaml configs/scenario_b.yaml \
         --controllers rule_based multi_agent \
@@ -17,20 +39,22 @@ Examples::
         --output-dir experiments/benchmark_phase1 \
         --dry-run
 
-    # real run
+    # protected release invocation (no benchmark launch without approval)
     python scripts/run_benchmark_supervisor.py \
-        --scenarios configs/scenario_a.yaml configs/scenario_b.yaml \
-        --controllers rule_based multi_agent \
-        --seeds 42 123 456 \
-        --output-dir experiments/benchmark_phase1 \
-        --max-steps 672 --retries 1
+        --plan primary --phase pooltou --subset d_audit \
+        --commit <40-hex reviewed SHA> \
+        --approval-file /path/outside/worktree/approval.json \
+        --output-dir experiments/baxis_rerun_pooltou_contract60_<short>_2026-11-21_primary
 
 Output layout::
 
     <output-dir>/
     ├── logs/<run_id>.log        # stdout + stderr for the attempt
-    ├── status.json              # live state, safe to poll
-    ├── summary.json             # written at the end
+    ├── status.json              # live state, safe to poll (legacy)
+    ├── status_<subset>.json     # per-invocation state (protected)
+    ├── summary.json             # written at the end (legacy)
+    ├── summary_<subset>.json    # per-invocation summary (protected)
+    ├── receipts/<subset>.json   # immutable invocation receipt (protected)
     └── <scenario_id>/<run_id>/
         ├── result.json
         ├── manifest.json
@@ -52,7 +76,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Optional
 
+try:
+    from scripts import release_gate as rg
+except ImportError:  # direct script execution
+    import release_gate as rg  # type: ignore
+
 DEFAULT_EXPERIMENT_MODULE = "experiments.run_experiment"
+REPO = Path(__file__).resolve().parents[1]
+PROTECTED_FLAGS = ("plan", "phase", "subset", "commit", "approval_file")
 
 
 def utc_now() -> str:
@@ -101,6 +132,14 @@ def build_plan(
             for seed in seeds:
                 plan.append(RunSpec(scenario_id, config, controller, seed))
     return plan
+
+
+def specs_from_cells(cells: list[dict]) -> list[RunSpec]:
+    """Exact per-cell specs from a plan-document inventory (no cartesian product)."""
+    return [
+        RunSpec(cell["scenario_id"], cell["config"], cell["controller"], cell["seed"])
+        for cell in cells
+    ]
 
 
 def result_paths(output_dir: Path, spec: RunSpec) -> tuple[Path, Path]:
@@ -174,10 +213,8 @@ def rl_policy_path(
 
 
 def write_json_atomic(path: Path, payload: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(payload, indent=2))
-    os.replace(tmp, path)
+    """Atomic, symlink-safe write (exclusive temp + ``os.replace``)."""
+    rg.atomic_write_json(Path(path), payload)
 
 
 def snapshot(
@@ -269,13 +306,301 @@ def llm_preflight(
     return None
 
 
-def run_matrix(args: argparse.Namespace) -> int:
-    output_dir = Path(args.output_dir)
-    output_dir.mkdir(parents=True, exist_ok=True)
-    logs_dir = output_dir / "logs"
-    logs_dir.mkdir(exist_ok=True)
+# --------------------------------------------------------------------------- #
+# protected release contract
+# --------------------------------------------------------------------------- #
+def invocation_id_for(plan: str, phase: str, subset: str) -> str:
+    return f"{plan}:{phase}:{subset}"
 
-    plan = build_plan(args.scenarios, args.controllers, args.seeds)
+
+def receipt_path_for(output_dir: Path, subset: str) -> Path:
+    return Path(output_dir) / "receipts" / f"{subset}.json"
+
+
+def _artifact_evidence(output_dir: Path, specs: list[RunSpec]) -> list[str]:
+    """Run ids that already have a cell directory (any partial artifact)."""
+    evidence: list[str] = []
+    for spec in specs:
+        run_dir = Path(output_dir) / spec.scenario_id / spec.run_id
+        if run_dir.exists():
+            evidence.append(spec.run_id)
+    return evidence
+
+
+def invocation_state_errors(
+    args: argparse.Namespace,
+    specs: list[RunSpec],
+    approval: rg.ApprovalRecord,
+    plan_doc: dict,
+) -> tuple[list[str], bool]:
+    """Receipt/artifact state machine for a protected launch (read-only).
+
+    Returns ``(errors, idempotent_complete)``. A valid completed receipt with
+    a complete artifact set makes the exact repeat idempotent (nothing is
+    relaunched or rewritten). Anything else that smells partial — a corrupt
+    receipt, a receipt that fails its own approval identity or byte
+    bindings, or a complete artifact set without a receipt — fails closed.
+    """
+    errors: list[str] = []
+    output_dir = Path(args.output_dir)
+    receipt_path = receipt_path_for(output_dir, args.subset)
+    invocation_id = invocation_id_for(args.plan, args.phase, args.subset)
+    if not os.path.lexists(receipt_path):
+        present = _artifact_evidence(output_dir, specs)
+        if present:
+            errors.append(
+                f"artifact evidence without a matching completed receipt "
+                f"({len(present)} cell(s), e.g. {present[0]}): incomplete, "
+                f"partial or corrupt invocation; failing closed with zero "
+                f"writes and no relaunch (receipts are never auto-sealed or "
+                f"reused; recovery needs a newly reviewed plan ID)"
+            )
+        return errors, False
+    try:
+        receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        errors.append(f"existing receipt {receipt_path} unreadable/corrupt: {exc}")
+        return errors, False
+    identity = dict(
+        invocation_id=invocation_id,
+        run_plan_id=plan_doc.get("run_plan_id"),
+        plan=args.plan,
+        phase=args.phase,
+        subset=args.subset,
+        reviewed_commit=args.commit,
+        output_dir_name=Path(args.output_dir).name,
+        approval_path=approval.path,
+        approval_sha256=approval.sha256,
+        max_steps=args.max_steps,
+        retries=args.retries,
+    )
+    identity_errors = rg.receipt_identity_errors(receipt, **identity)
+    binding_errors = rg.receipt_binding_errors(receipt, REPO)
+    if identity_errors or binding_errors:
+        errors.extend(identity_errors)
+        errors.extend(binding_errors)
+        errors.append(
+            "existing receipt fails its stored approval identity or byte "
+            "bindings: failing closed without relaunch or mutation"
+        )
+        return errors, False
+    missing = [spec.run_id for spec in specs if not is_complete(output_dir, spec)]
+    if missing:
+        errors.append(
+            f"completed receipt but artifact sets missing/incomplete for "
+            f"{len(missing)} cell(s), e.g. {missing[0]}"
+        )
+        return errors, False
+    return errors, True
+
+
+def validate_release_contract(
+    args: argparse.Namespace,
+) -> tuple[list[str], Optional[dict]]:
+    """All protected gates, in order, before ANY write or subprocess."""
+    errors: list[str] = []
+    for name in ("scenarios", "controllers", "seeds"):
+        if getattr(args, name):
+            errors.append(
+                f"protected mode must not receive legacy --{name}; the exact "
+                f"inventory is derived from plan/subset"
+            )
+    if args.force:
+        errors.append("--force is a legacy-only flag and is rejected in protected mode")
+    if args.no_manifest_check:
+        errors.append(
+            "--no-manifest-check is a legacy-only flag and is rejected in "
+            "protected mode"
+        )
+    if args.retries != rg.REQUIRED_RETRIES:
+        errors.append(
+            f"protected mode requires --retries {rg.REQUIRED_RETRIES} "
+            f"(the approval binds retries=0), got {args.retries}"
+        )
+    if args.plan not in rg.PLANS:
+        errors.append(f"--plan must be one of {list(rg.PLANS)}, got {args.plan!r}")
+    if args.phase not in rg.PHASES:
+        errors.append(f"--phase must be one of {list(rg.PHASES)}, got {args.phase!r}")
+    allowed_subsets = (
+        rg.FALLBACK_SUBSETS if args.plan == "fallback" else rg.PRIMARY_SUBSETS
+    )
+    if args.subset not in allowed_subsets:
+        errors.append(
+            f"--subset {args.subset!r} not allowed for plan '{args.plan}' "
+            f"(allowed: {', '.join(allowed_subsets)})"
+        )
+    if not rg.COMMIT_RE.match(str(args.commit or "")):
+        errors.append("--commit must be the full 40-hex reviewed SHA")
+    if not args.approval_file:
+        errors.append("--approval-file is required in protected mode")
+    if errors:
+        return errors, None
+
+    plan_path = Path(args.plan_file)
+    if not plan_path.is_absolute():
+        plan_path = REPO / plan_path
+    try:
+        plan_doc = rg.load_plan_file(plan_path)
+    except rg.GateError as exc:
+        errors.append(str(exc))
+        return errors, None
+    if plan_doc.get("reviewed_commit") != args.commit:
+        errors.append(
+            f"plan reviewed_commit {plan_doc.get('reviewed_commit')!r} != "
+            f"--commit {args.commit!r}"
+        )
+    cells, inventory_errors = rg.derive_inventory(
+        plan_doc, args.plan, args.phase, args.subset
+    )
+    errors.extend(inventory_errors)
+
+    try:
+        approval = rg.load_approval(Path(args.approval_file), REPO)
+    except rg.GateError as exc:
+        errors.append(str(exc))
+        return errors, None
+    doc = approval.doc
+    if doc.get("run_plan_id") != plan_doc.get("run_plan_id"):
+        errors.append(
+            f"approval run_plan_id {doc.get('run_plan_id')!r} != plan "
+            f"{plan_doc.get('run_plan_id')!r}"
+        )
+    for key in ("plan", "phase", "subset"):
+        if doc.get(key) != getattr(args, key):
+            errors.append(
+                f"approval {key} {doc.get(key)!r} != invocation "
+                f"{getattr(args, key)!r}"
+            )
+    if doc.get("reviewed_commit") != args.commit:
+        errors.append("approval reviewed_commit != --commit")
+    if doc.get("output_dir_name") != Path(args.output_dir).name:
+        errors.append(
+            f"approval output_dir_name {doc.get('output_dir_name')!r} != output "
+            f"dir name {Path(args.output_dir).name!r}"
+        )
+    if args.max_steps is not None and args.max_steps != doc.get("max_steps"):
+        errors.append(
+            f"--max-steps {args.max_steps} != approval-bound " f"{doc.get('max_steps')}"
+        )
+    if args.python != doc.get("python"):
+        errors.append(
+            f"approval python binding {doc.get('python')!r} != interpreter "
+            f"{args.python!r}"
+        )
+    # The invocation runs exactly the approval-bound parameters.
+    args.max_steps = doc.get("max_steps")
+
+    errors.extend(
+        rg.canonical_output_name_errors(
+            Path(args.output_dir), args.phase, args.plan, args.commit
+        )
+    )
+    # Git gate before any write or child process; includes untracked files.
+    errors.extend(rg.git_gate_errors(REPO, args.commit))
+    errors.extend(rg.env_binding_errors(plan_doc, REPO))
+
+    if cells and not errors:
+        specs = specs_from_cells(cells)
+        # Zero child launch on missing policy: an rl cell without its policy
+        # file aborts the invocation before anything is launched.
+        for spec in specs:
+            if (
+                spec.controller == "rl"
+                and rl_policy_path(
+                    args.rl_policy_dir, args.rl_policy_prefix, spec.scenario_id
+                )
+                is None
+            ):
+                errors.append(
+                    f"rl cell {spec.run_id} has no policy at "
+                    f"{args.rl_policy_dir}/{args.rl_policy_prefix}"
+                    f"{spec.scenario_id}.json: protected mode launches nothing"
+                )
+        if not errors and not args.dry_run:
+            state_errors, idempotent = invocation_state_errors(
+                args, specs, approval, plan_doc
+            )
+            errors.extend(state_errors)
+            if not errors and idempotent:
+                return [], {
+                    "idempotent_complete": True,
+                    "specs": specs,
+                    "approval": approval,
+                    "plan_doc": plan_doc,
+                }
+    if errors:
+        return errors, None
+    return [], {
+        "idempotent_complete": False,
+        "specs": specs_from_cells(cells),
+        "approval": approval,
+        "plan_doc": plan_doc,
+    }
+
+
+def _receipt_payload(
+    args: argparse.Namespace,
+    ctx: dict,
+    specs: list[RunSpec],
+    final: dict,
+    started_at: str,
+) -> dict:
+    approval: rg.ApprovalRecord = ctx["approval"]
+    plan_doc: dict = ctx["plan_doc"]
+    config_digests: dict[str, str] = {}
+    policy_digests: dict[str, str] = {}
+    for spec in specs:
+        if spec.config not in config_digests:
+            try:
+                config_digests[spec.config] = rg.sha256_file(REPO / spec.config)
+            except OSError as exc:
+                print(
+                    f"[supervisor] config digest unavailable for {spec.config}: {exc}"
+                )
+        if spec.controller == "rl":
+            policy = rl_policy_path(
+                args.rl_policy_dir, args.rl_policy_prefix, spec.scenario_id
+            )
+            if policy and policy not in policy_digests:
+                try:
+                    policy_digests[policy] = rg.sha256_file(Path(policy))
+                except OSError as exc:
+                    print(f"[supervisor] policy digest unavailable for {policy}: {exc}")
+    return {
+        "schema_version": rg.RECEIPT_SCHEMA_VERSION,
+        "invocation_id": invocation_id_for(args.plan, args.phase, args.subset),
+        "run_plan_id": plan_doc.get("run_plan_id"),
+        "plan": args.plan,
+        "phase": args.phase,
+        "subset": args.subset,
+        "reviewed_commit": args.commit,
+        "output_dir_name": Path(args.output_dir).name,
+        "approval_path": approval.path,
+        "approval_sha256": approval.sha256,
+        "state": "completed",
+        "max_steps": args.max_steps,
+        "retries": args.retries,
+        "started_at": started_at,
+        "completed_at": utc_now(),
+        "counts": {
+            "completed": final["counts"].get("completed", 0),
+            "total": len(specs),
+        },
+        "cells": [spec.run_id for spec in specs],
+        "config_sha256": config_digests,
+        "policy_sha256": policy_digests,
+        "uv_lock_sha256": plan_doc.get("uv_lock_sha256"),
+        "dataset_sha256": plan_doc.get("dataset_sha256"),
+    }
+
+
+def run_matrix(args: argparse.Namespace) -> int:
+    ctx = getattr(args, "protected_ctx", None) or {}
+    output_dir = Path(args.output_dir)
+    if ctx.get("specs"):
+        plan: list[RunSpec] = list(ctx["specs"])
+    else:
+        plan = build_plan(args.scenarios, args.controllers, args.seeds)
     states = {
         spec.run_id: RunState(
             run_id=spec.run_id,
@@ -285,8 +610,6 @@ def run_matrix(args: argparse.Namespace) -> int:
         )
         for spec in plan
     }
-    started_at = utc_now()
-    status_file = output_dir / "status.json"
 
     rl_dir = getattr(args, "rl_policy_dir", None)
     rl_prefix = getattr(args, "rl_policy_prefix", "")
@@ -311,15 +634,40 @@ def run_matrix(args: argparse.Namespace) -> int:
         else:
             pending.append(spec)
 
-    write_json_atomic(status_file, snapshot(plan, states, output_dir, started_at))
-    print(
-        f"[supervisor] {len(plan)} run(s): {len(pending)} to run, "
-        f"{len(plan) - len(pending)} already complete"
-    )
+    started_at = utc_now()
+    if ctx:
+        status_file = output_dir / f"status_{args.subset}.json"
+        summary_file = output_dir / f"summary_{args.subset}.json"
+    else:
+        status_file = output_dir / "status.json"
+        summary_file = output_dir / "summary.json"
+
+    # Dry-run never launches a child. Legacy dry-run keeps its historical
+    # behaviour (status.json snapshot, no logs directory, no launch); the
+    # protected dry-run is strictly read-only: zero writes of any kind, so a
+    # release rehearsal can never create a partial artifact set or receipt.
     if args.dry_run:
+        if not ctx:
+            output_dir.mkdir(parents=True, exist_ok=True)
+            write_json_atomic(
+                status_file, snapshot(plan, states, output_dir, started_at)
+            )
         for spec in pending:
             print(f"[supervisor] would run {spec.run_id} ({spec.config})")
+        for spec in plan:
+            if states[spec.run_id].state == "skipped":
+                print(
+                    f"[supervisor] would skip {spec.run_id} ({states[spec.run_id].error})"
+                )
+        print(
+            "[supervisor] DRY-RUN: no child process launched; "
+            + ("protected mode performed zero writes" if ctx else "status.json only")
+        )
         return 0
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    logs_dir = output_dir / "logs"
+    logs_dir.mkdir(exist_ok=True)
 
     regime = getattr(args, "regime", None)
     workers = max(1, int(getattr(args, "workers", 1) or 1))
@@ -457,13 +805,34 @@ def run_matrix(args: argparse.Namespace) -> int:
         s.run_id for s in plan if states[s.run_id].state == "failed"
     ]
     write_json_atomic(status_file, final)
-    write_json_atomic(output_dir / "summary.json", final)
+    write_json_atomic(summary_file, final)
 
     counts = final["counts"]
     print(
         "[supervisor] finished: "
         + ", ".join(f"{key}={value}" for key, value in sorted(counts.items()))
     )
+    if ctx:
+        completed_cells = final["counts"].get("completed", 0)
+        if failures == 0 and completed_cells == len(plan):
+            receipt_path = receipt_path_for(output_dir, args.subset)
+            payload = _receipt_payload(args, ctx, plan, final, started_at)
+            try:
+                rg.write_receipt(receipt_path, payload)
+                print(f"[supervisor] receipt written: {receipt_path}")
+            except rg.GateError as exc:
+                print(f"[supervisor] RECEIPT WRITE FAILED: {exc}")
+                print(
+                    "[supervisor] the artifact set is complete but unsealed; "
+                    "the next invocation fails closed until this is resolved"
+                )
+                return 1
+        else:
+            print(
+                "[supervisor] no receipt written: invocation incomplete "
+                f"({completed_cells}/{len(plan)} completed, {failures} failure(s)); "
+                "recovery requires a newly reviewed plan ID, never a re-seal"
+            )
     if failures:
         print(f"[supervisor] {failures} run(s) failed; inspect {logs_dir}")
         return 1
@@ -473,12 +842,16 @@ def run_matrix(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--scenarios", nargs="+", required=True, help="Scenario YAML paths"
+        "--scenarios",
+        nargs="+",
+        default=None,
+        help="Scenario YAML paths (legacy mode only; required there, "
+        "rejected in protected mode)",
     )
     parser.add_argument(
         "--controllers",
         nargs="+",
-        required=True,
+        default=None,
         choices=[
             "rule_based",
             "multi_agent",
@@ -488,21 +861,69 @@ def build_parser() -> argparse.ArgumentParser:
             "llm_agent",
             "llm_agent_verified",
         ],
+        help="Controllers (legacy mode only; required there, rejected in "
+        "protected mode)",
+    )
+    parser.add_argument(
+        "--seeds",
+        nargs="+",
+        type=int,
+        default=None,
+        help="Seeds (legacy mode only; required there, rejected in protected " "mode)",
+    )
+    parser.add_argument("--output-dir", required=True)
+
+    protected = parser.add_argument_group(
+        "protected release mode",
+        "Release invocations carry explicit identity; the inventory comes "
+        "from the plan document, never from legacy arrays.",
+    )
+    protected.add_argument(
+        "--plan",
+        choices=list(rg.PLANS),
+        default=None,
+        help="Release plan: primary or fallback",
+    )
+    protected.add_argument(
+        "--phase",
+        choices=list(rg.PHASES),
+        default=None,
+        help="Release phase: pooltou, lmp or p2p",
+    )
+    protected.add_argument(
+        "--subset",
+        default=None,
+        help="Invocation subset: primary accepts main|d_audit, fallback only all",
+    )
+    protected.add_argument(
+        "--commit",
+        default=None,
+        help="Full 40-hex reviewed commit the invocation must run on",
+    )
+    protected.add_argument(
+        "--approval-file",
+        default=None,
+        help="Approval record JSON; must live outside the worktree",
+    )
+    protected.add_argument(
+        "--plan-file",
+        default="docs/release/run_plan.json",
+        help="Machine-readable plan document (default: docs/release/run_plan.json)",
     )
 
-    parser.add_argument("--seeds", nargs="+", type=int, required=True)
-    parser.add_argument("--output-dir", required=True)
     parser.add_argument(
         "--max-steps",
         type=int,
         default=None,
-        help="Cap each episode (omit for a full episode)",
+        help="Cap each episode (omit for a full episode); bound by the "
+        "approval in protected mode",
     )
     parser.add_argument(
         "--retries",
         type=int,
         default=1,
-        help="Retries per run after the first failure (default 1)",
+        help="Retries per run after the first failure (default 1; protected "
+        "mode requires 0)",
     )
     parser.add_argument(
         "--timeout",
@@ -520,20 +941,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Re-run combinations even if a result exists",
+        help="Re-run combinations even if a result exists (legacy mode only)",
     )
     parser.add_argument(
         "--no-manifest-check",
         action="store_true",
-        help="Treat result.json alone as completion (legacy runs)",
+        help="Treat result.json alone as completion (legacy runs; legacy " "mode only)",
     )
     parser.add_argument(
         "--rl-policy-dir",
         type=str,
         default=None,
         help="Directory with per-scenario RL policy JSONs "
-        "(<prefix><scenario_id>.json); rl runs without a "
-        "policy are skipped with a recorded reason",
+        "(<prefix><scenario_id>.json); protected mode refuses to launch "
+        "when an rl cell has no policy",
     )
     parser.add_argument(
         "--rl-policy-prefix",
@@ -585,7 +1006,65 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: Optional[list[str]] = None) -> int:
     args = build_parser().parse_args(argv)
-    if any(controller in LLM_ARMS for controller in args.controllers) and str(
+    is_protected = any(getattr(args, flag) for flag in PROTECTED_FLAGS)
+    args.protected_ctx = None
+
+    # NoneType-safe legacy-array handling: the arrays are optional at the
+    # parser level now, so every later use must tolerate None (protected mode
+    # never provides them).
+    controllers = args.controllers or []
+    scenarios = args.scenarios or []
+    seeds = args.seeds or []
+
+    if is_protected:
+        errors, ctx = validate_release_contract(args)
+        if errors:
+            print("[supervisor] PROTECTED RELEASE CONTRACT FAILED:")
+            for error in errors:
+                print(f"  - {error}")
+            print(
+                "[supervisor] refusing to proceed: no write, no receipt, "
+                "no child process was started"
+            )
+            return 2
+        if ctx and ctx.get("idempotent_complete"):
+            print(
+                "[supervisor] exact repeat: valid completed receipt and "
+                "complete artifact set; nothing relaunched, nothing rewritten"
+            )
+            return 0
+        args.protected_ctx = ctx
+    else:
+        if not (scenarios and controllers and seeds):
+            missing = [
+                name
+                for name, value in (
+                    ("scenarios", scenarios),
+                    ("controllers", controllers),
+                    ("seeds", seeds),
+                )
+                if not value
+            ]
+            print("[supervisor] LEGACY MODE REJECTED:")
+            for name in missing:
+                print(f"  - --{name} is required in legacy mode")
+            print(
+                "[supervisor] refusing to proceed: no write, no child "
+                "process was started"
+            )
+            return 2
+        violations = rg.reserved_namespace_violations(Path(args.output_dir))
+        if violations:
+            print("[supervisor] LEGACY MODE REJECTED (reserved release namespace):")
+            for violation in violations:
+                print(f"  - {violation}")
+            print(
+                "[supervisor] refusing to proceed: no write, no child "
+                "process was started"
+            )
+            return 2
+
+    if any(controller in LLM_ARMS for controller in controllers) and str(
         getattr(args, "llm_backend", "") or ""
     ).startswith("api:"):
         failure = llm_preflight(

@@ -1,0 +1,342 @@
+"""End-to-end protected-release tests with a full-artifact fixture harness.
+
+A tiny stub experiment module is launched as a real child process (the same
+``python -m <module>`` path the supervisor uses), so these tests exercise the
+whole invocation: gate validation, inventory derivation, subprocess launch,
+artifact completion and immutable receipt writing.
+
+Covered E2E cases required by the release review:
+
+* a complete artifact set with **no receipt** fails closed with exit 2, zero
+  writes and no auto-seal;
+* a **partial repeat** (any pre-existing cell directory without a valid
+  completed receipt) writes nothing and does not relaunch;
+* an exact repeat with a valid completed receipt is idempotent (no writes);
+* a protected dry-run performs zero writes;
+* protected mode never needs (and rejects) the legacy arrays, and does not
+  iterate ``None``;
+* legacy mode still requires all three arrays and refuses the reserved
+  ``baxis_rerun_*`` namespace before any write or launch.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+from scripts import run_benchmark_supervisor as sup
+
+FAKE_MODULE = """\
+import argparse, json, pathlib
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--config")
+parser.add_argument("--controller")
+parser.add_argument("--seed", type=int)
+parser.add_argument("--run-id")
+parser.add_argument("--output-dir")
+parser.add_argument("--max-steps", type=int, default=None)
+parser.add_argument("--regime", default=None)
+parser.add_argument("--rl-policy", default=None)
+parser.add_argument("--llm-backend", default=None)
+parser.add_argument("--llm-model", default=None)
+args, _unknown = parser.parse_known_args()
+run_dir = pathlib.Path(args.output_dir) / pathlib.Path(args.config).stem / args.run_id
+run_dir.mkdir(parents=True, exist_ok=True)
+(run_dir / "result.json").write_text(json.dumps({
+    "run_id": args.run_id,
+    "status": "completed",
+    "energy": {"total_cost": 1.0},
+}))
+(run_dir / "manifest.json").write_text(json.dumps({
+    "run_id": args.run_id,
+    "git_dirty": False,
+}))
+"""
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    ).stdout
+
+
+def _fixture(tmp_path: Path) -> dict:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "qa@example.invalid")
+    _git(repo, "config", "user.name", "QA")
+    (repo / "uv.lock").write_text("lock\n")
+    (repo / "configs" / "m1" / "pool_tou").mkdir(parents=True)
+    (repo / "configs" / "m1" / "pool_tou" / "scenario_d.yaml").write_text(
+        "scenario: d\n"
+    )
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "fixture")
+    commit = _git(repo, "rev-parse", "HEAD").strip()
+
+    output_dir = (
+        tmp_path
+        / "out"
+        / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
+    )
+    plan = tmp_path / "run_plan.json"
+    plan.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "run_plan_id": "plan-fixture",
+                "reviewed_commit": commit,
+                "uv_lock_sha256": hashlib.sha256(
+                    (repo / "uv.lock").read_bytes()
+                ).hexdigest(),
+                "subsets": {
+                    "primary": {
+                        "main": None,
+                        "d_audit": [
+                            {
+                                "scenario_id": "scenario_d",
+                                "config": "configs/m1/pool_tou/scenario_d.yaml",
+                                "controller": "rule_based",
+                                "seed": 42,
+                            }
+                        ],
+                    },
+                    "fallback": {"all": None},
+                },
+            },
+            indent=2,
+        )
+    )
+    approval = tmp_path / "approvals" / "ap-d_audit.json"
+    approval.parent.mkdir(parents=True)
+    approval.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "approval_id": "ap-d_audit",
+                "run_plan_id": "plan-fixture",
+                "plan": "primary",
+                "phase": "pooltou",
+                "subset": "d_audit",
+                "reviewed_commit": commit,
+                "output_dir_name": output_dir.name,
+                "max_steps": 168,
+                "retries": 0,
+                "python": sys.executable,
+                "uv_lock_sha256": hashlib.sha256(
+                    (repo / "uv.lock").read_bytes()
+                ).hexdigest(),
+                "approved_at": datetime.now(timezone.utc).isoformat(),
+                "approver": "e2e",
+                "fallback_approved": False,
+            },
+            indent=2,
+        )
+    )
+    fake_dir = tmp_path / "fake_module"
+    fake_dir.mkdir()
+    (fake_dir / "fake_experiment.py").write_text(FAKE_MODULE)
+    return {
+        "repo": repo,
+        "commit": commit,
+        "output_dir": output_dir,
+        "plan": plan,
+        "approval": approval,
+        "fake_dir": fake_dir,
+    }
+
+
+def _protected_args(fx: dict) -> list[str]:
+    return [
+        "--plan",
+        "primary",
+        "--phase",
+        "pooltou",
+        "--subset",
+        "d_audit",
+        "--commit",
+        fx["commit"],
+        "--approval-file",
+        str(fx["approval"]),
+        "--plan-file",
+        str(fx["plan"]),
+        "--output-dir",
+        str(fx["output_dir"]),
+        "--python",
+        sys.executable,
+        "--experiment-module",
+        "fake_experiment",
+        "--max-steps",
+        "168",
+        "--retries",
+        "0",
+    ]
+
+
+def _snapshot(root: Path) -> dict[str, tuple[int, int, str]]:
+    """Path -> (size, mtime_ns, sha256) for every file under *root*."""
+    snapshot: dict[str, tuple[int, int, str]] = {}
+    if not root.exists():
+        return snapshot
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            stat = path.stat()
+            snapshot[str(path.relative_to(root))] = (
+                stat.st_size,
+                stat.st_mtime_ns,
+                hashlib.sha256(path.read_bytes()).hexdigest(),
+            )
+    return snapshot
+
+
+@pytest.fixture()
+def fx(tmp_path: Path, monkeypatch):
+    fixture = _fixture(tmp_path)
+    monkeypatch.setattr(sup, "REPO", fixture["repo"])
+    existing = os.environ.get("PYTHONPATH", "")
+    monkeypatch.setenv(
+        "PYTHONPATH",
+        str(fixture["fake_dir"]) + (os.pathsep + existing if existing else ""),
+    )
+    return fixture
+
+
+def test_full_artifact_run_writes_one_immutable_receipt(fx):
+    code = sup.main(_protected_args(fx))
+    assert code == 0
+    receipt = fx["output_dir"] / "receipts" / "d_audit.json"
+    assert receipt.is_file()
+    doc = json.loads(receipt.read_text())
+    assert doc["state"] == "completed"
+    assert doc["cells"] == ["scenario_d_rule_based_42"]
+    assert doc["approval_path"] == str(fx["approval"])
+    assert (
+        doc["approval_sha256"]
+        == hashlib.sha256(fx["approval"].read_bytes()).hexdigest()
+    )
+    assert (fx["output_dir"] / "summary_d_audit.json").is_file()
+
+
+def test_complete_artifact_set_without_receipt_exits_2_and_writes_nothing(fx):
+    assert sup.main(_protected_args(fx)) == 0
+    receipt = fx["output_dir"] / "receipts" / "d_audit.json"
+    receipt.unlink()
+    before = _snapshot(fx["output_dir"])
+
+    code = sup.main(_protected_args(fx))
+
+    assert code == 2
+    assert not receipt.exists(), "a missing receipt must never be auto-sealed"
+    assert _snapshot(fx["output_dir"]) == before
+
+
+def test_partial_repeat_writes_nothing_and_does_not_relaunch(fx):
+    assert sup.main(_protected_args(fx)) == 0
+    receipt = fx["output_dir"] / "receipts" / "d_audit.json"
+    receipt.unlink()
+    cell_dir = fx["output_dir"] / "scenario_d" / "scenario_d_rule_based_42"
+    (cell_dir / "manifest.json").unlink()  # partial: result only
+    before = _snapshot(fx["output_dir"])
+
+    code = sup.main(_protected_args(fx))
+
+    assert code == 2
+    assert _snapshot(fx["output_dir"]) == before
+    assert not receipt.exists()
+
+
+def test_exact_repeat_with_valid_receipt_is_idempotent(fx):
+    assert sup.main(_protected_args(fx)) == 0
+    before = _snapshot(fx["output_dir"])
+    code = sup.main(_protected_args(fx))
+    assert code == 0
+    assert _snapshot(fx["output_dir"]) == before
+
+
+def test_protected_dry_run_performs_zero_writes(fx):
+    args = _protected_args(fx) + ["--dry-run"]
+    code = sup.main(args)
+    assert code == 0
+    assert not fx["output_dir"].exists()
+
+
+def test_protected_mode_rejects_legacy_arrays_without_launch(fx):
+    args = _protected_args(fx) + ["--scenarios", "configs/m1/pool_tou/scenario_d.yaml"]
+    code = sup.main(args)
+    assert code == 2
+    assert not fx["output_dir"].exists()
+
+
+def test_protected_mode_never_iterates_none_arrays(fx):
+    # Regression for the protected-mode TypeError: no --scenarios/--controllers/
+    # --seeds at all must be a valid protected invocation, not a None iteration.
+    args = _protected_args(fx)
+    assert "--scenarios" not in args
+    assert "--controllers" not in args
+    assert "--seeds" not in args
+    assert sup.main(args) == 0
+
+
+def test_legacy_mode_requires_all_three_arrays(tmp_path: Path):
+    out = tmp_path / "legacy"
+    code = sup.main(["--output-dir", str(out), "--dry-run"])
+    assert code == 2
+    assert not out.exists()
+
+
+def test_legacy_mode_refuses_reserved_namespace_before_launch(tmp_path: Path):
+    out = tmp_path / "baxis_rerun_pooltou_contract60_aaaaaaa_2026-11-23_primary"
+    code = sup.main(
+        [
+            "--scenarios",
+            "configs/m1/pool_tou/scenario_d.yaml",
+            "--controllers",
+            "rule_based",
+            "--seeds",
+            "42",
+            "--output-dir",
+            str(out),
+            "--experiment-module",
+            "module_that_must_not_run",
+        ]
+    )
+    assert code == 2
+    assert not out.exists()
+
+
+def test_legacy_mode_still_runs_with_explicit_arrays(fx, tmp_path: Path):
+    out = tmp_path / "legacy_out"
+    code = sup.main(
+        [
+            "--scenarios",
+            "configs/m1/pool_tou/scenario_d.yaml",
+            "--controllers",
+            "rule_based",
+            "--seeds",
+            "42",
+            "--output-dir",
+            str(out),
+            "--python",
+            sys.executable,
+            "--experiment-module",
+            "fake_experiment",
+            "--retries",
+            "0",
+        ]
+    )
+    assert code == 0
+    status = json.loads((out / "status.json").read_text())
+    assert status["counts"] == {"completed": 1}

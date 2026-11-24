@@ -226,3 +226,75 @@ def test_workers_skip_completed_runs_without_launching(tmp_path: Path):
     assert code == 0
     status = json.loads((tmp_path / "status.json").read_text())
     assert status["counts"] == {"skipped": 1}
+
+
+def test_protected_mode_without_legacy_arrays_does_not_iterate_none(
+    tmp_path: Path, capsys
+):
+    # Regression: protected mode must never touch the (now optional) legacy
+    # arrays; previously --controllers=None reached an iteration and raised
+    # TypeError instead of a structured contract failure.
+    code = sup.main(
+        [
+            "--plan",
+            "primary",
+            "--phase",
+            "pooltou",
+            "--subset",
+            "d_audit",
+            "--commit",
+            "a" * 40,
+            "--approval-file",
+            str(tmp_path / "missing-approval.json"),
+            "--output-dir",
+            str(tmp_path / "out"),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 2
+    assert "TypeError" not in out
+    assert "PROTECTED RELEASE CONTRACT FAILED" in out
+    assert not (tmp_path / "out").exists()
+
+
+def test_legacy_mode_missing_controllers_is_structured_not_crash(
+    tmp_path: Path, capsys
+):
+    code = sup.main(
+        [
+            "--scenarios",
+            "configs/scenario_a.yaml",
+            "--seeds",
+            "42",
+            "--output-dir",
+            str(tmp_path / "out"),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 2
+    assert "LEGACY MODE REJECTED" in out
+    assert "--controllers is required" in out
+    assert not (tmp_path / "out").exists()
+
+
+def test_protected_mode_rejects_force_and_no_manifest_check(tmp_path: Path, capsys):
+    base = [
+        "--plan",
+        "primary",
+        "--phase",
+        "pooltou",
+        "--subset",
+        "d_audit",
+        "--commit",
+        "a" * 40,
+        "--approval-file",
+        str(tmp_path / "missing-approval.json"),
+        "--output-dir",
+        str(tmp_path / "out"),
+    ]
+    code = sup.main(base + ["--force", "--no-manifest-check"])
+    out = capsys.readouterr().out
+    assert code == 2
+    assert "--force" in out
+    assert "--no-manifest-check" in out
+    assert not (tmp_path / "out").exists()

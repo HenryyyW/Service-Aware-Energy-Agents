@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "run_plan_id": "baxis_rerun_contract60_2026-11-23_rebuild",
+  "reviewed_commit": "352234cc04e9c36995609bba47f573ff5a18c42f",
+  "uv_lock_sha256": "c3f71c928a494dde69e21ecda9852e8eeedd02b063f6038f9fc3e884004e1770",
+  "notes": [
+    "Rebuilt plan document after the box migration data loss (2026-11-23).",
+    "The d_audit inventory is exact per BENCHMARK_RERUN_RELEASE_PLAN.md: scenario_d, rule_based, seed 42, one cell per phase.",
+    "The main/all inventories are deliberately null: the exact 200-cell composition (scenario x arm x seed) was part of the lost tree and must be re-confirmed by the plan owner before any protected main/all invocation can derive its inventory. Protected derivation fails closed on null inventories.",
+    "uv.lock SHA-256 is the committed lock at the reviewed commit; the lost tree carried an uncommitted lock (5252d925...) that is gone."
+  ],
+  "subsets": {
+    "primary": {
+      "main": null,
+      "d_audit": [
+        {
+          "scenario_id": "scenario_d",
+          "config": "configs/m1/pool_tou/scenario_d.yaml",
+          "controller": "rule_based",
+          "seed": 42
+        }
+      ]
+    },
+    "fallback": {
+      "all": null
+    }
+  }
+}

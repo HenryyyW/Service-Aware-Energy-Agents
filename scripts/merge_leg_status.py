@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""Aggregate protected invocation receipts and per-subset summaries.
+
+Reads ``receipts/<subset>.json`` and ``summary_<subset>.json`` from a
+protected ``baxis_rerun_*`` output directory and writes
+``merge_status.json`` / ``merge_summary.json`` with:
+
+* ``invocation_states`` — per-subset receipt state, summary finished flag
+  and counts;
+* ``invocations_finished`` — how many expected invocations have a valid
+  completed receipt, a finished summary and complete artifact sets;
+* ``plan_complete`` — true only when *every* expected subset is finished
+  (primary aggregates ``main`` AND ``d_audit``; a finished ``main`` alone
+  never reports plan_complete);
+* ``finished`` — alias of ``plan_complete``.
+
+Every receipt is hardened before any write: it must be ``completed``, bind
+its own stored approval identity (the approval file is re-read from the
+receipt's recorded path and its raw-byte digest recomputed — tampering with
+either side is rejected), bind the reviewed commit / plan / phase / subset /
+canonical output, pass the config/policy/uv.lock byte bindings recomputed
+against the actual repository files, and every recorded cell must have a
+complete artifact set. The git gate (actual HEAD == reviewed commit, clean
+tree including untracked files) runs before any write. A present-but-invalid
+receipt fails closed with exit 2 and zero writes; a missing receipt is
+aggregated as ``missing`` with ``plan_complete=false`` (exit 0). All writes
+go through exclusive temp files committed with ``os.replace``; symlinked or
+non-regular targets are rejected.
+
+Usage::
+
+    python scripts/merge_leg_status.py --output-dir experiments/baxis_rerun_... \\
+        --plan primary --phase pooltou --subsets main d_audit \\
+        --reviewed-commit <40-hex> [--plan-file docs/release/run_plan.json]
+
+    python scripts/merge_leg_status.py --self-test
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+from typing import Optional
+
+try:
+    from scripts import release_gate as rg
+    from scripts import run_benchmark_supervisor as sup
+except ImportError:  # direct script execution
+    import release_gate as rg  # type: ignore
+    import run_benchmark_supervisor as sup  # type: ignore
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", default=None)
+    parser.add_argument("--plan", default=None, choices=list(rg.PLANS))
+    parser.add_argument("--phase", default=None, choices=list(rg.PHASES))
+    parser.add_argument("--subsets", nargs="+", default=None)
+    parser.add_argument("--reviewed-commit", default=None)
+    parser.add_argument("--plan-file", default="docs/release/run_plan.json")
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Run the built-in fixture self-test (uses only temp directories)",
+    )
+    return parser
+
+
+def _subset_errors(plan: str, subsets: list[str]) -> list[str]:
+    allowed = rg.FALLBACK_SUBSETS if plan == "fallback" else rg.PRIMARY_SUBSETS
+    return [
+        f"subset '{subset}' not allowed for plan '{plan}' "
+        f"(allowed: {', '.join(allowed)})"
+        for subset in subsets
+        if subset not in allowed
+    ]
+
+
+def _load_json(path: Path) -> tuple[Optional[object], Optional[str]]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8")), None
+    except FileNotFoundError:
+        return None, f"{path} not found"
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return None, f"{path} unreadable/corrupt: {exc}"
+
+
+def hardened_subset_errors(
+    receipt_path: Path,
+    output_dir: Path,
+    *,
+    plan: str,
+    phase: str,
+    subset: str,
+    reviewed_commit: str,
+    plan_doc: dict,
+) -> list[str]:
+    """Full hardening of one stored receipt (read-only)."""
+    errors: list[str] = []
+    receipt, load_error = _load_json(receipt_path)
+    if load_error:
+        return [f"receipt {load_error}"]
+    invocation_id = sup.invocation_id_for(plan, phase, subset)
+    approval_path = receipt.get("approval_path") if isinstance(receipt, dict) else None
+    if not isinstance(approval_path, str) or not approval_path:
+        return ["receipt approval_path missing"]
+    approval_file = Path(approval_path)
+    if not approval_file.is_absolute():
+        approval_file = Path(os.path.abspath(REPO / approval_file))
+    try:
+        approval = rg.load_approval(approval_file, REPO)
+    except rg.GateError as exc:
+        return [
+            f"receipt's stored approval identity failed: {exc} "
+            f"(approval tamper or move rejected)"
+        ]
+    identity = dict(
+        invocation_id=invocation_id,
+        run_plan_id=plan_doc.get("run_plan_id"),
+        plan=plan,
+        phase=phase,
+        subset=subset,
+        reviewed_commit=reviewed_commit,
+        output_dir_name=Path(output_dir).name,
+        approval_path=approval.path,
+        approval_sha256=approval.sha256,
+        max_steps=rg.REQUIRED_MAX_STEPS,
+        retries=rg.REQUIRED_RETRIES,
+    )
+    errors.extend(rg.receipt_identity_errors(receipt, **identity))
+    errors.extend(rg.receipt_binding_errors(receipt, REPO))
+    approval_doc = approval.doc
+    for key in ("plan", "phase", "subset", "reviewed_commit"):
+        if approval_doc.get(key) != receipt.get(key):
+            errors.append(
+                f"approval {key} {approval_doc.get(key)!r} != receipt "
+                f"{receipt.get(key)!r} (approval/recipient mismatch)"
+            )
+    if approval_doc.get("output_dir_name") != Path(output_dir).name:
+        errors.append(
+            f"approval output_dir_name {approval_doc.get('output_dir_name')!r} "
+            f"!= output dir {Path(output_dir).name!r}"
+        )
+    cells = receipt.get("cells") if isinstance(receipt, dict) else None
+    if isinstance(cells, list):
+        for run_id in cells:
+            parsed = rg.parse_run_id(str(run_id))
+            if parsed is None:
+                errors.append(f"receipt cell '{run_id}' is not a run id")
+                continue
+            scenario_id, controller, seed = parsed
+            cell_dir = (
+                Path(output_dir) / scenario_id / f"{scenario_id}_{controller}_{seed}"
+            )
+            result, manifest = cell_dir / "result.json", cell_dir / "manifest.json"
+            if not (
+                result.is_file() and result.stat().st_size > 0 and manifest.is_file()
+            ):
+                errors.append(
+                    f"receipt cell {run_id}: artifact set missing/incomplete "
+                    f"({result})"
+                )
+    return errors
+
+
+def merge(
+    output_dir: Path,
+    *,
+    plan: str,
+    phase: str,
+    subsets: list[str],
+    reviewed_commit: str,
+    plan_file: str,
+) -> int:
+    output_dir = Path(output_dir)
+    plan_path = Path(plan_file)
+    if not plan_path.is_absolute():
+        plan_path = REPO / plan_path
+    # Gate order: CLI sanity, git gate (before any write), then receipts.
+    errors: list[str] = _subset_errors(plan, subsets)
+    if errors:
+        print("[merge] REJECTED:")
+        for error in errors:
+            print(f"  - {error}")
+        return 2
+    gate_errors = rg.git_gate_errors(REPO, reviewed_commit)
+    if gate_errors:
+        print("[merge] GIT GATE FAILED (nothing written):")
+        for error in gate_errors:
+            print(f"  - {error}")
+        return 2
+    try:
+        plan_doc = rg.load_plan_file(plan_path)
+    except rg.GateError as exc:
+        print(f"[merge] REJECTED: {exc}")
+        return 2
+    if plan_doc.get("reviewed_commit") != reviewed_commit:
+        print(
+            f"[merge] REJECTED: plan reviewed_commit "
+            f"{plan_doc.get('reviewed_commit')!r} != --reviewed-commit "
+            f"{reviewed_commit!r}"
+        )
+        return 2
+
+    invocation_states: dict[str, dict] = {}
+    invalid = False
+    for subset in subsets:
+        receipt_path = output_dir / "receipts" / f"{subset}.json"
+        if not os.path.lexists(receipt_path):
+            invocation_states[subset] = {"receipt_state": "missing"}
+            print(f"[merge] {subset}: receipt missing (plan stays incomplete)")
+            continue
+        subset_errors = hardened_subset_errors(
+            receipt_path,
+            output_dir,
+            plan=plan,
+            phase=phase,
+            subset=subset,
+            reviewed_commit=reviewed_commit,
+            plan_doc=plan_doc,
+        )
+        if subset_errors:
+            invalid = True
+            print(f"[merge] {subset}: RECEIPT HARDENING FAILED (nothing written):")
+            for error in subset_errors:
+                print(f"  - {error}")
+            continue
+        summary, summary_error = _load_json(output_dir / f"summary_{subset}.json")
+        summary_finished = bool(
+            isinstance(summary, dict) and summary.get("finished") is True
+        )
+        counts = (
+            summary.get("counts")
+            if isinstance(summary, dict) and isinstance(summary.get("counts"), dict)
+            else {}
+        )
+        invocation_states[subset] = {
+            "receipt_state": "completed",
+            "summary_finished": summary_finished,
+            "counts": counts,
+        }
+        print(
+            f"[merge] {subset}: valid completed receipt, summary finished={summary_finished}"
+        )
+    if invalid:
+        print("[merge] failing closed: invalid receipt present, nothing written")
+        return 2
+
+    invocations_finished = sum(
+        1
+        for state in invocation_states.values()
+        if state.get("receipt_state") == "completed"
+        and state.get("summary_finished") is True
+    )
+    plan_complete = invocations_finished == len(subsets) and invocations_finished > 0
+    aggregate = {
+        "schema_version": 1,
+        "output_dir": str(output_dir),
+        "output_dir_name": output_dir.name,
+        "run_plan_id": plan_doc.get("run_plan_id"),
+        "plan": plan,
+        "phase": phase,
+        "expected_subsets": list(subsets),
+        "reviewed_commit": reviewed_commit,
+        "invocation_states": invocation_states,
+        "invocations_finished": invocations_finished,
+        "plan_complete": plan_complete,
+        "finished": plan_complete,
+        "updated_at": sup.utc_now(),
+    }
+    for name in ("merge_status.json", "merge_summary.json"):
+        target = output_dir / name
+        if os.path.lexists(target) and (
+            os.path.islink(target) or not os.path.isfile(target)
+        ):
+            print(f"[merge] REJECTED: {target} is a symlink or non-regular file")
+            return 2
+    rg.atomic_write_json(output_dir / "merge_status.json", aggregate)
+    rg.atomic_write_json(output_dir / "merge_summary.json", aggregate)
+    print(
+        f"[merge] wrote merge_status.json/merge_summary.json: "
+        f"invocations_finished={invocations_finished}/{len(subsets)} "
+        f"plan_complete={plan_complete}"
+    )
+    return 0
+
+
+# --------------------------------------------------------------------------- #
+# self-test (hermetic fixtures; never touches the real repo)
+# --------------------------------------------------------------------------- #
+def self_test() -> int:
+    from datetime import datetime, timezone
+
+    try:
+        from scripts import preflight_rerun as pf
+    except ImportError:  # direct script execution
+        import preflight_rerun as pf  # type: ignore
+
+    failures: list[str] = []
+    checks = 0
+
+    def check(label: str, condition: bool, detail: str = "") -> None:
+        nonlocal checks
+        checks += 1
+        if condition:
+            print(f"[merge-self-test] PASS {label}")
+        else:
+            failures.append(label)
+            print(f"[merge-self-test] FAIL {label} {detail}")
+
+    original_repo = REPO
+    global_repos = [sup.REPO]
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = pf._fixture_repo(root)
+            commit = pf._commit_of(repo)
+            plan_path = pf._write_plan(repo, commit)
+            output_dir = (
+                root
+                / "out"
+                / (f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary")
+            )
+            approval_dir = root / "approvals"
+            approval_dir.mkdir(parents=True)
+
+            def make_invocation(subset: str, cell: tuple[str, str, str, int]) -> Path:
+                scenario_id, config, controller, seed = cell
+                approval_path = approval_dir / f"ap-{subset}.json"
+                pf._write_approval(
+                    approval_path,
+                    commit=commit,
+                    output_name=output_dir.name,
+                    subset=subset,
+                )
+                run_id = f"{scenario_id}_{controller}_{seed}"
+                cell_dir = output_dir / scenario_id / run_id
+                cell_dir.mkdir(parents=True, exist_ok=True)
+                (cell_dir / "result.json").write_text("{}")
+                (cell_dir / "manifest.json").write_text("{}")
+                summary = {
+                    "finished": True,
+                    "counts": {"completed": 1},
+                    "runs": [{"run_id": run_id, "state": "completed"}],
+                }
+                (output_dir / f"summary_{subset}.json").write_text(
+                    json.dumps(summary, indent=2)
+                )
+                receipt = {
+                    "schema_version": 1,
+                    "invocation_id": f"primary:pooltou:{subset}",
+                    "run_plan_id": "plan-fixture",
+                    "plan": "primary",
+                    "phase": "pooltou",
+                    "subset": subset,
+                    "reviewed_commit": commit,
+                    "output_dir_name": output_dir.name,
+                    "approval_path": str(approval_path),
+                    "approval_sha256": rg.sha256_file(approval_path),
+                    "state": "completed",
+                    "max_steps": 168,
+                    "retries": 0,
+                    "started_at": datetime.now(timezone.utc).isoformat(),
+                    "completed_at": datetime.now(timezone.utc).isoformat(),
+                    "counts": {"completed": 1},
+                    "cells": [run_id],
+                    "config_sha256": {config: rg.sha256_file(repo / config)},
+                    "policy_sha256": {},
+                    "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
+                    "dataset_sha256": "0" * 64,
+                }
+                receipts = output_dir / "receipts"
+                receipts.mkdir(parents=True, exist_ok=True)
+                receipt_path = receipts / f"{subset}.json"
+                receipt_path.write_text(json.dumps(receipt, indent=2))
+                return receipt_path
+
+            def run_merge(**overrides) -> int:
+                values = dict(
+                    output_dir=str(output_dir),
+                    plan="primary",
+                    phase="pooltou",
+                    subsets=["main", "d_audit"],
+                    reviewed_commit=commit,
+                    plan_file=str(plan_path),
+                    self_test=False,
+                )
+                values.update(overrides)
+                args = argparse.Namespace(**values)
+                return merge(
+                    Path(args.output_dir),
+                    plan=args.plan,
+                    phase=args.phase,
+                    subsets=args.subsets,
+                    reviewed_commit=args.reviewed_commit,
+                    plan_file=args.plan_file,
+                )
+
+            sup.REPO = repo
+            globals()["REPO"] = repo
+            main_cell = ("scenario_a", "configs/scenario_a.yaml", "rule_based", 42)
+            audit_cell = ("scenario_d", "configs/scenario_d.yaml", "rule_based", 42)
+            (repo / "configs" / "scenario_a.yaml").write_text("scenario: a\n")
+            _git_quiet(repo, "add", "-A")
+            _git_quiet(repo, "commit", "-qm", "scenario a config")
+            commit = pf._commit_of(repo)
+            plan_path = pf._write_plan(repo, commit)
+
+            make_invocation("main", main_cell)
+            make_invocation("d_audit", audit_cell)
+            # 1. both invocations valid -> plan_complete
+            code = run_merge()
+            status = json.loads((output_dir / "merge_status.json").read_text())
+            check("both invocations aggregated (exit 0)", code == 0)
+            check(
+                "plan_complete true with main+d_audit finished",
+                status["plan_complete"] is True,
+            )
+            check("invocations_finished == 2", status["invocations_finished"] == 2)
+            check("finished mirrors plan_complete", status["finished"] is True)
+            # 2. tampered receipt digest fails closed
+            receipt_path = output_dir / "receipts" / "main.json"
+            receipt = json.loads(receipt_path.read_text())
+            receipt["approval_sha256"] = "f" * 64
+            receipt_path.write_text(json.dumps(receipt, indent=2))
+            code = run_merge()
+            check("tampered receipt digest fails closed (exit 2)", code == 2)
+            receipt["approval_sha256"] = rg.sha256_file(approval_dir / "ap-main.json")
+            receipt_path.write_text(json.dumps(receipt, indent=2))
+            # 3. tampered approval file (digest mismatch) fails closed
+            approval_path = approval_dir / "ap-main.json"
+            original = approval_path.read_text()
+            doc = json.loads(original)
+            doc["approver"] = "someone-else"
+            approval_path.write_text(json.dumps(doc, indent=2))
+            code = run_merge()
+            check("tampered approval file fails closed (exit 2)", code == 2)
+            approval_path.write_text(original)
+            # 4. missing artifact set for a receipt cell fails closed
+            cell_dir = output_dir / "scenario_a" / "scenario_a_rule_based_42"
+            (cell_dir / "result.json").unlink()
+            code = run_merge()
+            check("receipt cell without artifacts fails closed", code == 2)
+            (cell_dir / "result.json").write_text("{}")
+            # 5. missing d_audit receipt -> partial aggregation, plan_complete false
+            receipt_path = output_dir / "receipts" / "d_audit.json"
+            saved = receipt_path.read_text()
+            receipt_path.unlink()
+            code = run_merge()
+            status = json.loads((output_dir / "merge_status.json").read_text())
+            check("missing receipt aggregates as missing (exit 0)", code == 0)
+            check(
+                "plan_complete false with a missing receipt",
+                status["plan_complete"] is False,
+            )
+            check(
+                "d_audit state missing",
+                status["invocation_states"]["d_audit"]["receipt_state"] == "missing",
+            )
+            check("invocations_finished == 1", status["invocations_finished"] == 1)
+            receipt_path.write_text(saved)
+            # 6. symlinked merge_status.json target is rejected
+            victim = root / "victim.json"
+            victim.write_text("do not clobber\n")
+            link = output_dir / "merge_status.json"
+            (output_dir / "merge_status.json").unlink()
+            symlink_supported = True
+            try:
+                os.symlink(victim, link)
+            except (OSError, NotImplementedError):
+                symlink_supported = False
+                print(
+                    "[merge-self-test] SKIP symlink target check "
+                    "(creating symlinks is not permitted on this account)"
+                )
+            if symlink_supported:
+                code = run_merge()
+                check("symlinked merge target rejected (exit 2)", code == 2)
+                check(
+                    "symlink victim untouched",
+                    victim.read_text() == "do not clobber\n",
+                )
+                link.unlink()
+            # 7. dirty tree fails the git gate
+            (repo / "untracked.txt").write_text("dirty\n")
+            code = run_merge()
+            check("dirty/untracked tree fails the git gate (exit 2)", code == 2)
+            (repo / "untracked.txt").unlink()
+            # 8. wrong reviewed commit
+            code = run_merge(reviewed_commit="b" * 40)
+            check("wrong reviewed commit rejected (exit 2)", code == 2)
+    finally:
+        sup.REPO = global_repos[0]
+        globals()["REPO"] = original_repo
+
+    if failures:
+        print(
+            f"[merge-self-test] {len(failures)}/{checks} check(s) FAILED: "
+            + "; ".join(failures)
+        )
+        return 1
+    print(f"[merge-self-test] all {checks} checks passed")
+    return 0
+
+
+def _git_quiet(repo: Path, *args: str) -> None:
+    import subprocess
+
+    subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.self_test:
+        return self_test()
+    missing = [
+        name
+        for name in ("output_dir", "plan", "phase", "subsets", "reviewed_commit")
+        if not getattr(args, name)
+    ]
+    if missing:
+        print(
+            "[merge] REJECTED: missing flags: "
+            + ", ".join(f"--{name.replace('_', '-')}" for name in missing)
+        )
+        return 2
+    return merge(
+        Path(args.output_dir),
+        plan=args.plan,
+        phase=args.phase,
+        subsets=args.subsets,
+        reviewed_commit=args.reviewed_commit,
+        plan_file=args.plan_file,
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main())

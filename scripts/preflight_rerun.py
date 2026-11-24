@@ -1,0 +1,414 @@
+#!/usr/bin/env python3
+"""Read-only preflight for a protected SAEA release invocation.
+
+Validates exactly what ``scripts/run_benchmark_supervisor.py`` validates in
+protected mode ??by calling the supervisor's own
+:func:`validate_release_contract`, so the two entry points can never drift:
+
+* explicit release identity (plan/phase/subset/commit/approval), legacy
+  arrays rejected;
+* inventory derived from the plan document, never from ``None``;
+* approval file outside the worktree, exact schema, single-read digest,
+  bound to this invocation;
+* canonical ``baxis_rerun_*`` output namespace, symlink-safe;
+* actual HEAD == reviewed commit, clean tree including untracked files;
+* env byte bindings (uv.lock, dataset);
+* receipt/artifact state: a complete artifact set without a matching
+  completed receipt fails closed; a valid completed receipt with a complete
+  artifact set is reported as an idempotent exact repeat.
+
+The preflight NEVER writes and NEVER launches anything. Malformed input
+fails with a structured single-line message and exit code 2, no traceback.
+
+Usage::
+
+    python scripts/preflight_rerun.py --plan primary --phase pooltou \
+        --subset d_audit --commit <40-hex> \
+        --approval-file /path/outside/worktree/approval.json \
+        --output-dir experiments/baxis_rerun_...
+
+    python scripts/preflight_rerun.py --self-test
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Optional
+
+try:
+    from scripts import release_gate as rg
+    from scripts import run_benchmark_supervisor as sup
+except ImportError:  # direct script execution
+    import release_gate as rg  # type: ignore
+    import run_benchmark_supervisor as sup  # type: ignore
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--plan", choices=list(rg.PLANS), default=None)
+    parser.add_argument("--phase", choices=list(rg.PHASES), default=None)
+    parser.add_argument("--subset", default=None)
+    parser.add_argument("--commit", default=None)
+    parser.add_argument("--approval-file", default=None)
+    parser.add_argument("--plan-file", default="docs/release/run_plan.json")
+    parser.add_argument("--output-dir", default=None)
+    parser.add_argument(
+        "--rl-policy-dir",
+        type=str,
+        default=None,
+        help="RL policy directory (protected mode refuses rl cells without policies)",
+    )
+    parser.add_argument("--rl-policy-prefix", type=str, default="")
+    parser.add_argument("--max-steps", type=int, default=None)
+    parser.add_argument("--python", default=sys.executable)
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Accepted for command parity; preflight never writes",
+    )
+    parser.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Run the built-in fixture self-test (uses only temp directories)",
+    )
+    return parser
+
+
+def run_preflight(args: argparse.Namespace) -> int:
+    missing = [
+        name
+        for name in ("plan", "phase", "subset", "commit", "approval_file", "output_dir")
+        if not getattr(args, name)
+    ]
+    if missing:
+        print("[preflight] REJECTED: missing required flags: " + ", ".join(missing))
+        return 2
+    probe = sup.build_parser().parse_args(
+        [
+            "--plan",
+            args.plan,
+            "--phase",
+            args.phase,
+            "--subset",
+            args.subset,
+            "--commit",
+            args.commit,
+            "--approval-file",
+            args.approval_file,
+            "--plan-file",
+            args.plan_file,
+            "--output-dir",
+            args.output_dir,
+            "--max-steps",
+            str(args.max_steps) if args.max_steps is not None else "168",
+            "--retries",
+            "0",
+            "--python",
+            args.python,
+            "--rl-policy-dir",
+            args.rl_policy_dir or "",
+            "--rl-policy-prefix",
+            args.rl_policy_prefix,
+        ]
+    )
+    # The empty-string --rl-policy-dir becomes None-like: normalise it back.
+    probe.rl_policy_dir = args.rl_policy_dir
+    probe.dry_run = True  # preflight never launches; skip the receipt state machine
+    errors, ctx = sup.validate_release_contract(probe)
+    if errors:
+        print("[preflight] PROTECTED RELEASE CONTRACT FAILED:")
+        for error in errors:
+            print(f"  - {error}")
+        print("[preflight] fix the contract before invoking the supervisor")
+        return 2
+    specs = (ctx or {}).get("specs") or []
+    print(
+        f"[preflight] contract OK: plan={args.plan} phase={args.phase} "
+        f"subset={args.subset} commit={args.commit[:7]} cells={len(specs)}"
+    )
+    for spec in specs:
+        print(f"[preflight]   cell {spec.run_id} ({spec.config})")
+    print("[preflight] preflight performed zero writes and launched nothing")
+    return 0
+
+
+# --------------------------------------------------------------------------- #
+# self-test (hermetic: only temp directories; never touches the real repo)
+# --------------------------------------------------------------------------- #
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def _fixture_repo(root: Path) -> Path:
+    repo = root / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "qa@example.invalid")
+    _git(repo, "config", "user.name", "QA")
+    (repo / "uv.lock").write_text("lock\n")
+    (repo / "configs").mkdir()
+    (repo / "configs" / "scenario_d.yaml").write_text("scenario: d\n")
+    (repo / "scripts").mkdir()
+    (repo / "scripts" / "marker.txt").write_text("x\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "fixture")
+    return repo
+
+
+def _commit_of(repo: Path) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    ).stdout.strip()
+
+
+def _write_approval(
+    path: Path,
+    *,
+    commit: str,
+    output_name: str,
+    plan: str = "primary",
+    phase: str = "pooltou",
+    subset: str = "d_audit",
+) -> None:
+    from datetime import datetime, timezone
+
+    doc = {
+        "schema_version": 1,
+        "approval_id": "ap-001",
+        "run_plan_id": "plan-fixture",
+        "plan": plan,
+        "phase": phase,
+        "subset": subset,
+        "reviewed_commit": commit,
+        "output_dir_name": output_name,
+        "max_steps": 168,
+        "retries": 0,
+        "python": sys.executable,
+        "uv_lock_sha256": "0" * 64,
+        "approved_at": datetime.now(timezone.utc).isoformat(),
+        "approver": "self-test",
+        "fallback_approved": plan == "fallback",
+    }
+    path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+
+
+def _write_plan(repo: Path, commit: str) -> Path:
+    # The plan document lives *outside* the worktree in this fixture: a plan
+    # committed inside the repo cannot record the SHA of the commit that
+    # contains it (self-reference), and the protected git gate requires a
+    # clean tree including untracked files. Real releases pass an absolute
+    # plan path the same way.
+    plan = repo.parent / "run_plan.json"
+    plan.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "run_plan_id": "plan-fixture",
+                "reviewed_commit": commit,
+                "uv_lock_sha256": rg.sha256_file(repo / "uv.lock"),
+                "subsets": {
+                    "primary": {
+                        "main": None,
+                        "d_audit": [
+                            {
+                                "scenario_id": "scenario_d",
+                                "config": "configs/scenario_d.yaml",
+                                "controller": "rule_based",
+                                "seed": 42,
+                            }
+                        ],
+                    },
+                    "fallback": {"all": None},
+                },
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+    return plan
+
+
+def self_test() -> int:
+    failures: list[str] = []
+    checks = 0
+
+    def check(label: str, condition: bool, detail: str = "") -> None:
+        nonlocal checks
+        checks += 1
+        if condition:
+            print(f"[preflight-self-test] PASS {label}")
+        else:
+            failures.append(label)
+            print(f"[preflight-self-test] FAIL {label} {detail}")
+
+    original_repo = sup.REPO
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = _fixture_repo(root)
+            commit = _commit_of(repo)
+            plan_path = _write_plan(repo, commit)
+            output_dir = (
+                root
+                / "out"
+                / ("baxis_rerun_pooltou_contract60_" f"{commit[:7]}_2026-11-23_primary")
+            )
+            approval = root / "approvals" / "ap-001.json"
+            approval.parent.mkdir(parents=True, exist_ok=True)
+            _write_approval(approval, commit=commit, output_name=output_dir.name)
+
+            def probe(
+                **overrides,
+            ) -> tuple[list[str], Optional[dict], argparse.Namespace]:
+                values = dict(
+                    plan="primary",
+                    phase="pooltou",
+                    subset="d_audit",
+                    commit=commit,
+                    approval_file=str(approval),
+                    plan_file=str(plan_path),
+                    output_dir=str(output_dir),
+                    max_steps=168,
+                    retries=0,
+                    python=sys.executable,
+                    scenarios=None,
+                    controllers=None,
+                    seeds=None,
+                    force=False,
+                    no_manifest_check=False,
+                    rl_policy_dir=None,
+                    rl_policy_prefix="",
+                    dry_run=True,
+                )
+                values.update(overrides)
+                namespace = argparse.Namespace(**values)
+                errors, ctx = sup.validate_release_contract(namespace)
+                return errors, ctx, namespace
+
+            sup.REPO = repo
+            # 1. valid contract passes and derives the exact inventory
+            errors, ctx, _ = probe()
+            check("valid protected contract passes", errors == [], str(errors))
+            check(
+                "inventory derived from plan/subset",
+                bool(ctx)
+                and [s.run_id for s in ctx["specs"]] == ["scenario_d_rule_based_42"],
+            )
+            # 2. zero writes: the output dir must not exist after validation
+            check("validation performs zero writes", not output_dir.exists())
+            # 3. legacy arrays rejected in protected mode
+            errors, _, _ = probe(scenarios=["configs/scenario_d.yaml"])
+            check(
+                "legacy --scenarios rejected in protected mode",
+                any("--scenarios" in e for e in errors),
+            )
+            # 4. legacy escape hatches rejected
+            errors, _, _ = probe(force=True)
+            check(
+                "--force rejected in protected mode",
+                any("--force" in e for e in errors),
+            )
+            # 5. primary rejects subset all
+            errors, _, _ = probe(subset="all")
+            check("primary rejects subset 'all'", any("subset" in e for e in errors))
+            # 6. fallback accepts only 'all'
+            errors, _, _ = probe(plan="fallback", subset="d_audit")
+            check(
+                "fallback rejects subset 'd_audit'", any("subset" in e for e in errors)
+            )
+            # 7. commit mismatch (plan vs CLI)
+            errors, _, _ = probe(commit="a" * 40)
+            check("commit mismatch rejected", len(errors) > 0)
+            # 8. approval inside the worktree is rejected
+            inside = repo / "approval-inside.json"
+            _write_approval(inside, commit=commit, output_name=output_dir.name)
+            errors, _, _ = probe(approval_file=str(inside))
+            check(
+                "approval inside worktree rejected",
+                any("outside the worktree" in e for e in errors),
+            )
+            inside.unlink()
+            # 9. missing approval file is a structured failure
+            errors, _, _ = probe(approval_file=str(root / "approvals" / "nope.json"))
+            check(
+                "missing approval file structured failure",
+                any("not found" in e for e in errors),
+            )
+            # 10. approval schema tamper (extra key) is rejected
+            tampered = root / "approvals" / "tampered.json"
+            _write_approval(tampered, commit=commit, output_name=output_dir.name)
+            doc = json.loads(tampered.read_text())
+            doc["extra"] = True
+            tampered.write_text(json.dumps(doc))
+            errors, _, _ = probe(approval_file=str(tampered))
+            check(
+                "approval schema tamper rejected",
+                any("unexpected keys" in e for e in errors),
+            )
+            # 11. malformed plan file: structured failure, no traceback
+            bad_plan = root / "bad_plan.json"
+            bad_plan.write_text("{ not json")
+            errors, _, _ = probe(plan_file=str(bad_plan))
+            check(
+                "malformed plan structured failure",
+                any("not valid UTF-8 JSON" in e for e in errors),
+            )
+            # 12. inventory pending owner confirmation fails closed
+            errors, _, _ = probe(subset="main")
+            check(
+                "pending inventory fails closed",
+                any("pending owner confirmation" in e for e in errors),
+            )
+            # 13. complete artifact set without receipt fails closed
+            cell_dir = output_dir / "scenario_d" / "scenario_d_rule_based_42"
+            cell_dir.mkdir(parents=True)
+            (cell_dir / "result.json").write_text("{}")
+            (cell_dir / "manifest.json").write_text("{}")
+            errors, _, namespace = probe(dry_run=False)
+            check(
+                "artifact set without receipt fails closed",
+                any("without a matching completed receipt" in e for e in errors),
+            )
+            check(
+                "fail-closed performed no writes",
+                not (output_dir / "receipts" / "d_audit.json").exists(),
+            )
+    finally:
+        sup.REPO = original_repo
+
+    if failures:
+        print(
+            f"[preflight-self-test] {len(failures)}/{checks} check(s) FAILED: "
+            + "; ".join(failures)
+        )
+        return 1
+    print(f"[preflight-self-test] all {checks} checks passed")
+    return 0
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.self_test:
+        return self_test()
+    return run_preflight(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

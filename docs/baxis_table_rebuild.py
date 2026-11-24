@@ -28,16 +28,27 @@ Statistics protocol identical to docs/d_table_rebuild.py (paper protocol).
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
 import statistics
+import sys
 from collections import Counter
 from pathlib import Path
 from typing import Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "baxis_rebuild"
+
+# Downstream table rebuild is part of the release chain: every write must pass
+# the same git gate as the supervisor (actual HEAD == reviewed commit, clean
+# tree including untracked files) and go through the atomic, symlink-safe
+# writer, so a table rebuild can never publish numbers from a dirty tree.
+_SCRIPTS = ROOT / "scripts"
+if str(_SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS))
+import release_gate as rg  # noqa: E402  (path shim above)
 
 SEEDS = [42, 123, 456, 789, 999, 1234, 2024, 3456, 5555, 8888]
 CONTROLLERS = ["rule_based", "multi_agent", "centralized", "mpc", "rl"]
@@ -251,7 +262,28 @@ def scenario_metrics(data) -> Dict[str, dict]:
 # --------------------------------------------------------------------------- #
 # main
 # --------------------------------------------------------------------------- #
-def main() -> None:
+def write_out(name: str, text: str) -> None:
+    """Atomic, symlink-safe write of one rebuilt table file."""
+    rg.atomic_write_text(OUT / name, text)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--reviewed-commit",
+        required=True,
+        help="Full 40-hex reviewed commit; actual HEAD must equal it and the "
+        "worktree must be clean (untracked included) before any write",
+    )
+    args = parser.parse_args(argv)
+
+    gate_errors = rg.git_gate_errors(ROOT, args.reviewed_commit)
+    if gate_errors:
+        print("[baxis-rebuild] GIT GATE FAILED (nothing written):")
+        for error in gate_errors:
+            print(f"  - {error}")
+        return 2
+
     OUT.mkdir(parents=True, exist_ok=True)
     legs = {leg: load_leg(leg) for leg in LEGS}
     summary: Dict[str, object] = {"seeds": SEEDS, "controllers": CONTROLLERS}
@@ -259,13 +291,14 @@ def main() -> None:
     # -- provenance headers ------------------------------------------------- --
     prov = {leg: manifest_summary(leg) for leg in LEGS}
     summary["provenance"] = prov
-    (OUT / "provenance.md").write_text(
+    write_out(
+        "provenance.md",
         "# B-axis re-run provenance (per-leg manifest audit)\n\n"
         + "\n".join(
             f"* `{leg}` ({LEGS[leg]}): {json.dumps(prov[leg], sort_keys=True)}"
             for leg in LEGS
         )
-        + "\n"
+        + "\n",
     )
 
     complete = {
@@ -285,7 +318,7 @@ def main() -> None:
         "Holm within each scenario over the four controller comparisons).",
         "Source: experiments/baxis_rerun_pooltou/raw_results.json.",
         "",
-        "| Scenario | Controller | Δ cost (USD) | Δ peak (kW) | p_Holm |",
+        "| Scenario | Controller | ? cost (USD) | ? peak (kW) | p_Holm |",
         "|---|---|---|---|---|",
     ]
     deltas_summary: Dict[str, dict] = {}
@@ -315,7 +348,7 @@ def main() -> None:
                 f"| {pk['mean']:+.2f} ± {pk['ci95']:.2f} "
                 f"| {fmt_p(row['p_holm'])} |"
             )
-    (OUT / "deltas_pool_tou.md").write_text("\n".join(lines) + "\n")
+    write_out("deltas_pool_tou.md", "\n".join(lines) + "\n")
 
     # -- KPI table (pool_tou) + Table 4 (scenario D) -------------------------- --
     kpi_lines = [
@@ -356,8 +389,8 @@ def main() -> None:
                     f"| {fmt(m.get('peak_demand_kw', {}).get('mean'))} ± {fmt(m.get('peak_demand_kw', {}).get('ci95'))} "
                     f"| {fmt(m.get('ev_completion_rate', {}).get('mean'), 3)} ± {fmt(m.get('ev_completion_rate', {}).get('ci95'), 3)} |"
                 )
-    (OUT / "kpis_pool_tou.md").write_text("\n".join(kpi_lines) + "\n")
-    (OUT / "d_kpis.md").write_text("\n".join(d_lines) + "\n")
+    write_out("kpis_pool_tou.md", "\n".join(kpi_lines) + "\n")
+    write_out("d_kpis.md", "\n".join(d_lines) + "\n")
 
     # -- LMP shift + dispatch identity --------------------------------------- --
     lmp_lines = [
@@ -365,7 +398,7 @@ def main() -> None:
         "",
         "TOU(pool) vs LMP per controller, scenario A, paired per-seed (n=10):",
         "",
-        "| Controller | TOU cost | LMP cost | Δ (LMP-TOU) | Δ EV completion | dispatch identical (traj hash) |",
+        "| Controller | TOU cost | LMP cost | ? (LMP-TOU) | ? EV completion | dispatch identical (traj hash) |",
         "|---|---|---|---|---|---|",
     ]
     for scenario in SCENARIOS:
@@ -395,7 +428,7 @@ def main() -> None:
                 f"| {statistics.fmean(lmp) - statistics.fmean(tou):+.2f} "
                 f"| {statistics.fmean(ev_l) - statistics.fmean(ev_t):+.3f} | {same}/{len(SEEDS)} |"
             )
-    (OUT / "lmp_shift.md").write_text("\n".join(lmp_lines) + "\n")
+    write_out("lmp_shift.md", "\n".join(lmp_lines) + "\n")
 
     # -- Table 5 (tab:d-lmp): scenario D under LMP, from the new lmp leg ------ --
     d_lmp_lines = [
@@ -418,7 +451,7 @@ def main() -> None:
             f"| {fmt(d['peak_demand_kw']['mean'])} ± {fmt(d['peak_demand_kw']['ci95'])} "
             f"| {fmt(d['ev_completion_rate']['mean'], 3)} ± {fmt(d['ev_completion_rate']['ci95'], 3)} |"
         )
-    (OUT / "d_lmp.md").write_text("\n".join(d_lmp_lines) + "\n")
+    write_out("d_lmp.md", "\n".join(d_lmp_lines) + "\n")
 
     # -- p2p pairing ---------------------------------------------------------- --
     def run_result(
@@ -436,12 +469,12 @@ def main() -> None:
     p2p_lines = [
         "# P2P vs pool TOU pairing (aggregate + member redistribution)",
         "",
-        "Paired per-seed (p2p − pool_tou) per scenario/controller, n=10.",
-        '"Redistribution" = mean |Δ per-member all-in bill| over the five members',
+        "Paired per-seed (p2p ??pool_tou) per scenario/controller, n=10.",
+        '"Redistribution" = mean |? per-member all-in bill| over the five members',
         "(energy_sharing.per_member[].actual_total_bill). Volume = P2P community",
         "traded volume (energy_sharing.total_community_volume_kwh).",
         "",
-        "| Scenario | Controller | Δ aggregate cost (USD) | aggregate identical | mean redistribution (USD) | Δ Gini(all-in bills) | P2P volume (kWh) | dispatch identical |",
+        "| Scenario | Controller | ? aggregate cost (USD) | aggregate identical | mean redistribution (USD) | ? Gini(all-in bills) | P2P volume (kWh) | dispatch identical |",
         "|---|---|---|---|---|---|---|---|",
     ]
     p2p_summary: Dict[str, dict] = {}
@@ -489,7 +522,7 @@ def main() -> None:
                 f"| {statistics.fmean(vol):.1f} "
                 f"| {disp}/{len(d_cost)} |"
             )
-    (OUT / "p2p_pairing.md").write_text("\n".join(p2p_lines) + "\n")
+    write_out("p2p_pairing.md", "\n".join(p2p_lines) + "\n")
     summary["p2p_pairing"] = p2p_summary
 
     # -- p2p per-member bill shifts (paired, n=40: A/B/C/E x 10 seeds) -------- --
@@ -500,7 +533,7 @@ def main() -> None:
         "A/B/C/E x 10 seeds, all five controllers. Bill = energy_sharing.per_member",
         "[].actual_total_bill (all-in, settlement-inclusive).",
         "",
-        "| Member | mean Δ (USD) | ±95% CI | paired t | p |",
+        "| Member | mean ? (USD) | ±95% CI | paired t | p |",
         "|---|---|---|---|---|",
     ]
     mem_summary = {}
@@ -539,7 +572,7 @@ def main() -> None:
         mem_lines.append(
             f"| {m} | {st['mean']:+.2f} | ±{d95['ci95']:.2f} | {st['t']:+.2f} | {fmt_p(st['p'])} |"
         )
-    (OUT / "p2p_member_bills.md").write_text("\n".join(mem_lines) + "\n")
+    write_out("p2p_member_bills.md", "\n".join(mem_lines) + "\n")
     summary["p2p_member_bills"] = mem_summary
 
     # -- RL fallback disclosure ---------------------------------------------- --
@@ -561,7 +594,7 @@ def main() -> None:
         fb_lines.append(
             f"| {LETTER[scenario]} | {json.dumps(per_seed)} | {mx}/168 ({mx/168:.1%}) |"
         )
-    (OUT / "rl_fallback.md").write_text("\n".join(fb_lines) + "\n")
+    write_out("rl_fallback.md", "\n".join(fb_lines) + "\n")
 
     # -- abstract numbers ----------------------------------------------------- --
     # cheapest controller per scenario on the pool_tou leg (measured):
@@ -631,7 +664,7 @@ def main() -> None:
         f"* rule_based:  {json.dumps(ev_rb, indent=1)}",
         f"* mpc:         {json.dumps(ev_mpc, indent=1)}",
     ]
-    (OUT / "abstract_numbers.md").write_text("\n".join(abstract) + "\n")
+    write_out("abstract_numbers.md", "\n".join(abstract) + "\n")
 
     summary["ranking_pool_tou"] = {
         LETTER[s]: [[c, v] for c, v in ranking[s]] for s in SCENARIOS
@@ -643,7 +676,7 @@ def main() -> None:
         "mpc": ev_mpc,
     }
 
-    (OUT / "summary.json").write_text(json.dumps(summary, indent=1, default=str))
+    write_out("summary.json", json.dumps(summary, indent=1, default=str))
     print(f"wrote {OUT}/ ({len(list(OUT.iterdir()))} files)")
     print(
         "ranking:",
@@ -652,4 +685,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
