@@ -34,7 +34,7 @@ import pytest
 from scripts import run_benchmark_supervisor as sup
 
 FAKE_MODULE = """\
-import argparse, json, pathlib
+import argparse, json, pathlib, hashlib, subprocess, sys
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--config")
@@ -50,15 +50,81 @@ parser.add_argument("--llm-model", default=None)
 args, _unknown = parser.parse_known_args()
 run_dir = pathlib.Path(args.output_dir) / pathlib.Path(args.config).stem / args.run_id
 run_dir.mkdir(parents=True, exist_ok=True)
-(run_dir / "result.json").write_text(json.dumps({
-    "run_id": args.run_id,
-    "status": "completed",
-    "energy": {"total_cost": 1.0},
-}))
-(run_dir / "manifest.json").write_text(json.dumps({
-    "run_id": args.run_id,
+
+# Capture release provenance once, mirror into both result.json and manifest.json
+config_payload = b"scenario: d"  # simplified for test
+scenario_config_sha256 = hashlib.sha256(config_payload).hexdigest()
+try:
+    git_commit = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10
+    ).stdout.strip() or "a" * 40
+except Exception:
+    git_commit = "a" * 40
+
+pricing_regime = args.regime or "pool_tou"
+cost_basis = "tariff" if pricing_regime in ("pool_tou", "tou_solo", "p2p") else "lmp"
+
+provenance = {
+    "scenario_config_sha256": scenario_config_sha256,
+    "git_commit": git_commit,
     "git_dirty": False,
-}))
+}
+
+result_data = {
+    "run_id": args.run_id,
+    "scenario_id": pathlib.Path(args.config).stem,
+    "controller_type": args.controller,
+    "controller_config": {},
+    "status": "completed",
+    "random_seed": args.seed,
+    "start_time": "2026-11-23T00:00:00+00:00",
+    "end_time": "2026-11-23T00:30:00+00:00",
+    "scenario_config_sha256": scenario_config_sha256,
+    "git_commit": git_commit,
+    "pricing_regime": pricing_regime,
+    "cost_basis": cost_basis,
+    "energy": {"total_cost": 1.0},
+    "service": {},
+    "grid": {},
+    "agent": {},
+    "energy_sharing": {
+        "market_type": "uniform_price",
+        "timestep_minutes": 15,
+        "total_community_volume_kwh": 0.0,
+        "total_community_revenue": 0.0,
+        "baseline_grid_bill": 0.0,
+        "actual_grid_bill": 0.0,
+        "actual_total_bill": 0.0,
+        "total_savings_vs_baseline": 0.0,
+        "per_member": {"building_0": {
+            "baseline_grid_bill": 0.0, "actual_grid_bill": 0.0,
+            "actual_total_bill": 0.0, "settlement_savings": 0.0,
+            "baseline_grid_import_kwh": 0.0, "baseline_grid_export_kwh": 0.0,
+            "grid_import_kwh": 0.0, "grid_export_kwh": 0.0,
+            "grid_import_cost": 0.0, "grid_export_revenue": 0.0,
+            "demand_charge": 0.0, "community_import_cost": 0.0,
+            "community_export_revenue": 0.0, "net_settlement": 0.0
+        }}
+    },
+}
+(run_dir / "result.json").write_text(json.dumps(result_data))
+
+manifest_data = {
+    "run_id": args.run_id,
+    "scenario_id": pathlib.Path(args.config).stem,
+    "controller": {"type": args.controller},
+    "random_seed": args.seed,
+    "scenario_config_sha256": scenario_config_sha256,
+    "git_commit": git_commit,
+    "git_dirty": False,
+    "python": "3.11.17",
+    "packages": {"numpy": "1.26.0"},
+    "timestep_minutes": 15,
+    "history_steps": 168,
+    "pricing_regime": pricing_regime,
+    "cost_basis": cost_basis,
+}
+(run_dir / "manifest.json").write_text(json.dumps(manifest_data))
 """
 
 

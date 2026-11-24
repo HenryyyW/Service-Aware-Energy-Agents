@@ -61,6 +61,14 @@ APPROVAL_REQUIRED_FIELDS = bc.APPROVAL_REQUIRED_FIELDS
 RESERVED_NS_PREFIX = "baxis_rerun_"
 PLANS = ("primary", "fallback")
 PHASES = ("pooltou", "lmp", "p2p")
+# Protected release phases map one-to-one to runner pricing regimes.  The
+# supervisor binds the runner flag from this table; an explicit contradictory
+# --regime is rejected before any write or child process.
+PHASE_REGIMES = {
+    "pooltou": "pool_tou",
+    "lmp": "lmp",
+    "p2p": "p2p",
+}
 PRIMARY_SUBSETS = ("main", "d_audit")
 FALLBACK_SUBSETS = ("all",)
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -706,6 +714,116 @@ def load_json(path: Path) -> Optional[dict]:
     return payload if isinstance(payload, dict) else None
 
 
+def release_artifact_errors(
+    run_dir: Path,
+    *,
+    expected_commit: str,
+    expected_pricing_regime: Optional[str] = None,
+    expected_python_version: str = REQUIRED_PYTHON_VERSION,
+    expected_run_id: Optional[str] = None,
+    expected_scenario_id: Optional[str] = None,
+    expected_random_seed: Optional[int] = None,
+) -> list[str]:
+    """Validate one writer-shaped result/manifest through the shared contract.
+
+    ``result.json`` and ``manifest.json`` are always required.  When the
+    writer also emitted both release companions (``settlement_result.json``
+    and ``market_results.jsonl``), the complete bundle is reconciled with
+    ``src.benchmark_contract.reconcile_release_artifacts``.  Otherwise the
+    exact result/manifest checks that apply are delegated to
+    ``validate_result_artifact``.  No local release schema is duplicated here.
+    """
+    run_dir = Path(run_dir)
+    errors: list[str] = []
+    result_path = run_dir / "result.json"
+    manifest_path = run_dir / "manifest.json"
+
+    result = load_json(result_path)
+    if result is None:
+        errors.append(
+            f"result.json missing, empty, unreadable or malformed: {result_path}"
+        )
+    manifest = load_json(manifest_path)
+    if manifest is None:
+        errors.append(
+            f"manifest.json missing, empty, unreadable or malformed: {manifest_path}"
+        )
+    if result is None or manifest is None:
+        return errors
+
+    if expected_run_id is not None and result.get("run_id") != expected_run_id:
+        errors.append(
+            f"result.run_id {result.get('run_id')!r} != planned {expected_run_id!r}"
+        )
+    if (
+        expected_scenario_id is not None
+        and result.get("scenario_id") != expected_scenario_id
+    ):
+        errors.append(
+            f"result.scenario_id {result.get('scenario_id')!r} != "
+            f"planned {expected_scenario_id!r}"
+        )
+    if (
+        expected_random_seed is not None
+        and result.get("random_seed") != expected_random_seed
+    ):
+        errors.append(
+            f"result.random_seed {result.get('random_seed')!r} != "
+            f"planned {expected_random_seed!r}"
+        )
+
+    settlement_path = run_dir / "settlement_result.json"
+    market_path = run_dir / "market_results.jsonl"
+    settlement = load_json(settlement_path) if settlement_path.is_file() else None
+    market_rows: list[dict] = []
+    market_error: Optional[str] = None
+    if market_path.is_file():
+        try:
+            for line_number, line in enumerate(
+                market_path.read_text(encoding="utf-8").splitlines(), start=1
+            ):
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                if not isinstance(row, dict):
+                    market_error = (
+                        f"market_results.jsonl:{line_number} must be a JSON object"
+                    )
+                    break
+                market_rows.append(row)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            market_error = f"market_results.jsonl unreadable/corrupt: {exc}"
+    if market_error:
+        errors.append(market_error)
+
+    if settlement_path.is_file() and settlement is None:
+        errors.append(f"settlement_result.json unreadable/corrupt: {settlement_path}")
+
+    if settlement is not None and market_path.is_file() and market_error is None:
+        errors.extend(
+            bc.reconcile_release_artifacts(
+                result=result,
+                manifest=manifest,
+                settlement=settlement,
+                market_results=market_rows,
+                expected_commit=expected_commit,
+                expected_python_version=expected_python_version,
+                expected_pricing_regime=expected_pricing_regime,
+            )
+        )
+    else:
+        errors.extend(
+            bc.validate_result_artifact(
+                result,
+                manifest=manifest,
+                expected_commit=expected_commit,
+                expected_python_version=expected_python_version,
+                expected_pricing_regime=expected_pricing_regime,
+            )
+        )
+    return errors
+
+
 def artifact_key(prefix: str, path: Path, repo_root: Path) -> str:
     """The artifact-set key of one bound input file.
 
@@ -877,12 +995,13 @@ def stored_receipt_errors(
                 f"{len(recorded_run_ids)})"
             )
 
+    bound_input_list = list(bound_inputs or [])
     hashes, hash_errors = artifact_set_from_disk(
         output_dir,
         cells,
         repo_root,
         receipt=receipt,
-        bound_inputs=bound_inputs,
+        bound_inputs=bound_input_list,
     )
     errors.extend(hash_errors)
     artifact_set: dict = {"artifacts": hashes, "receipt": receipt}
@@ -896,20 +1015,40 @@ def stored_receipt_errors(
     ):
         if key in receipt:
             artifact_set[key] = receipt[key]
+    expected_artifacts = set(expected_artifact_names(cells))
+    expected_artifacts.update(key for key, _path in bound_input_list)
     errors.extend(
         artifact_set_errors(
             artifact_set,
             receipt=receipt,
             approval=approval,
             approval_sha256=approval_digest,
-            expected_artifacts=(
-                set(receipt.get("artifact_hashes", {}))
-                if isinstance(receipt.get("artifact_hashes"), dict)
-                else None
-            ),
+            expected_artifacts=expected_artifacts,
             checkout_root=repo_root,
         )
     )
+
+    # A receipt may bind the right bytes and still describe an artifact that
+    # the authoritative release contract rejects.  Validate the actual
+    # writer-shaped result/manifest before treating the invocation as an
+    # idempotent complete repeat.
+    phase = str(receipt.get("phase") or "")
+    expected_regime = PHASE_REGIMES.get(phase)
+    expected_python = str(approval.get("python_version") or REQUIRED_PYTHON_VERSION)
+    for cell in cells:
+        run_id = run_id_for_cell(cell)
+        run_dir = Path(output_dir) / cell["scenario_id"] / run_id
+        errors.extend(
+            release_artifact_errors(
+                run_dir,
+                expected_commit=str(receipt.get("reviewed_commit") or ""),
+                expected_pricing_regime=expected_regime,
+                expected_python_version=expected_python,
+                expected_run_id=run_id,
+                expected_scenario_id=cell["scenario_id"],
+                expected_random_seed=cell["seed"],
+            )
+        )
     # De-duplicate while preserving order (the contract is checked twice:
     # once directly and once through the artifact-set binding).
     unique: list[str] = []

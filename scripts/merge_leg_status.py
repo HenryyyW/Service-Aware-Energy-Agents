@@ -350,6 +350,79 @@ def self_test() -> int:
             # Approvals must be at canonical location
             approval_root = root / "approval-root"
 
+            def _write_valid_artifacts(
+                run_dir: Path, commit: str, scenario_id: str, controller: str, seed: int
+            ):
+                """Write writer-shaped contract-valid result.json and manifest.json."""
+                import hashlib
+
+                config_payload = b"scenario: d"
+                scenario_config_sha256 = hashlib.sha256(config_payload).hexdigest()
+                result_data = {
+                    "run_id": run_dir.name,
+                    "scenario_id": scenario_id,
+                    "controller_type": controller,
+                    "controller_config": {},
+                    "status": "completed",
+                    "random_seed": seed,
+                    "start_time": "2026-11-23T00:00:00+00:00",
+                    "end_time": "2026-11-23T00:30:00+00:00",
+                    "scenario_config_sha256": scenario_config_sha256,
+                    "git_commit": commit,
+                    "pricing_regime": "pool_tou",
+                    "cost_basis": "tariff",
+                    "energy": {"total_cost": 1.0},
+                    "service": {},
+                    "grid": {},
+                    "agent": {},
+                    "energy_sharing": {
+                        "market_type": "uniform_price",
+                        "timestep_minutes": 15,
+                        "total_community_volume_kwh": 0.0,
+                        "total_community_revenue": 0.0,
+                        "baseline_grid_bill": 0.0,
+                        "actual_grid_bill": 0.0,
+                        "actual_total_bill": 0.0,
+                        "total_savings_vs_baseline": 0.0,
+                        "per_member": {
+                            "building_0": {
+                                "baseline_grid_bill": 0.0,
+                                "actual_grid_bill": 0.0,
+                                "actual_total_bill": 0.0,
+                                "settlement_savings": 0.0,
+                                "baseline_grid_import_kwh": 0.0,
+                                "baseline_grid_export_kwh": 0.0,
+                                "grid_import_kwh": 0.0,
+                                "grid_export_kwh": 0.0,
+                                "grid_import_cost": 0.0,
+                                "grid_export_revenue": 0.0,
+                                "demand_charge": 0.0,
+                                "community_import_cost": 0.0,
+                                "community_export_revenue": 0.0,
+                                "net_settlement": 0.0,
+                            }
+                        },
+                    },
+                }
+                manifest_data = {
+                    "run_id": run_dir.name,
+                    "scenario_id": scenario_id,
+                    "controller": {"type": controller},
+                    "random_seed": seed,
+                    "scenario_config_sha256": scenario_config_sha256,
+                    "git_commit": commit,
+                    "git_dirty": False,
+                    "python": "3.11.17",
+                    "packages": {"numpy": "1.26.0"},
+                    "timestep_minutes": 15,
+                    "history_steps": 168,
+                    "pricing_regime": "pool_tou",
+                    "cost_basis": "tariff",
+                }
+                run_dir.mkdir(parents=True, exist_ok=True)
+                (run_dir / "result.json").write_text(json.dumps(result_data))
+                (run_dir / "manifest.json").write_text(json.dumps(manifest_data))
+
             def make_invocation(subset: str, cell: tuple[str, str, str, int]) -> Path:
                 scenario_id, config, controller, seed = cell
                 approval_dir = approval_root / "primary" / "pooltou" / subset
@@ -375,9 +448,7 @@ def self_test() -> int:
                 )
                 run_id = f"{scenario_id}_{controller}_{seed}"
                 cell_dir = output_dir / scenario_id / run_id
-                cell_dir.mkdir(parents=True, exist_ok=True)
-                (cell_dir / "result.json").write_text("{}")
-                (cell_dir / "manifest.json").write_text("{}")
+                _write_valid_artifacts(cell_dir, commit, scenario_id, controller, seed)
                 summary = {
                     "finished": True,
                     "counts": {"completed": 1},
@@ -506,7 +577,8 @@ def self_test() -> int:
             (cell_dir / "result.json").unlink()
             code = run_merge()
             check("receipt cell without artifacts fails closed", code == 2)
-            (cell_dir / "result.json").write_text("{}")
+            # Restore valid artifacts for subsequent tests
+            _write_valid_artifacts(cell_dir, commit, "scenario_d", "rule_based", 42)
             # 5. missing d_audit receipt -> partial aggregation, plan_complete false
             receipt_path = output_dir / "receipts" / "d_audit.json"
             saved = receipt_path.read_text()

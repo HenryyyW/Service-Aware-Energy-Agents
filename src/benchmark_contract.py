@@ -1963,6 +1963,7 @@ def validate_result_artifact(
     expected_market_type: Optional[str] = None,
     expected_commit: Optional[str] = None,
     expected_python_version: Optional[str] = None,
+    expected_pricing_regime: Optional[str] = None,
 ) -> List[str]:
     """Validate a runner-shaped result and its optional release companions."""
 
@@ -1995,6 +1996,13 @@ def validate_result_artifact(
     pricing_regime = result.get("pricing_regime")
     if pricing_regime not in SUPPORTED_PRICING_REGIMES:
         errors.append("result.pricing_regime is not a runner regime")
+    if expected_pricing_regime is not None:
+        if expected_pricing_regime not in SUPPORTED_PRICING_REGIMES:
+            errors.append("expected_pricing_regime is not a runner regime")
+        elif pricing_regime != expected_pricing_regime:
+            errors.append(
+                "result.pricing_regime does not match the release phase"
+            )
     expected_cost_basis = REGIME_COST_BASIS.get(pricing_regime)
     if result.get("cost_basis") != expected_cost_basis:
         errors.append("result.cost_basis does not match pricing_regime")
@@ -2314,6 +2322,7 @@ def reconcile_release_artifacts(
     expected_market_type: Optional[str] = None,
     expected_commit: Optional[str] = None,
     expected_python_version: Optional[str] = None,
+    expected_pricing_regime: Optional[str] = None,
 ) -> List[str]:
     """Fail-closed reconciliation after bytes were read once.
 
@@ -2363,6 +2372,7 @@ def reconcile_release_artifacts(
                 expected_market_type=expected_market_type,
                 expected_commit=expected_commit,
                 expected_python_version=expected_python_version,
+                expected_pricing_regime=expected_pricing_regime,
             )
         )
         # Release identity must be complete in both documents even when the

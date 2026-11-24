@@ -896,13 +896,13 @@ class ExperimentRunner:
 
         return result
 
-    def _write_manifest(self, result: ExperimentResult):
-        """Write the reproducibility manifest for this run.
+    def _release_provenance(self) -> dict:
+        """Return the release provenance shared by result and manifest.
 
-        Records the semantic scenario-config hash, seed, git commit and library
-        versions so a published number can be traced back to its inputs.
+        The semantic scenario-config digest and git identity must be captured
+        once so the two release documents cannot disagree about the bytes they
+        describe.
         """
-        import platform
         import subprocess
 
         config_payload = json.dumps(
@@ -928,6 +928,23 @@ class ExperimentRunner:
             )
         except Exception:
             git_commit, git_dirty = None, None
+        return {
+            "scenario_config_sha256": hashlib.sha256(config_payload).hexdigest(),
+            "git_commit": git_commit,
+            "git_dirty": git_dirty,
+        }
+
+    def _write_manifest(
+        self, result: ExperimentResult, provenance: Optional[dict] = None
+    ):
+        """Write the reproducibility manifest for this run.
+
+        Records the semantic scenario-config hash, seed, git commit and library
+        versions so a published number can be traced back to its inputs.
+        """
+        import platform
+
+        release_provenance = provenance or self._release_provenance()
 
         versions: Dict[str, str] = {}
         for package in ("citylearn", "pandapower", "numpy", "pandas"):
@@ -943,9 +960,9 @@ class ExperimentRunner:
             "scenario_id": result.scenario_id,
             "controller": result.controller_config,
             "random_seed": result.random_seed,
-            "scenario_config_sha256": hashlib.sha256(config_payload).hexdigest(),
-            "git_commit": git_commit,
-            "git_dirty": git_dirty,
+            "scenario_config_sha256": release_provenance["scenario_config_sha256"],
+            "git_commit": release_provenance["git_commit"],
+            "git_dirty": release_provenance["git_dirty"],
             "python": platform.python_version(),
             "packages": versions,
             "timestep_minutes": self.scenario_config.timestep_minutes,
@@ -970,6 +987,10 @@ class ExperimentRunner:
 
     def _save_results(self, result: ExperimentResult):
         """Save experiment results."""
+        # Capture release provenance once, before any output is written, and
+        # mirror it into both result.json and manifest.json.
+        provenance = self._release_provenance()
+
         # Export trajectories and diagnostics
         assert self.coupler is not None
         self.coupler.export_results(str(self.run_dir))
@@ -979,6 +1000,8 @@ class ExperimentRunner:
         # Convert datetime to string
         result_dict["start_time"] = result.start_time.isoformat()
         result_dict["end_time"] = result.end_time.isoformat() if result.end_time else ""
+        result_dict["scenario_config_sha256"] = provenance["scenario_config_sha256"]
+        result_dict["git_commit"] = provenance["git_commit"]
         # Pricing regime bookkeeping (phase 2 M1); absent for phase 1 runs.
         if self.pricing_regime is not None:
             result_dict["pricing_regime"] = self.pricing_regime
@@ -987,7 +1010,7 @@ class ExperimentRunner:
         with open(self.run_dir / "result.json", "w") as f:
             json.dump(_sanitize_for_json(result_dict), f, indent=2)
 
-        self._write_manifest(result)
+        self._write_manifest(result, provenance)
 
         # Generate plots
         plots_dir = self.run_dir / "plots"

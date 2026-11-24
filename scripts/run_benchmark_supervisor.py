@@ -347,6 +347,17 @@ def validate_release_contract(
         errors.append(f"--plan must be one of {list(rg.PLANS)}, got {args.plan!r}")
     if args.phase not in rg.PHASES:
         errors.append(f"--phase must be one of {list(rg.PHASES)}, got {args.phase!r}")
+    else:
+        expected_regime = rg.PHASE_REGIMES[args.phase]
+        requested_regime = getattr(args, "regime", None)
+        if requested_regime is None:
+            # Protected phases are the source of truth for runner provenance.
+            args.regime = expected_regime
+        elif requested_regime != expected_regime:
+            errors.append(
+                f"--regime {requested_regime!r} contradicts --phase {args.phase!r}; "
+                f"the phase requires --regime {expected_regime!r}"
+            )
     allowed_subsets = (
         rg.FALLBACK_SUBSETS if args.plan == "fallback" else rg.PRIMARY_SUBSETS
     )
@@ -441,8 +452,11 @@ def validate_release_contract(
                     )
                 else:
                     policy_paths[spec.scenario_id] = Path(policy)
-        if not errors and not args.dry_run:
-            # Check receipt/artifact state machine using shared contract.
+        if not errors:
+            # Check the receipt/artifact state machine using the shared
+            # contract.  This is read-only and applies to protected dry-runs
+            # and preflight as well: an artifact set without a valid receipt
+            # must never be treated as a clean rehearsal.
             idempotent = False
             receipt_path = receipt_path_for(Path(args.output_dir), args.subset)
             if os.path.lexists(receipt_path):
@@ -524,7 +538,13 @@ def run_matrix(args: argparse.Namespace) -> int:
                 )
                 continue
             rl_policies[spec.run_id] = policy
-        if not args.force and is_complete(
+        if ctx:
+            # Protected mode never skips a cell from file existence alone.
+            # The release gate has already rejected any pre-existing artifact
+            # evidence without a valid receipt, and a valid receipt returns as
+            # an idempotent exact repeat before run_matrix is entered.
+            pending.append(spec)
+        elif not args.force and is_complete(
             output_dir, spec, require_manifest=not args.no_manifest_check
         ):
             states[spec.run_id].state = "skipped"
@@ -627,6 +647,7 @@ def run_matrix(args: argparse.Namespace) -> int:
                         stderr=subprocess.STDOUT,
                         timeout=args.timeout or None,
                         env=run_env,
+                        cwd=str(REPO) if ctx else None,
                     )
                     exit_code = completed.returncode
                 except subprocess.TimeoutExpired:
@@ -642,18 +663,40 @@ def run_matrix(args: argparse.Namespace) -> int:
                 state.duration_seconds = round(time.monotonic() - start, 2)
                 state.heartbeat = state.finished_at
 
-                if exit_code == 0 and is_complete(
-                    output_dir, spec, require_manifest=not args.no_manifest_check
-                ):
-                    state.state = "completed"
-                    state.metrics = read_metrics(output_dir, spec)
-                    write_json_atomic(
-                        status_file, snapshot(plan, states, output_dir, started_at)
-                    )
-                    return
+                contract_errors: list[str] = []
+                if exit_code == 0:
+                    if ctx:
+                        contract_errors = rg.release_artifact_errors(
+                            output_dir / spec.scenario_id / spec.run_id,
+                            expected_commit=args.commit,
+                            expected_pricing_regime=rg.PHASE_REGIMES[args.phase],
+                            expected_python_version=rg.REQUIRED_PYTHON_VERSION,
+                            expected_run_id=spec.run_id,
+                            expected_scenario_id=spec.scenario_id,
+                            expected_random_seed=spec.seed,
+                        )
+                        complete = not contract_errors
+                    else:
+                        complete = is_complete(
+                            output_dir,
+                            spec,
+                            require_manifest=not args.no_manifest_check,
+                        )
+                    if complete:
+                        state.state = "completed"
+                        state.metrics = read_metrics(output_dir, spec)
+                        write_json_atomic(
+                            status_file, snapshot(plan, states, output_dir, started_at)
+                        )
+                        return
 
                 state.state = "failed"
-                state.error = f"exit code {exit_code}"
+                if contract_errors:
+                    state.error = "release artifact contract failed: " + "; ".join(
+                        contract_errors
+                    )
+                else:
+                    state.error = f"exit code {exit_code}"
                 write_json_atomic(
                     status_file, snapshot(plan, states, output_dir, started_at)
                 )
@@ -718,11 +761,35 @@ def run_matrix(args: argparse.Namespace) -> int:
             plan_doc: dict = ctx["plan_doc"]
             policy_paths: dict[str, Path] = ctx.get("policy_paths", {})
             cells, _ = rg.derive_inventory(plan_doc, args.plan, args.phase, args.subset)
+            release_errors: list[str] = []
+            for cell in cells:
+                run_id = rg.run_id_for_cell(cell)
+                release_errors.extend(
+                    rg.release_artifact_errors(
+                        output_dir / cell["scenario_id"] / run_id,
+                        expected_commit=args.commit,
+                        expected_pricing_regime=rg.PHASE_REGIMES[args.phase],
+                        expected_python_version=rg.REQUIRED_PYTHON_VERSION,
+                        expected_run_id=run_id,
+                        expected_scenario_id=cell["scenario_id"],
+                        expected_random_seed=cell["seed"],
+                    )
+                )
+            if release_errors:
+                print(
+                    "[supervisor] RECEIPT SEALING REJECTED: release artifact "
+                    "contract failed: " + "; ".join(release_errors)
+                )
+                print(
+                    "[supervisor] no receipt written: the artifact set is "
+                    "complete but contract-invalid and is never auto-sealed"
+                )
+                return 1
             config_path, config_sha256 = rg.config_binding(cells, REPO)
             policy_path, policy_sha256 = rg.policy_binding(
                 cells, REPO, policy_paths=policy_paths
             )
-            artifact_hashes, _ = rg.artifact_set_from_disk(
+            artifact_hashes, artifact_errors = rg.artifact_set_from_disk(
                 output_dir,
                 cells,
                 REPO,
@@ -730,6 +797,12 @@ def run_matrix(args: argparse.Namespace) -> int:
                     cells, REPO, policy_paths=policy_paths
                 ),
             )
+            if artifact_errors:
+                print(
+                    "[supervisor] RECEIPT SEALING REJECTED: artifact set "
+                    "incomplete: " + "; ".join(artifact_errors)
+                )
+                return 1
             run_ids = [run_id_for_cell(cell) for cell in cells]
             payload = rg.receipt_payload(
                 plan=args.plan,
@@ -903,10 +976,10 @@ def build_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         choices=["tou_solo", "pool_tou", "lmp", "p2p"],
-        help="Phase 2 pricing regime, passed to run_experiment "
-        "--regime (applies pricing overrides and records "
-        "pricing_regime/cost_basis in result.json; p2p is "
-        "SCHEDULE-LATER)",
+        help="Pricing regime passed to run_experiment. In protected mode "
+        "the phase binds it deterministically (pooltou->pool_tou, lmp->lmp, "
+        "p2p->p2p); an omitted flag is filled and a contradictory flag is "
+        "rejected before launch. Legacy runs may pass it explicitly.",
     )
     parser.add_argument(
         "--llm-backend",

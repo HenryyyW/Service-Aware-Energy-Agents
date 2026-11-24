@@ -4,11 +4,10 @@
 Reconstructed on ``rebuild/qa-gates-2026-11-23`` after the box migration lost
 the previous, never-pushed verifier. It re-checks, against the actual bytes:
 
-* every run has a non-empty ``result.json`` and a runtime-shaped
-  ``manifest.json`` (``run_id``/``scenario_id``/``controller``/``random_seed``/
-  ``scenario_config_sha256``/``git_commit``/``git_dirty``);
-* ``manifest.git_commit`` equals ``--reviewed-commit`` and
-  ``manifest.git_dirty`` is ``false`` (no run may claim a dirty tree);
+* every run has a non-empty, writer-shaped ``result.json`` and
+  ``manifest.json``; their release identity is validated by
+  :mod:`src.benchmark_contract`, including the reviewed commit, clean-tree
+  provenance, pricing regime/cost basis and result/manifest agreement;
 * the plan's ``environment_lock_sha256`` matches the repository ``uv.lock``;
 * every ``--receipt`` is hardened with :mod:`scripts.release_gate`: it must be
   ``completed``, bind its own stored approval identity (the approval file is
@@ -287,22 +286,80 @@ def self_test() -> int:
             root / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
         )
         run_dir = matrix / "scenario_d" / "scenario_d_rule_based_42"
-        run_dir.mkdir(parents=True)
-        (run_dir / "result.json").write_text(json.dumps({"run_id": run_dir.name}))
-        manifest = {
-            "run_id": run_dir.name,
-            "scenario_id": "scenario_d",
-            "controller": {"type": "rule_based"},
-            "random_seed": 42,
-            "scenario_config_sha256": "0" * 64,
-            "git_commit": commit,
-            "git_dirty": False,
-            "python": "3.11.17",
-            "packages": {"numpy": "1.26.0"},
-            "timestep_minutes": 60,
-            "history_steps": 168,
-        }
-        (run_dir / "manifest.json").write_text(json.dumps(manifest))
+
+        def _make_artifacts(commit: str):
+            """Create writer-shaped contract-valid result.json and manifest.json data."""
+            import hashlib
+
+            config_payload = b"scenario: d"
+            scenario_config_sha256 = hashlib.sha256(config_payload).hexdigest()
+            result_data = {
+                "run_id": "scenario_d_rule_based_42",
+                "scenario_id": "scenario_d",
+                "controller_type": "rule_based",
+                "controller_config": {},
+                "status": "completed",
+                "random_seed": 42,
+                "start_time": "2026-11-23T00:00:00+00:00",
+                "end_time": "2026-11-23T00:30:00+00:00",
+                "scenario_config_sha256": scenario_config_sha256,
+                "git_commit": commit,
+                "pricing_regime": "pool_tou",
+                "cost_basis": "tariff",
+                "energy": {"total_cost": 1.0},
+                "service": {},
+                "grid": {},
+                "agent": {},
+                "energy_sharing": {
+                    "market_type": "uniform_price",
+                    "timestep_minutes": 15,
+                    "total_community_volume_kwh": 0.0,
+                    "total_community_revenue": 0.0,
+                    "baseline_grid_bill": 0.0,
+                    "actual_grid_bill": 0.0,
+                    "actual_total_bill": 0.0,
+                    "total_savings_vs_baseline": 0.0,
+                    "per_member": {
+                        "building_0": {
+                            "baseline_grid_bill": 0.0,
+                            "actual_grid_bill": 0.0,
+                            "actual_total_bill": 0.0,
+                            "settlement_savings": 0.0,
+                            "baseline_grid_import_kwh": 0.0,
+                            "baseline_grid_export_kwh": 0.0,
+                            "grid_import_kwh": 0.0,
+                            "grid_export_kwh": 0.0,
+                            "grid_import_cost": 0.0,
+                            "grid_export_revenue": 0.0,
+                            "demand_charge": 0.0,
+                            "community_import_cost": 0.0,
+                            "community_export_revenue": 0.0,
+                            "net_settlement": 0.0,
+                        }
+                    },
+                },
+            }
+            manifest_data = {
+                "run_id": "scenario_d_rule_based_42",
+                "scenario_id": "scenario_d",
+                "controller": {"type": "rule_based"},
+                "random_seed": 42,
+                "scenario_config_sha256": scenario_config_sha256,
+                "git_commit": commit,
+                "git_dirty": False,
+                "python": "3.11.17",
+                "packages": {"numpy": "1.26.0"},
+                "timestep_minutes": 15,
+                "history_steps": 168,
+                "pricing_regime": "pool_tou",
+                "cost_basis": "tariff",
+            }
+            return result_data, manifest_data
+
+        result_data, manifest_data = _make_artifacts(commit)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        (run_dir / "result.json").write_text(json.dumps(result_data))
+        (run_dir / "manifest.json").write_text(json.dumps(manifest_data))
 
         # Approval must be at canonical location
         approval_root = root / "approval-root"
@@ -407,7 +464,7 @@ def self_test() -> int:
                 ),
             )
             # Dirty manifest.
-            dirty = dict(manifest)
+            dirty = dict(manifest_data)
             dirty["git_dirty"] = True
             (run_dir / "manifest.json").write_text(json.dumps(dirty))
             check(
@@ -422,7 +479,7 @@ def self_test() -> int:
                     )
                 ),
             )
-            (run_dir / "manifest.json").write_text(json.dumps(manifest))
+            (run_dir / "manifest.json").write_text(json.dumps(manifest_data))
             # Config changed after the receipt was written.
             config = repo / "configs" / "scenario_d.yaml"
             config.write_text("scenario: d-changed\n")
