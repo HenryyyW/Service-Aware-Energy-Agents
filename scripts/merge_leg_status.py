@@ -654,6 +654,13 @@ def self_test() -> int:
                 (run_dir / "pandapower_network.json").write_text("{}")
                 (run_dir / "failure_history.json").write_text("[]")
                 (run_dir / "kpis.json").write_text("{}")
+                # Write the 4 plot files (deterministic release evidence)
+                plots_dir = run_dir / "plots"
+                plots_dir.mkdir(parents=True, exist_ok=True)
+                (plots_dir / "trajectories.png").write_bytes(b"\x89PNG\r\n\x1a\n")  # minimal PNG header
+                (plots_dir / "kpis.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+                (plots_dir / "grid_diagnostics.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+                (plots_dir / "fairness.png").write_bytes(b"\x89PNG\r\n\x1a\n")
 
             def make_invocation(subset: str, cell: tuple[str, str, str, int]) -> Path:
                 scenario_id, config, controller, seed = cell
@@ -677,6 +684,8 @@ def self_test() -> int:
                     approval_id="ap-001",
                     inventory_sha256=inventory_sha,
                     environment_lock_sha256=lock_sha,
+                    repo=repo,
+                    cells=[inventory_cell],
                 )
                 run_id = f"{scenario_id}_{controller}_{seed}"
                 cell_dir = output_dir / scenario_id / run_id
@@ -707,6 +716,8 @@ def self_test() -> int:
                     bound_inputs=rg.bound_input_bindings(cells_list, repo),
                 )
                 run_ids = [run_id_for_cell(c) for c in cells_list]
+                # Build input_bindings for receipt
+                input_bindings_map, _ = rg.input_binding_map(cells_list, repo)
                 payload = rg.receipt_payload(
                     plan="primary",
                     phase="pooltou",
@@ -725,12 +736,14 @@ def self_test() -> int:
                     completed_at=datetime.now(timezone.utc).isoformat(),
                     run_ids=run_ids,
                     artifact_hashes=artifact_hashes,
+                    input_bindings=input_bindings_map,
                     environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
                 )
                 receipts = output_dir / "receipts"
                 receipts.mkdir(parents=True, exist_ok=True)
                 receipt_path = receipts / f"{subset}.json"
-                rg.write_receipt(receipt_path, payload)
+                approval_rec = rg.load_approval(approval_path, repo, approval_root=approval_root)
+                rg.write_receipt(receipt_path, payload, approval=approval_rec.doc, approval_sha256=rg.sha256_file(approval_path), checkout_root=repo)
                 return receipt_path
 
             def run_merge(**overrides) -> int:

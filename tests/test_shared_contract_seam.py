@@ -92,10 +92,15 @@ def _write_approval(
     output_dir: Path,
     inventory_sha256: str,
     environment_lock_sha256: str,
+    cells: list[dict],
+    repo: Path,
 ) -> None:
     """Write a Backend B schema approval for testing."""
     import os
     from datetime import datetime, timezone
+
+    # Compute input_bindings for the approval
+    input_bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths={})
 
     doc = {
         "status": "approved",
@@ -116,6 +121,7 @@ def _write_approval(
         "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": False,
         "experiment_module": "experiments.run_experiment",
+        "input_bindings": input_bindings_map,
     }
     path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
 
@@ -147,6 +153,15 @@ def test_supervisor_validates_approval_via_shared_contract(tmp_path: Path, monke
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        cells=[
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/m1/pool_tou/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ],
+        repo=repo,
     )
 
     output_dir = (
@@ -221,6 +236,15 @@ def test_preflight_uses_supervisor_validate_release_contract(tmp_path: Path):
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        cells=[
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/m1/pool_tou/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ],
+        repo=repo,
     )
 
     output_dir = (
@@ -352,6 +376,15 @@ def test_supervisor_rejects_legacy_receipt_keys(tmp_path: Path, monkeypatch):
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        cells=[
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/m1/pool_tou/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ],
+        repo=repo,
     )
 
     # Create artifacts
@@ -455,6 +488,15 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        cells=[
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/m1/pool_tou/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ],
+        repo=repo,
     )
 
     output_dir = (
@@ -482,6 +524,7 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
         output_dir, cells, repo, bound_inputs=rg.bound_input_bindings(cells, repo)
     )
     run_ids = [rg.run_id_for_cell(c) for c in cells]
+    input_bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths={})
     payload = rg.receipt_payload(
         plan="primary",
         phase="pooltou",
@@ -501,11 +544,17 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
         run_ids=run_ids,
         artifact_hashes=artifact_hashes,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        input_bindings=input_bindings_map,
     )
     receipt_dir = output_dir / "receipts"
     receipt_dir.mkdir(parents=True)
     receipt_path = receipt_dir / "d_audit.json"
-    rg.write_receipt(receipt_path, payload)
+    rg.write_receipt(
+        receipt_path,
+        payload,
+        approval=json.loads(approval_path.read_text()),
+        approval_sha256=rg.sha256_file(approval_path),
+    )
 
     # Tamper the artifact hash
     receipt = json.loads(receipt_path.read_text())
@@ -573,6 +622,15 @@ def test_receipt_missing_artifact_rejected(tmp_path: Path, monkeypatch):
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        cells=[
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/m1/pool_tou/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ],
+        repo=repo,
     )
 
     output_dir = (
@@ -596,6 +654,7 @@ def test_receipt_missing_artifact_rejected(tmp_path: Path, monkeypatch):
         output_dir, cells, repo, bound_inputs=rg.bound_input_bindings(cells, repo)
     )
     run_ids = [rg.run_id_for_cell(c) for c in cells]
+    input_bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths={})
     payload = rg.receipt_payload(
         plan="primary",
         phase="pooltou",
@@ -615,11 +674,17 @@ def test_receipt_missing_artifact_rejected(tmp_path: Path, monkeypatch):
         run_ids=run_ids,
         artifact_hashes=artifact_hashes,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        input_bindings=input_bindings_map,
     )
     receipt_dir = output_dir / "receipts"
     receipt_dir.mkdir(parents=True)
     receipt_path = receipt_dir / "d_audit.json"
-    rg.write_receipt(receipt_path, payload)
+    rg.write_receipt(
+        receipt_path,
+        payload,
+        approval=json.loads(approval_path.read_text()),
+        approval_sha256=rg.sha256_file(approval_path),
+    )
 
     monkeypatch.setattr(sup, "REPO", repo)
     rg.APPROVAL_ROOT = approval_root
@@ -682,7 +747,7 @@ def test_approval_rejects_extra_keys(tmp_path: Path):
 
 def test_fallback_approval_requires_fallback_approved_true(tmp_path: Path):
     """Fallback plan requires fallback_approved=true."""
-    approval = _approval(tmp_path, phase="fallback", subset="all")
+    approval = _approval(tmp_path, plan="fallback", phase="fallback", subset="all")
     approval["fallback_approved"] = False
     errors = rg.approval_schema_errors(approval)
     assert any("must be true for fallback" in e for e in errors), errors
@@ -741,6 +806,15 @@ def test_preflight_self_test_uses_shared_contract(tmp_path: Path):
         output_dir=output_dir,
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        cells=[
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/m1/pool_tou/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ],
+        repo=repo,
     )
 
     # Override APPROVAL_ROOT for the test
@@ -763,6 +837,7 @@ def test_preflight_self_test_uses_shared_contract(tmp_path: Path):
     assert "output_dir_name" not in doc
     assert "python" not in doc
     assert "uv_lock_sha256" not in doc
+    assert "input_bindings" in doc  # New required field
 
 
 def test_supervisor_receipt_payload_uses_shared_contract_schema():
@@ -789,6 +864,7 @@ def test_supervisor_receipt_payload_uses_shared_contract_schema():
         run_ids=["scenario_d_rule_based_42"],
         artifact_hashes={"a": "b"},
         environment_lock_sha256=LOCK_DIGEST,
+        input_bindings={},
     )
 
     # Check all required fields present
@@ -814,6 +890,11 @@ def test_supervisor_receipt_payload_uses_shared_contract_schema():
 
 
 def _approval(tmp_path: Path, **overrides) -> dict:
+    # Minimal input_bindings for the test fixture
+    input_bindings = {
+        "config/configs/m1/pool_tou/scenario_d.yaml": {"path": str(tmp_path / "runs" / "pooltou" / "d_audit" / "configs" / "m1" / "pool_tou" / "scenario_d.yaml"), "sha256": "d" * 64},
+        "environment/uv.lock": {"path": str(tmp_path / "runs" / "pooltou" / "d_audit" / "uv.lock"), "sha256": LOCK_DIGEST},
+    }
     doc = {
         "status": "approved",
         "launch_approved": True,
@@ -833,6 +914,7 @@ def _approval(tmp_path: Path, **overrides) -> dict:
         "approved_at": "2026-11-23T12:00:00+00:00",
         "fallback_approved": False,
         "experiment_module": "experiments.run_experiment",
+        "input_bindings": input_bindings,
     }
     doc.update(overrides)
     return doc

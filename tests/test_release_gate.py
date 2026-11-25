@@ -27,6 +27,11 @@ OUT_DIR = "C:/tmp/out"
 
 
 def _approval(**overrides) -> dict:
+    # Minimal input_bindings for the test fixture (single config + uv.lock)
+    input_bindings = {
+        "config/configs/scenario_a.yaml": {"path": "/abs/configs/scenario_a.yaml", "sha256": "a" * 64},
+        "environment/uv.lock": {"path": "/abs/uv.lock", "sha256": "b" * 64},
+    }
     doc = {
         "status": "approved",
         "launch_approved": True,
@@ -46,6 +51,7 @@ def _approval(**overrides) -> dict:
         "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": False,
         "experiment_module": "experiments.run_experiment",
+        "input_bindings": input_bindings,
     }
     doc.update(overrides)
     return doc
@@ -245,10 +251,106 @@ def test_atomic_write_rejects_directory_target(tmp_path: Path):
 
 
 def test_write_receipt_is_immutable(tmp_path: Path):
-    path = tmp_path / "receipts" / "d_audit.json"
-    rg.write_receipt(path, {"status": "completed"})
+    import hashlib
+    import json
+    from datetime import datetime, timezone
+    repo, commit = _repo(tmp_path)
+    # Create config file in repo and commit
+    (repo / "configs" / "scenario_d.yaml").parent.mkdir(parents=True, exist_ok=True)
+    (repo / "configs" / "scenario_d.yaml").write_text("scenario: d\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "add config")
+    commit = _git(repo, "rev-parse", "HEAD").strip()
+
+    # Create approval outside checkout
+    outside_dir = tmp_path.parent / "outside_checkout"
+    outside_dir.mkdir(parents=True, exist_ok=True)
+    approval_path = outside_dir / "approvals" / "ap.json"
+    approval_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Output directory must be outside the checkout
+    output_dir = outside_dir / "out"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Compute input_bindings for the approval using the repo
+    cells = [{"scenario_id": "scenario_d", "config": "configs/scenario_d.yaml", "controller": "rule_based", "seed": 42}]
+    input_bindings_map, _ = rg.input_binding_map(cells, repo)
+
+    approval_doc = {
+        "status": "approved",
+        "launch_approved": True,
+        "approval_id": "ap-001",
+        "reviewed_commit": commit,
+        "plan": "primary",
+        "phase": "pooltou",
+        "subset": "d_audit",
+        "plan_id": "plan-fixture",
+        "inventory_sha256": rg.inventory_digest(cells),
+        "output_dir": str(output_dir),
+        "max_steps": 168,
+        "retries": 0,
+        "python_version": "3.11.17",
+        "environment_lock_sha256": rg.sha256_file(repo / "uv.lock"),
+        "approver": "qa",
+        "approved_at": datetime.now(timezone.utc).isoformat(),
+        "fallback_approved": False,
+        "experiment_module": "experiments.run_experiment",
+        "input_bindings": input_bindings_map,
+    }
+    approval_path.parent.mkdir(parents=True, exist_ok=True)
+    approval_path.write_text(json.dumps(approval_doc, indent=2))
+    approval_sha = hashlib.sha256(approval_path.read_bytes()).hexdigest()
+
+    # Create config file in repo (for config_binding)
+    config_path = repo / "configs" / "scenario_d.yaml"
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    config_path.write_text("scenario: d\n")
+
+    policy_path = repo / "configs" / "policy.yaml"
+    policy_path.parent.mkdir(parents=True, exist_ok=True)
+    policy_path.write_text("policy: test\n")
+
+    uv_lock_path = repo / "uv.lock"
+    lock_sha = rg.sha256_file(uv_lock_path)
+
+    path = output_dir / "receipts" / "d_audit.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    config_path, config_sha256 = rg.config_binding(cells, repo)
+    policy_path, policy_sha256 = rg.policy_binding(cells, repo)
+    artifact_hashes, _ = rg.artifact_set_from_disk(
+        output_dir, cells, repo, bound_inputs=rg.bound_input_bindings(cells, repo)
+    )
+    run_ids = [rg.run_id_for_cell(c) for c in cells]
+    # Build input_bindings for receipt
+    input_bindings_map, _ = rg.input_binding_map(cells, repo)
+    payload = rg.receipt_payload(
+        plan="primary",
+        phase="pooltou",
+        subset="d_audit",
+        plan_id="plan-fixture",
+        reviewed_commit=commit,
+        output_dir=output_dir,
+        inventory_sha256=rg.inventory_digest(cells),
+        approval_path=approval_path,
+        approval_sha256=approval_sha,
+        config_path=config_path,
+        config_sha256=config_sha256,
+        policy_path=policy_path,
+        policy_sha256=policy_sha256,
+        started_at=datetime.now(timezone.utc).isoformat(),
+        completed_at=datetime.now(timezone.utc).isoformat(),
+        run_ids=run_ids,
+        artifact_hashes=artifact_hashes,
+        input_bindings=input_bindings_map,
+        environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+        experiment_module="experiments.run_experiment",
+    )
+    # Write first time - should succeed
+    rg.write_receipt(path, payload, approval=approval_doc, approval_sha256=approval_sha, checkout_root=tmp_path)
+    # Second write should fail - receipt is immutable
     with pytest.raises(rg.GateError, match="immutable|already exists"):
-        rg.write_receipt(path, {"status": "completed"})
+        rg.write_receipt(path, payload, approval=approval_doc, approval_sha256=approval_sha, checkout_root=tmp_path)
 
 
 # --------------------------------------------------------------------------- #

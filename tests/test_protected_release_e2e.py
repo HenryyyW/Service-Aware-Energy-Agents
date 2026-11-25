@@ -127,6 +127,15 @@ def _fixture(tmp_path: Path) -> dict:
             "utf-8"
         )
     ).hexdigest()
+    # Build input_bindings for this fixture (single config + uv.lock, no RL policy)
+    config_path = repo / "configs" / "m1" / "pool_tou" / "scenario_d.yaml"
+    uv_lock_path = repo / "uv.lock"
+    config_sha = hashlib.sha256(config_path.read_bytes()).hexdigest()
+    lock_sha = hashlib.sha256(uv_lock_path.read_bytes()).hexdigest()
+    input_bindings = {
+        "config/configs/m1/pool_tou/scenario_d.yaml": {"path": str(config_path.absolute()), "sha256": config_sha},
+        "environment/uv.lock": {"path": str(uv_lock_path.absolute()), "sha256": lock_sha},
+    }
     approval.write_text(
         json.dumps(
             {
@@ -148,6 +157,7 @@ def _fixture(tmp_path: Path) -> dict:
                 "approved_at": datetime.now(timezone.utc).isoformat(),
                 "fallback_approved": False,
                 "experiment_module": "fake_experiment",
+                "input_bindings": input_bindings,
             },
             indent=2,
         )

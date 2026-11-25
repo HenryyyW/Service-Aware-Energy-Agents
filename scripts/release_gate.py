@@ -98,12 +98,14 @@ CELL_KEYS = frozenset({"scenario_id", "config", "controller", "seed"})
 # ``<scenario_id>/<run_id>/<file>``; bound inputs are named
 # ``<prefix>/<repo-relative path>``. A file that lives outside the checkout
 # uses the ``<prefix>_abs/`` form with an absolute path.
-INPUT_ARTIFACT_PREFIXES = ("config", "rl_policy", "dataset")
+INPUT_ARTIFACT_PREFIXES = ("config", "rl_policy", "dataset", "environment")
 ABS_ARTIFACT_SUFFIX = "_abs"
 
-# Physical artifact files produced per run directory (writer-shaped).
-# These must all be present and included in artifact_hashes for protected
-# sharing-enabled phases (pooltou, lmp, p2p).
+# Exact physical artifact set written by ``experiments.run_experiment`` for a
+# protected sharing-enabled run. The release receipt binds every file, and
+# artifact_set_from_disk rejects both missing files and unexpected physical
+# files. Plot bytes are included: they are deterministic release evidence,
+# not disposable by-products.
 PRODUCED_ARTIFACT_FILES = (
     "result.json",
     "manifest.json",
@@ -114,9 +116,6 @@ PRODUCED_ARTIFACT_FILES = (
     "pandapower_network.json",
     "failure_history.json",
     "kpis.json",
-)
-# Plot files are also produced but are optional for receipt sealing
-PLOT_ARTIFACT_FILES = (
     "plots/trajectories.png",
     "plots/kpis.png",
     "plots/grid_diagnostics.png",
@@ -438,6 +437,7 @@ def expected_approval_identity(
     inventory_sha256: str,
     output_dir: Path,
     environment_lock_sha256: str,
+    input_bindings: dict,
     max_steps: int = REQUIRED_MAX_STEPS,
     retries: int = REQUIRED_RETRIES,
     python_version: str = REQUIRED_PYTHON_VERSION,
@@ -448,7 +448,8 @@ def expected_approval_identity(
     The comparison itself is the shared contract's
     ``approval_identity_errors``; this helper only assembles the expected
     identity so the supervisor, preflight and the downstream verifiers can
-    never drift apart.
+    never drift apart. ``input_bindings`` is mandatory: an approval that does
+    not bind the exact launch bytes cannot authorise a protected invocation.
     """
     return {
         "plan": plan,
@@ -463,6 +464,7 @@ def expected_approval_identity(
         "python_version": python_version,
         "environment_lock_sha256": environment_lock_sha256,
         "experiment_module": experiment_module,
+        "input_bindings": input_bindings,
     }
 
 
@@ -517,16 +519,10 @@ def approval_schema_errors(
 ) -> list[str]:
     """Shared-contract approval schema (Backend B's contract is authoritative).
 
-    On top of the contract, the QA gate keeps fail-closed rules of its
-    own: an approval must carry *exactly* the contract's approval fields (the
-    contract's own ``APPROVAL_REQUIRED_FIELDS`` tuple) plus the optional
-    ``fallback_approved`` marker. The key set is therefore derived from the
-    contract, never duplicated locally, and legacy keys (``schema_version``,
-    ``run_plan_id``, ``output_dir_name``, ``python``, ``uv_lock_sha256``)
-    can no longer drift into the protected path.
-
-    Additionally, the QA gate validates plan/subset enum values which the
-    shared contract does not enforce (it only checks field format).
+    The QA gate adds only invocation-domain checks that are not part of the
+    shared schema: plan/phase/subset enums. The exact key set, required
+    fields, input-binding shape and fallback policy all come from
+    ``src.benchmark_contract``.
     """
     errors: list[str] = list(
         bc.approval_schema_errors(
@@ -536,22 +532,12 @@ def approval_schema_errors(
         )
     )
     if isinstance(payload, dict):
-        allowed = set(bc.APPROVAL_REQUIRED_FIELDS) | {
-            "fallback_approved",
-            "experiment_module",
-        }
-        extra = sorted(set(payload) - allowed)
-        if extra:
-            errors.append(f"approval has unexpected keys {extra}")
-        # QA gate: validate plan enum
         plan = payload.get("plan")
         if plan is not None and plan not in PLANS:
             errors.append(f"approval.plan '{plan}' not in {list(PLANS)}")
-        # QA gate: validate phase enum
         phase = payload.get("phase")
         if phase is not None and phase not in PHASES:
             errors.append(f"approval.phase '{phase}' not in {list(PHASES)}")
-        # QA gate: validate subset enum per plan
         subset = payload.get("subset")
         if subset is not None:
             allowed_subsets = (
@@ -562,9 +548,6 @@ def approval_schema_errors(
                     f"approval.subset '{subset}' not allowed for plan '{plan}' "
                     f"(allowed: {', '.join(allowed_subsets)})"
                 )
-        # QA gate: experiment_module must be present and match expected module
-        if "experiment_module" not in payload:
-            errors.append("approval.experiment_module is required")
     return errors
 
 
@@ -906,9 +889,10 @@ def artifact_set_from_disk(
 
     Produced artifacts are named ``<scenario_id>/<run_id>/<file>`` relative to
     *output_dir*. Bound inputs are named ``config/<repo-relative>`` (or the
-    analogous ``rl_policy``/``dataset`` prefix) and are re-hashed from their
-    real bytes. The same names are used by the receipt writer and by every
-    verifier, so the shared contract can compare the two sets exactly.
+    analogous ``rl_policy``/``environment``/``dataset`` prefix) and are
+    re-hashed from their real bytes. The same names are used by the receipt
+    writer and by every verifier, so the shared contract can compare the two
+    sets exactly.
 
     When *receipt* is supplied, its recorded input keys are also re-hashed.
     This is deliberate: a receipt may bind more than one config or policy,
@@ -928,6 +912,16 @@ def artifact_set_from_disk(
                 continue
             hashes[key] = sha256_file(path)
     inputs: list[tuple[str, Path]] = list(bound_inputs or [])
+    receipt_bindings = (receipt or {}).get("input_bindings")
+    if isinstance(receipt_bindings, dict):
+        for key, binding in receipt_bindings.items():
+            if not isinstance(key, str) or not isinstance(binding, dict):
+                continue
+            path_value = binding.get("path")
+            if not isinstance(path_value, str) or not path_value:
+                errors.append(f"receipt input binding '{key}' has no path")
+                continue
+            inputs.append((key, Path(path_value)))
     bound = (receipt or {}).get("artifact_hashes")
     if isinstance(bound, dict):
         for key in bound:
@@ -1053,6 +1047,9 @@ def stored_receipt_errors(
             artifact_set[key] = receipt[key]
     expected_artifacts = set(expected_artifact_names(cells))
     expected_artifacts.update(key for key, _path in bound_input_list)
+    receipt_input_bindings = receipt.get("input_bindings")
+    if isinstance(receipt_input_bindings, dict):
+        expected_artifacts.update(str(key) for key in receipt_input_bindings)
     errors.extend(
         artifact_set_errors(
             artifact_set,
@@ -1114,48 +1111,142 @@ def expected_artifact_names(cells: list[dict]) -> list[str]:
     return names
 
 
+def bound_input_paths(
+    cells: list[dict],
+    repo_root: Path,
+    *,
+    policy_paths: Optional[dict[str, Path]] = None,
+    plan_doc: Optional[dict] = None,
+) -> list[tuple[str, Path]]:
+    """Every config/policy/environment/dataset file used by one inventory."""
+    bindings: list[tuple[str, Path]] = []
+    seen: set[str] = set()
+
+    def add(prefix: str, path: Path) -> None:
+        key = artifact_key(prefix, path, repo_root)
+        if key not in seen:
+            seen.add(key)
+            bindings.append((key, path))
+
+    for cell in cells:
+        add("config", Path(repo_root) / cell["config"])
+    for cell in cells:
+        if cell.get("controller") != "rl":
+            continue
+        path = (policy_paths or {}).get(cell["scenario_id"])
+        if path is not None:
+            add("rl_policy", Path(path))
+    add("environment", Path(repo_root) / "uv.lock")
+    dataset_rel = (plan_doc or {}).get("dataset_path")
+    if isinstance(dataset_rel, str) and dataset_rel:
+        add("dataset", Path(repo_root) / dataset_rel)
+    return bindings
+
+
 def bound_input_bindings(
     cells: list[dict],
     repo_root: Path,
     *,
     policy_paths: Optional[dict[str, Path]] = None,
+    plan_doc: Optional[dict] = None,
 ) -> list[tuple[str, Path]]:
-    """Every config/policy/environment input bound by one inventory."""
-    bindings: list[tuple[str, Path]] = []
-    seen: set[str] = set()
-    for cell in cells:
-        path = Path(repo_root) / cell["config"]
-        key = artifact_key("config", path, repo_root)
-        if key not in seen:
-            seen.add(key)
-            bindings.append((key, path))
-    for cell in cells:
-        if cell.get("controller") != "rl":
-            continue
-        path = (policy_paths or {}).get(cell["scenario_id"])
-        if path is None:
-            continue
-        key = artifact_key("rl_policy", Path(path), repo_root)
-        if key not in seen:
-            seen.add(key)
-            bindings.append((key, Path(path)))
-    lock = Path(repo_root) / "uv.lock"
-    lock_key = artifact_key("policy", lock, repo_root)
-    if lock_key not in seen:
-        seen.add(lock_key)
-        bindings.append((lock_key, lock))
-    return bindings
+    """Every config/policy/environment/dataset input bound by one inventory."""
+    return bound_input_paths(
+        cells,
+        repo_root,
+        policy_paths=policy_paths,
+        plan_doc=plan_doc,
+    )
 
 
-def config_binding(cells: list[dict], repo_root: Path) -> tuple[Path, str]:
+def input_binding_map(
+    cells: list[dict],
+    repo_root: Path,
+    *,
+    policy_paths: Optional[dict[str, Path]] = None,
+    plan_doc: Optional[dict] = None,
+) -> tuple[dict[str, dict[str, str]], list[str]]:
+    """Hash the current launch inputs into the shared-contract binding shape.
+
+    The returned mapping is the exact map an approval must carry and the
+    receipt must copy. Paths are absolute and digests are computed from the
+    current bytes. A missing/unreadable input is an error and is never
+    represented with a placeholder digest.
+    """
+    bindings: dict[str, dict[str, str]] = {}
+    errors: list[str] = []
+    for key, path in bound_input_paths(
+        cells,
+        repo_root,
+        policy_paths=policy_paths,
+        plan_doc=plan_doc,
+    ):
+        try:
+            digest = sha256_file(path)
+        except OSError as exc:
+            errors.append(f"launch input {key} is unreadable ({path}): {exc}")
+            continue
+        bindings[key] = {
+            "path": str(Path(os.path.abspath(path))),
+            "sha256": digest,
+        }
+    return bindings, errors
+
+
+def approval_input_binding_errors(
+    approval: dict,
+    current: dict[str, dict[str, str]],
+) -> list[str]:
+    """Compare current launch-input bytes with the approval before launch."""
+    errors: list[str] = []
+    approved = approval.get("input_bindings")
+    if not isinstance(approved, dict):
+        return ["approval.input_bindings is required"]
+    approved_keys = set(approved)
+    current_keys = set(current)
+    for key in sorted(approved_keys - current_keys):
+        errors.append(f"approval input binding '{key}' is not a current launch input")
+    for key in sorted(current_keys - approved_keys):
+        errors.append(f"launch input '{key}' is missing from approval.input_bindings")
+    for key in sorted(approved_keys & current_keys):
+        approved_binding = approved.get(key)
+        current_binding = current.get(key)
+        if not isinstance(approved_binding, dict):
+            errors.append(f"approval input binding '{key}' must be an object")
+            continue
+        if not isinstance(current_binding, dict):
+            errors.append(f"current launch input '{key}' must be an object")
+            continue
+        approved_path = Path(os.path.abspath(str(approved_binding.get("path", ""))))
+        current_path = Path(os.path.abspath(str(current_binding.get("path", ""))))
+        if os.path.normcase(str(approved_path)) != os.path.normcase(str(current_path)):
+            errors.append(f"approval input binding '{key}' path does not match")
+        if approved_binding.get("sha256") != current_binding.get("sha256"):
+            errors.append(
+                f"approval input binding '{key}' SHA-256 does not match current bytes"
+            )
+    return errors
+
+
+def config_binding(
+    cells: list[dict],
+    repo_root: Path,
+    *,
+    input_bindings: Optional[dict[str, dict[str, str]]] = None,
+) -> tuple[Path, str]:
     """The receipt's summary config binding.
 
-    Backend B's receipt schema exposes one summary config pair. Protected
-    invocations may use several scenario configs, so the first planned config
-    is the summary while *all* configs remain in ``artifact_hashes``.
+    Backend B's receipt schema exposes one summary config pair. When an
+    authoritative input-binding map is supplied, the summary is selected from
+    that map so it cannot drift from the approval.
     """
     if not cells:
         raise GateError("cannot bind a config for an empty inventory")
+    if input_bindings:
+        for key, binding in input_bindings.items():
+            if key.startswith("config/"):
+                return Path(binding["path"]), binding["sha256"]
+        raise GateError("input bindings contain no config binding")
     path = Path(repo_root) / cells[0]["config"]
     return path, sha256_file(path)
 
@@ -1165,13 +1256,32 @@ def policy_binding(
     repo_root: Path,
     *,
     policy_paths: Optional[dict[str, Path]] = None,
+    input_bindings: Optional[dict[str, dict[str, str]]] = None,
 ) -> tuple[Path, str]:
     """The receipt's summary policy binding.
 
-    The environment lock is the mandatory policy for every invocation. If RL
-    cells have policies, the first RL policy is the summary and all RL policy
-    files remain in ``artifact_hashes``.
+    If RL cells have policies, the first RL policy is the summary. Otherwise
+    the mandatory environment lock is the summary. With an authoritative
+    input-binding map, the pair is copied directly from that map.
     """
+    if input_bindings:
+        policies = policy_paths or {}
+        rl_cells = [cell for cell in cells if cell.get("controller") == "rl"]
+        if rl_cells:
+            scenario_id = rl_cells[0]["scenario_id"]
+            path = policies.get(scenario_id)
+            if path is None:
+                raise GateError(f"RL policy for {scenario_id} is not bound")
+            key = artifact_key("rl_policy", Path(path), repo_root)
+            binding = input_bindings.get(key)
+            if binding is None:
+                raise GateError(f"RL policy binding '{key}' is missing")
+            return Path(binding["path"]), binding["sha256"]
+        for key, binding in input_bindings.items():
+            if key.startswith("environment/"):
+                return Path(binding["path"]), binding["sha256"]
+        raise GateError("input bindings contain no environment policy binding")
+
     policies = policy_paths or {}
     rl_cells = [cell for cell in cells if cell.get("controller") == "rl"]
     if rl_cells:
@@ -1203,12 +1313,13 @@ def receipt_payload(
     completed_at: str,
     run_ids: list[str],
     artifact_hashes: dict[str, str],
+    input_bindings: dict[str, dict[str, str]],
     python_version: str = REQUIRED_PYTHON_VERSION,
-    environment_lock_sha256: Optional[str] = None,
+    environment_lock_sha256: str,
     experiment_module: str = DEFAULT_EXPERIMENT_MODULE,
 ) -> dict:
     """Build one Backend-B-schema receipt without inventing local fields."""
-    receipt = {
+    return {
         "receipt_id": f"receipt_{plan}_{phase}_{subset}",
         "invocation_id": f"{plan}:{phase}:{subset}",
         "status": "completed",
@@ -1230,18 +1341,28 @@ def receipt_payload(
         "run_ids": list(run_ids),
         "artifact_hashes": dict(artifact_hashes),
         "python_version": python_version,
+        "environment_lock_sha256": environment_lock_sha256,
         "experiment_module": experiment_module,
+        "input_bindings": {
+            key: dict(binding) for key, binding in input_bindings.items()
+        },
     }
-    if environment_lock_sha256 is not None:
-        receipt["environment_lock_sha256"] = environment_lock_sha256
-    return receipt
 
 
-def write_receipt(path: Path, payload: dict) -> None:
-    """Write an invocation receipt atomically and immutably.
+def write_receipt(
+    path: Path,
+    payload: dict,
+    *,
+    approval: Optional[dict] = None,
+    approval_sha256: Optional[str] = None,
+    checkout_root: Optional[Path] = None,
+) -> None:
+    """Validate and write one invocation receipt atomically and immutably.
 
-    A receipt is written exactly once: an existing path (including a
-    symlinked one) is never overwritten or resealed.
+    The authoritative shared contract validates the receipt against its
+    approval before any byte is written. A receipt is written exactly once:
+    an existing path (including a symlinked one) is never overwritten or
+    resealed.
     """
     path = Path(path)
     if os.path.lexists(path):
@@ -1249,6 +1370,15 @@ def write_receipt(path: Path, payload: dict) -> None:
             f"refusing to write receipt {path}: it already exists "
             f"(receipts are immutable; never auto-sealed or reused)"
         )
+    errors = receipt_errors(
+        payload,
+        approval=approval,
+        approval_sha256=approval_sha256,
+        require_completed=True,
+        checkout_root=checkout_root,
+    )
+    if errors:
+        raise GateError("receipt failed shared-contract validation: " + "; ".join(errors))
     atomic_write_json(path, payload)
 
 

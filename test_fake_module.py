@@ -195,3 +195,10 @@ settlement_data = {
 (run_dir / "pandapower_network.json").write_text("{}")
 (run_dir / "failure_history.json").write_text("[]")
 (run_dir / "kpis.json").write_text("{}")
+# Write the 4 plot files (deterministic release evidence)
+plots_dir = run_dir / "plots"
+plots_dir.mkdir(parents=True, exist_ok=True)
+(plots_dir / "trajectories.png").write_bytes(b"\x89PNG\r\n\x1a\n")  # minimal PNG header
+(plots_dir / "kpis.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+(plots_dir / "grid_diagnostics.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+(plots_dir / "fairness.png").write_bytes(b"\x89PNG\r\n\x1a\n")

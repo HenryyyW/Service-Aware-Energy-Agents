@@ -195,10 +195,19 @@ def _write_approval(
     environment_lock_sha256: str = "0" * 64,
     approval_id: str = "ap-001",
     experiment_module: str = "experiments.run_experiment",
+    repo: Optional[Path] = None,
+    cells: Optional[list[dict]] = None,
+    policy_paths: Optional[dict[str, Path]] = None,
 ) -> None:
     """Write a Backend B schema approval for testing."""
     import os
     from datetime import datetime, timezone
+
+    # Build input_bindings if repo and cells provided
+    input_bindings = {}
+    if repo is not None and cells is not None:
+        bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths=policy_paths)
+        input_bindings = {k: dict(v) for k, v in bindings_map.items()}
 
     doc = {
         "status": "approved",
@@ -219,6 +228,7 @@ def _write_approval(
         "approved_at": datetime.now(timezone.utc).isoformat(),
         "fallback_approved": plan == "fallback",
         "experiment_module": experiment_module,
+        "input_bindings": input_bindings,
     }
     path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
 
@@ -297,21 +307,22 @@ def self_test() -> int:
             approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
             approval_dir.mkdir(parents=True)
             approval_path = approval_dir / "ap-001.json"
+            cells = [
+                    {
+                        "scenario_id": "scenario_d",
+                        "config": "configs/scenario_d.yaml",
+                        "controller": "rule_based",
+                        "seed": 42,
+                    }
+                ]
             _write_approval(
                 approval_path,
                 commit=commit,
                 output_dir=output_dir,
-                inventory_sha256=rg.inventory_digest(
-                    [
-                        {
-                            "scenario_id": "scenario_d",
-                            "config": "configs/scenario_d.yaml",
-                            "controller": "rule_based",
-                            "seed": 42,
-                        }
-                    ]
-                ),
+                inventory_sha256=rg.inventory_digest(cells),
                 environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
+                repo=repo,
+                cells=cells,
             )
 
             # Override APPROVAL_ROOT for the test
@@ -756,6 +767,8 @@ def self_test() -> int:
                 bound_inputs=rg.bound_input_bindings(cells, repo),
             )
             run_ids = [run_id_for_cell(cell) for cell in cells]
+            # Build input_bindings for receipt
+            input_bindings_map, _ = rg.input_binding_map(cells, repo)
             payload = rg.receipt_payload(
                 plan="primary",
                 phase="pooltou",
@@ -774,10 +787,11 @@ def self_test() -> int:
                 completed_at=datetime.now(timezone.utc).isoformat(),
                 run_ids=run_ids,
                 artifact_hashes=artifact_hashes,
+                input_bindings=input_bindings_map,
                 environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
             )
             receipt_path = receipt_dir / "d_audit.json"
-            rg.write_receipt(receipt_path, payload)
+            rg.write_receipt(receipt_path, payload, approval=rg.load_approval(approval_path, repo, approval_root=approval_root).doc, approval_sha256=rg.sha256_file(approval_path), checkout_root=repo)
             errors, ctx, _ = probe(dry_run=False)
             check("valid completed receipt is idempotent", errors == [], str(errors))
             check(

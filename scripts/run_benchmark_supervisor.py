@@ -427,26 +427,6 @@ def validate_release_contract(
             f"canonical {expected_invocation_id!r} (plan:phase:subset)"
         )
 
-    # Approval identity must match the invocation.
-    expected_identity = rg.expected_approval_identity(
-        plan=args.plan,
-        phase=args.phase,
-        subset=args.subset,
-        plan_id=plan_doc.get("plan_id", ""),
-        reviewed_commit=args.commit,
-        inventory_sha256=rg.inventory_digest(cells),
-        output_dir=Path(args.output_dir),
-        environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
-        max_steps=rg.REQUIRED_MAX_STEPS,
-        retries=args.retries,
-        python_version=rg.REQUIRED_PYTHON_VERSION,
-        experiment_module=args.experiment_module,
-    )
-    identity_errors = rg.approval_identity_errors(
-        approval.doc, expected_identity, approval_sha256=approval.sha256
-    )
-    errors.extend(identity_errors)
-
     # Canonical output name.
     errors.extend(
         rg.canonical_output_name_errors(
@@ -478,49 +458,73 @@ def validate_release_contract(
                     )
                 else:
                     policy_paths[spec.scenario_id] = Path(policy)
-        if not errors:
-            # Check the receipt/artifact state machine using the shared
-            # contract.  This is read-only and applies to protected dry-runs
-            # and preflight as well: an artifact set without a valid receipt
-            # must never be treated as a clean rehearsal.
-            idempotent = False
-            receipt_path = receipt_path_for(Path(args.output_dir), args.subset)
-            if os.path.lexists(receipt_path):
-                # Receipt exists - validate it fully
-                stored_errors, _ = rg.stored_receipt_errors(
-                    receipt_path,
-                    repo_root=REPO,
-                    output_dir=Path(args.output_dir),
-                    cells=cells,
-                    expected_approval=expected_identity,
-                    bound_inputs=rg.bound_input_bindings(
-                        cells, REPO, policy_paths=policy_paths
-                    ),
-                    approval_root=rg.APPROVAL_ROOT,
-                )
-                if stored_errors:
-                    errors.extend(stored_errors)
-                else:
-                    idempotent = True
+
+    # Build input_bindings for expected approval identity (after policy_paths is defined)
+    if cells and not errors:
+        input_bindings_map, _ = rg.input_binding_map(cells, REPO, policy_paths=policy_paths)
+        # Approval identity must match the invocation.
+        expected_identity = rg.expected_approval_identity(
+            plan=args.plan,
+            phase=args.phase,
+            subset=args.subset,
+            plan_id=plan_doc.get("plan_id", ""),
+            reviewed_commit=args.commit,
+            inventory_sha256=rg.inventory_digest(cells),
+            output_dir=Path(args.output_dir),
+            environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
+            max_steps=rg.REQUIRED_MAX_STEPS,
+            retries=args.retries,
+            python_version=rg.REQUIRED_PYTHON_VERSION,
+            experiment_module=args.experiment_module,
+            input_bindings=input_bindings_map,
+        )
+    else:
+        expected_identity = None
+
+    if not errors:
+        # Check the receipt/artifact state machine using the shared
+        # contract.  This is read-only and applies to protected dry-runs
+        # and preflight as well: an artifact set without a valid receipt
+        # must never be treated as a clean rehearsal.
+        idempotent = False
+        receipt_path = receipt_path_for(Path(args.output_dir), args.subset)
+        if os.path.lexists(receipt_path):
+            # Receipt exists - validate it fully
+            stored_errors, _ = rg.stored_receipt_errors(
+                receipt_path,
+                repo_root=REPO,
+                output_dir=Path(args.output_dir),
+                cells=cells,
+                expected_approval=expected_identity,
+                bound_inputs=rg.bound_input_bindings(
+                    cells, REPO, policy_paths=policy_paths
+                ),
+                approval_root=rg.APPROVAL_ROOT,
+            )
+            if stored_errors:
+                errors.extend(stored_errors)
             else:
-                # No receipt exists - check for artifact evidence (fail closed if present)
-                artifact_evidence = _artifact_evidence(Path(args.output_dir), specs)
-                if artifact_evidence:
-                    errors.append(
-                        f"artifact evidence without a matching completed receipt "
-                        f"({len(artifact_evidence)} cell(s), e.g. {artifact_evidence[0]}): incomplete, "
-                        f"partial or corrupt invocation; failing closed with zero "
-                        f"writes and no relaunch (receipts are never auto-sealed or "
-                        f"reused; recovery needs a newly reviewed plan ID)"
-                    )
-            if not errors and idempotent:
-                return [], {
-                    "idempotent_complete": True,
-                    "specs": specs,
-                    "approval": approval,
-                    "plan_doc": plan_doc,
-                    "policy_paths": policy_paths,
-                }
+                idempotent = True
+        else:
+            # No receipt exists - check for artifact evidence (fail closed if present)
+            artifact_evidence = _artifact_evidence(Path(args.output_dir), specs)
+            if artifact_evidence:
+                errors.append(
+                    f"artifact evidence without a matching completed receipt "
+                    f"({len(artifact_evidence)} cell(s), e.g. {artifact_evidence[0]}): incomplete, "
+                    f"partial or corrupt invocation; failing closed with zero "
+                    f"writes and no relaunch (receipts are never auto-sealed or "
+                    f"reused; recovery needs a newly reviewed plan ID)"
+                )
+        if not errors and idempotent:
+            return [], {
+                "idempotent_complete": True,
+                "specs": specs,
+                "approval": approval,
+                "plan_doc": plan_doc,
+                "policy_paths": policy_paths,
+                "input_bindings_map": input_bindings_map,
+            }
     if errors:
         return errors, None
     return [], {
@@ -529,6 +533,7 @@ def validate_release_contract(
         "approval": approval,
         "plan_doc": plan_doc,
         "policy_paths": policy_paths,
+        "input_bindings_map": input_bindings_map,
     }
 
 
@@ -786,6 +791,7 @@ def run_matrix(args: argparse.Namespace) -> int:
             approval: rg.ApprovalRecord = ctx["approval"]
             plan_doc: dict = ctx["plan_doc"]
             policy_paths: dict[str, Path] = ctx.get("policy_paths", {})
+            input_bindings_map: dict = ctx.get("input_bindings_map", {})
             cells, _ = rg.derive_inventory(plan_doc, args.plan, args.phase, args.subset)
             release_errors: list[str] = []
             for cell in cells:
@@ -850,10 +856,16 @@ def run_matrix(args: argparse.Namespace) -> int:
                 artifact_hashes=artifact_hashes,
                 environment_lock_sha256=plan_doc.get("environment_lock_sha256"),
                 experiment_module=args.experiment_module,
+                input_bindings=input_bindings_map,
             )
             receipt_path = receipt_path_for(output_dir, args.subset)
             try:
-                rg.write_receipt(receipt_path, payload)
+                rg.write_receipt(
+                    receipt_path,
+                    payload,
+                    approval=approval.doc,
+                    approval_sha256=approval.sha256,
+                )
                 print(f"[supervisor] receipt written: {receipt_path}")
             except rg.GateError as exc:
                 print(f"[supervisor] RECEIPT WRITE FAILED: {exc}")

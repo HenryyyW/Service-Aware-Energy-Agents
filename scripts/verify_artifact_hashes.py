@@ -604,6 +604,16 @@ def self_test() -> int:
         approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
         approval_dir.mkdir(parents=True)
         approval_path = approval_dir / "ap-001.json"
+        cells = [
+            {
+                "scenario_id": "scenario_d",
+                "config": "configs/scenario_d.yaml",
+                "controller": "rule_based",
+                "seed": 42,
+            }
+        ]
+        # Build input_bindings for approval
+        input_bindings_map, _ = rg.input_binding_map(cells, repo)
         approval_path.write_text(
             json.dumps(
                 {
@@ -615,16 +625,7 @@ def self_test() -> int:
                     "phase": "pooltou",
                     "subset": "d_audit",
                     "plan_id": "plan-fixture",
-                    "inventory_sha256": rg.inventory_digest(
-                        [
-                            {
-                                "scenario_id": "scenario_d",
-                                "config": "configs/scenario_d.yaml",
-                                "controller": "rule_based",
-                                "seed": 42,
-                            }
-                        ]
-                    ),
+                    "inventory_sha256": rg.inventory_digest(cells),
                     "output_dir": str(Path(os.path.abspath(matrix))),
                     "max_steps": 168,
                     "retries": 0,
@@ -634,10 +635,11 @@ def self_test() -> int:
                     "approved_at": datetime.now(timezone.utc).isoformat(),
                     "fallback_approved": False,
                     "experiment_module": "experiments.run_experiment",
+                    "input_bindings": {k: dict(v) for k, v in input_bindings_map.items()},
                 },
-                indent=2,
+                    indent=2,
+                )
             )
-        )
         receipt_path = matrix / "receipts" / "d_audit.json"
         receipt_path.parent.mkdir(parents=True)
         cells = [
@@ -672,9 +674,11 @@ def self_test() -> int:
             completed_at=datetime.now(timezone.utc).isoformat(),
             run_ids=run_ids,
             artifact_hashes=artifact_hashes,
+            input_bindings=input_bindings_map,
             environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
         )
-        rg.write_receipt(receipt_path, payload)
+        approval_rec = rg.load_approval(approval_path, repo, approval_root=approval_root)
+        rg.write_receipt(receipt_path, payload, approval=approval_rec.doc, approval_sha256=rg.sha256_file(approval_path), checkout_root=repo)
 
         original_repo = REPO
         approval_root = root / "approval-root"
