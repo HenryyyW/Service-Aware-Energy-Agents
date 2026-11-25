@@ -593,11 +593,21 @@ def self_test() -> int:
         (run_dir / "manifest.json").write_text(json.dumps(manifest_data))
         (run_dir / "trajectories.jsonl").write_text(trajectories)
         (run_dir / "grid_diagnostics.jsonl").write_text(grid_diagnostics)
+        (run_dir / "fairness.jsonl").write_text('{"timestep": 0}\n')
         (run_dir / "market_results.jsonl").write_text(market_results)
         (run_dir / "settlement_result.json").write_text(settlement_result)
         (run_dir / "pandapower_network.json").write_text(pandapower_network)
         (run_dir / "failure_history.json").write_text(failure_history)
         (run_dir / "kpis.json").write_text(kpis)
+        # Write required plot files (minimal 1x1 transparent PNG placeholders)
+        plots_dir = run_dir / "plots"
+        plots_dir.mkdir(parents=True, exist_ok=True)
+        # 1x1 transparent PNG (base64: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)
+        png_1x1 = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e2b3b50000000049454e44ae426082")
+        (plots_dir / "trajectories.png").write_bytes(png_1x1)
+        (plots_dir / "kpis.png").write_bytes(png_1x1)
+        (plots_dir / "grid_diagnostics.png").write_bytes(png_1x1)
+        (plots_dir / "fairness.png").write_bytes(png_1x1)
 
         # Approval must be at canonical location
         approval_root = root / "approval-root"

@@ -111,6 +111,7 @@ PRODUCED_ARTIFACT_FILES = (
     "manifest.json",
     "trajectories.jsonl",
     "grid_diagnostics.jsonl",
+    "fairness.jsonl",
     "market_results.jsonl",
     "settlement_result.json",
     "pandapower_network.json",
@@ -898,9 +899,50 @@ def artifact_set_from_disk(
     This is deliberate: a receipt may bind more than one config or policy,
     while Backend B's receipt schema exposes only one summary config/policy
     pair. The exact artifact map remains the authoritative two-way binding.
+
+    This function also enumerates all physical files in each run directory
+    and rejects:
+    - Extra files not in PRODUCED_ARTIFACT_FILES
+    - Symlinks and non-regular files
+    - Unplanned run/scenario directories
     """
     hashes: dict[str, str] = {}
     errors: list[str] = []
+    expected_files = set(PRODUCED_ARTIFACT_FILES)
+
+    # Collect all planned run directories
+    planned_run_dirs: set[tuple[str, str]] = set()
+    for cell in cells:
+        run_id = run_id_for_cell(cell)
+        planned_run_dirs.add((cell["scenario_id"], run_id))
+
+    # Check for unplanned scenario directories
+    if output_dir.exists():
+        for scenario_dir in output_dir.iterdir():
+            if not scenario_dir.is_dir():
+                continue
+            scenario_id = scenario_dir.name
+            # Check for unplanned run directories (skip known non-run dirs like logs/)
+            for run_dir in scenario_dir.iterdir():
+                if not run_dir.is_dir():
+                    # Non-directories at scenario level (e.g., logs/ files) are not run dirs
+                    continue
+                run_id = run_dir.name
+                if (scenario_id, run_id) not in planned_run_dirs:
+                    errors.append(f"unplanned run directory: {scenario_id}/{run_id}")
+                    continue
+                # Enumerate all physical files in this run directory (recursive, files only)
+                for file_path in run_dir.rglob("*"):
+                    if not file_path.is_file():
+                        # Skip directories (like plots/) and symlinks
+                        if file_path.is_symlink():
+                            errors.append(f"symlink not allowed in artifact set: {scenario_id}/{run_id}/{file_path.relative_to(run_dir)}")
+                        continue
+                    rel_path = file_path.relative_to(run_dir)
+                    rel_str = str(rel_path).replace("\\", "/")  # Normalize for Windows
+                    if rel_str not in expected_files:
+                        errors.append(f"unexpected artifact file: {scenario_id}/{run_id}/{rel_str}")
+
     for cell in cells:
         run_id = run_id_for_cell(cell)
         run_dir = Path(output_dir) / cell["scenario_id"] / run_id
@@ -909,6 +951,9 @@ def artifact_set_from_disk(
             path = run_dir / name
             if not path.is_file():
                 errors.append(f"artifact {key} is missing")
+                continue
+            if path.is_symlink():
+                errors.append(f"artifact {key} is a symlink (not allowed)")
                 continue
             hashes[key] = sha256_file(path)
     inputs: list[tuple[str, Path]] = list(bound_inputs or [])

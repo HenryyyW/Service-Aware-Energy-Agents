@@ -96,11 +96,32 @@ def _receipt_hardening_errors(
     )
     errors: list[str] = list(inventory_errors)
     policy_paths: dict[str, Path] = {}  # builder doesn't have policy context
+    input_bindings_map, binding_errors = rg.input_binding_map(cells, REPO, policy_paths=policy_paths)
+    if binding_errors:
+        errors.extend(binding_errors)
+    expected_approval = None
+    if not errors:
+        expected_approval = rg.expected_approval_identity(
+            plan=str(receipt.get("plan")),
+            phase=str(receipt.get("phase")),
+            subset=str(receipt.get("subset")),
+            plan_id=plan_doc.get("plan_id", ""),
+            reviewed_commit=reviewed_commit,
+            inventory_sha256=rg.inventory_digest(cells),
+            output_dir=matrix_dir,
+            environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
+            max_steps=rg.REQUIRED_MAX_STEPS,
+            retries=rg.REQUIRED_RETRIES,
+            python_version=rg.REQUIRED_PYTHON_VERSION,
+            experiment_module=receipt.get("experiment_module", "experiments.run_experiment"),
+            input_bindings=input_bindings_map,
+        )
     stored_errors, _ = rg.stored_receipt_errors(
         receipt_path,
         repo_root=REPO,
         output_dir=matrix_dir,
         cells=cells,
+        expected_approval=expected_approval,
         bound_inputs=rg.bound_input_bindings(cells, REPO, policy_paths=policy_paths),
         approval_root=rg.APPROVAL_ROOT,
     )

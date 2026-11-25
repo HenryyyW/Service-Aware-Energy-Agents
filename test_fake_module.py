@@ -103,6 +103,7 @@ manifest_data = {
 # Write all required companion artifacts for protected sharing-enabled phases
 (run_dir / "trajectories.jsonl").write_text('{"timestep": 0}\n')
 (run_dir / "grid_diagnostics.jsonl").write_text('{"timestep": 0}\n')
+(run_dir / "fairness.jsonl").write_text('{"timestep": 0}\n')
 
 # Zero-trade market_results.jsonl that passes all contract validations
 market_data = {

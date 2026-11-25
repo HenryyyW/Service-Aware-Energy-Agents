@@ -123,6 +123,8 @@ def hardened_subset_errors(
         ]
     cells, inventory_errors = rg.derive_inventory(plan_doc, plan, phase, subset)
     errors.extend(inventory_errors)
+    policy_paths: dict[str, Path] = {}  # merge doesn't have policy context
+    input_bindings_map, _ = rg.input_binding_map(cells, REPO, policy_paths=policy_paths)
     expected_identity = rg.expected_approval_identity(
         plan=plan,
         phase=phase,
@@ -135,6 +137,7 @@ def hardened_subset_errors(
         max_steps=rg.REQUIRED_MAX_STEPS,
         retries=rg.REQUIRED_RETRIES,
         python_version=rg.REQUIRED_PYTHON_VERSION,
+        input_bindings=input_bindings_map,
     )
     # Use shared contract stored_receipt_errors which validates receipt schema,
     # approval binding, artifact set, and run_ids.
@@ -473,6 +476,7 @@ def self_test() -> int:
                 # Write all required companion artifacts for protected sharing-enabled phases
                 (run_dir / "trajectories.jsonl").write_text('{"timestep": 0}\n')
                 (run_dir / "grid_diagnostics.jsonl").write_text('{"timestep": 0}\n')
+                (run_dir / "fairness.jsonl").write_text('{"timestep": 0}\n')
                 # Zero-trade market_results.jsonl that passes all contract validations
                 market_data = {
                     "timestep": 0,

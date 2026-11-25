@@ -723,6 +723,7 @@ def self_test() -> int:
                 # Write all required companion artifacts for protected sharing-enabled phases
                 (run_dir / "trajectories.jsonl").write_text('{"timestep": 0}\n')
                 (run_dir / "grid_diagnostics.jsonl").write_text('{"timestep": 0}\n')
+                (run_dir / "fairness.jsonl").write_text('{"timestep": 0}\n')
                 # Zero-trade market_results.jsonl that passes all contract validations
                 (run_dir / "market_results.jsonl").write_text(
                     json.dumps(market_data) + "\n"
@@ -734,6 +735,15 @@ def self_test() -> int:
                 (run_dir / "pandapower_network.json").write_text("{}")
                 (run_dir / "failure_history.json").write_text("[]")
                 (run_dir / "kpis.json").write_text("{}")
+                # Write required plot files (minimal 1x1 transparent PNG placeholders)
+                plots_dir = run_dir / "plots"
+                plots_dir.mkdir(parents=True, exist_ok=True)
+                # 1x1 transparent PNG (base64: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)
+                png_1x1 = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e2b3b50000000049454e44ae426082")
+                (plots_dir / "trajectories.png").write_bytes(png_1x1)
+                (plots_dir / "kpis.png").write_bytes(png_1x1)
+                (plots_dir / "grid_diagnostics.png").write_bytes(png_1x1)
+                (plots_dir / "fairness.png").write_bytes(png_1x1)
 
             # 13. complete artifact set without receipt fails closed
             cell_dir = output_dir / "scenario_d" / "scenario_d_rule_based_42"

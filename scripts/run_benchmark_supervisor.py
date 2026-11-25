@@ -415,18 +415,6 @@ def validate_release_contract(
     else:
         errors.append("approval must bind experiment_module")
 
-    # (3) Verify invocation_id matches canonical plan:phase:subset
-    expected_invocation_id = rg.invocation_id_for(args.plan, args.phase, args.subset)
-    receipt_invocation_id = approval.doc.get("invocation_id")
-    if (
-        receipt_invocation_id is not None
-        and receipt_invocation_id != expected_invocation_id
-    ):
-        errors.append(
-            f"approval invocation_id {receipt_invocation_id!r} does not match "
-            f"canonical {expected_invocation_id!r} (plan:phase:subset)"
-        )
-
     # Canonical output name.
     errors.extend(
         rg.canonical_output_name_errors(
@@ -461,23 +449,28 @@ def validate_release_contract(
 
     # Build input_bindings for expected approval identity (after policy_paths is defined)
     if cells and not errors:
-        input_bindings_map, _ = rg.input_binding_map(cells, REPO, policy_paths=policy_paths)
-        # Approval identity must match the invocation.
-        expected_identity = rg.expected_approval_identity(
-            plan=args.plan,
-            phase=args.phase,
-            subset=args.subset,
-            plan_id=plan_doc.get("plan_id", ""),
-            reviewed_commit=args.commit,
-            inventory_sha256=rg.inventory_digest(cells),
-            output_dir=Path(args.output_dir),
-            environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
-            max_steps=rg.REQUIRED_MAX_STEPS,
-            retries=args.retries,
-            python_version=rg.REQUIRED_PYTHON_VERSION,
-            experiment_module=args.experiment_module,
-            input_bindings=input_bindings_map,
-        )
+        input_bindings_map, binding_errors = rg.input_binding_map(cells, REPO, policy_paths=policy_paths)
+        if binding_errors:
+            errors.extend(binding_errors)
+        if not errors:
+            # Approval identity must match the invocation.
+            expected_identity = rg.expected_approval_identity(
+                plan=args.plan,
+                phase=args.phase,
+                subset=args.subset,
+                plan_id=plan_doc.get("plan_id", ""),
+                reviewed_commit=args.commit,
+                inventory_sha256=rg.inventory_digest(cells),
+                output_dir=Path(args.output_dir),
+                environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
+                max_steps=rg.REQUIRED_MAX_STEPS,
+                retries=args.retries,
+                python_version=rg.REQUIRED_PYTHON_VERSION,
+                experiment_module=args.experiment_module,
+                input_bindings=input_bindings_map,
+            )
+        else:
+            expected_identity = None
     else:
         expected_identity = None
 
@@ -865,6 +858,7 @@ def run_matrix(args: argparse.Namespace) -> int:
                     payload,
                     approval=approval.doc,
                     approval_sha256=approval.sha256,
+                    checkout_root=REPO,
                 )
                 print(f"[supervisor] receipt written: {receipt_path}")
             except rg.GateError as exc:
