@@ -41,6 +41,7 @@ import json
 import os
 import platform
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -73,14 +74,16 @@ PRIMARY_SUBSETS = ("main", "d_audit")
 FALLBACK_SUBSETS = ("all",)
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+CONTRACT_TOKEN = "contract60"
 CANONICAL_OUTPUT_RE = re.compile(
-    r"^baxis_rerun_(?P<phase>pooltou|lmp|p2p)_[A-Za-z0-9]+_"
+    r"^baxis_rerun_(?P<phase>pooltou|lmp|p2p)_contract60_"
     r"(?P<short>[0-9a-f]{7})_\d{4}-\d{2}-\d{2}_"
     r"(?P<plan>primary|fallback)$"
 )
 RUN_ID_RE = re.compile(
     r"^(?P<scenario>scenario_[a-z]+)_(?P<controller>.+)_(?P<seed>\d+)$"
 )
+SAFE_COMPONENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 PLAN_SCHEMA_VERSION = 1
 REQUIRED_MAX_STEPS = 168
@@ -88,9 +91,37 @@ REQUIRED_RETRIES = 0
 REQUIRED_PYTHON_VERSION = "3.11.17"
 DEFAULT_EXPERIMENT_MODULE = "experiments.run_experiment"
 
+
 # Canonical approval records live outside the checkout in this stable root.
-# Tests may override it with a temporary root before creating fixtures.
-APPROVAL_ROOT = Path.home() / ".saea-approvals"
+# ``SAEA_APPROVAL_ROOT`` is the same operational override honored by the
+# authoritative shared contract. Tests may override ``APPROVAL_ROOT`` with a
+# temporary root before creating fixtures.
+def _configured_approval_root() -> Path:
+    configured = os.environ.get("SAEA_APPROVAL_ROOT")
+    root = (
+        Path(configured).expanduser() if configured else Path.home() / ".saea-approvals"
+    )
+    if not root.is_absolute():
+        root = Path.cwd() / root
+    return Path(os.path.abspath(root))
+
+
+APPROVAL_ROOT = _configured_approval_root()
+
+
+def resolve_approval_root(explicit: Optional[Path] = None) -> Path:
+    """Resolve the operational approval root at call time.
+
+    An explicit path wins, then ``SAEA_APPROVAL_ROOT``, then the stable
+    module default (which tests may override).
+    """
+    if explicit is not None:
+        return Path(os.path.abspath(Path(explicit)))
+    configured = os.environ.get("SAEA_APPROVAL_ROOT")
+    if configured:
+        return _configured_approval_root()
+    return Path(os.path.abspath(APPROVAL_ROOT))
+
 
 CELL_KEYS = frozenset({"scenario_id", "config", "controller", "seed"})
 
@@ -98,7 +129,7 @@ CELL_KEYS = frozenset({"scenario_id", "config", "controller", "seed"})
 # ``<scenario_id>/<run_id>/<file>``; bound inputs are named
 # ``<prefix>/<repo-relative path>``. A file that lives outside the checkout
 # uses the ``<prefix>_abs/`` form with an absolute path.
-INPUT_ARTIFACT_PREFIXES = ("config", "rl_policy", "dataset", "environment")
+INPUT_ARTIFACT_PREFIXES = ("config", "rl_policy", "dataset", "environment", "plan")
 ABS_ARTIFACT_SUFFIX = "_abs"
 
 # Exact physical artifact set written by ``experiments.run_experiment`` for a
@@ -106,21 +137,26 @@ ABS_ARTIFACT_SUFFIX = "_abs"
 # artifact_set_from_disk rejects both missing files and unexpected physical
 # files. Plot bytes are included: they are deterministic release evidence,
 # not disposable by-products.
-PRODUCED_ARTIFACT_FILES = (
+PRODUCED_ROOT_ARTIFACT_FILES = (
     "result.json",
     "manifest.json",
     "trajectories.jsonl",
     "grid_diagnostics.jsonl",
-    "fairness.jsonl",
     "market_results.jsonl",
     "settlement_result.json",
     "pandapower_network.json",
     "failure_history.json",
     "kpis.json",
+)
+PRODUCED_PLOT_ARTIFACT_FILES = (
     "plots/trajectories.png",
     "plots/kpis.png",
     "plots/grid_diagnostics.png",
     "plots/fairness.png",
+)
+PRODUCED_ARTIFACT_FILES = (
+    *PRODUCED_ROOT_ARTIFACT_FILES,
+    *PRODUCED_PLOT_ARTIFACT_FILES,
 )
 
 
@@ -138,11 +174,93 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    """Hash one regular file without following a final symlink.
+
+    The descriptor is opened with ``O_NOFOLLOW`` where the platform supports
+    it and checked with ``fstat`` before any bytes are read.  This prevents a
+    FIFO or a final-component symlink from blocking the gate or redirecting
+    the digest outside the approved path.
+    """
+    path = Path(path)
+    try:
+        before = os.lstat(path)
+    except OSError:
+        raise
+    if not stat.S_ISREG(before.st_mode):
+        raise OSError(f"not a regular file: {path}")
+    flags = os.O_RDONLY
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = os.open(path, flags)
+    try:
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode):
+            raise OSError(f"not a regular file: {path}")
+        if before.st_dev != opened.st_dev or before.st_ino != opened.st_ino:
+            raise OSError(f"file identity changed while opening: {path}")
+        digest = hashlib.sha256()
+        with os.fdopen(descriptor, "rb", closefd=False) as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        after = os.fstat(descriptor)
+        if opened.st_size != after.st_size or opened.st_mtime_ns != after.st_mtime_ns:
+            raise OSError(f"file changed while hashing: {path}")
+        return digest.hexdigest()
+    finally:
+        os.close(descriptor)
+
+
+def read_regular_file_bytes(path: Path, label: str) -> bytes:
+    """Read one regular file once without following links or special files."""
+    path = Path(path)
+    path_errors = regular_file_errors(path, label)
+    if path_errors:
+        raise GateError("; ".join(path_errors))
+    try:
+        before = os.lstat(path)
+    except OSError as exc:
+        raise GateError(f"{label} is unreadable: {exc}") from exc
+    if not stat.S_ISREG(before.st_mode):
+        raise GateError(f"{label} is not a regular file: {path}")
+    flags = os.O_RDONLY
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        raise GateError(f"{label} is unreadable: {exc}") from exc
+    try:
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode):
+            raise GateError(f"{label} is not a regular file: {path}")
+        if before.st_dev != opened.st_dev or before.st_ino != opened.st_ino:
+            raise GateError(f"{label} identity changed while opening: {path}")
+        chunks: list[bytes] = []
+        with os.fdopen(descriptor, "rb", closefd=False) as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                chunks.append(chunk)
+        after = os.fstat(descriptor)
+        if opened.st_size != after.st_size or opened.st_mtime_ns != after.st_mtime_ns:
+            raise GateError(f"{label} changed while reading: {path}")
+        return b"".join(chunks)
+    finally:
+        os.close(descriptor)
+
+
+def read_regular_file_text(path: Path, label: str) -> str:
+    """Read one regular UTF-8 text file without following links or specials."""
+    try:
+        raw = read_regular_file_bytes(Path(path), label)
+    except GateError as exc:
+        raise GateError(str(exc)) from exc
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise GateError(f"{label} is not UTF-8: {exc}") from exc
 
 
 def parse_run_id(run_id: str) -> Optional[tuple[str, str, int]]:
@@ -175,13 +293,27 @@ def invocation_id_for(plan: str, phase: str, subset: str) -> str:
 # --------------------------------------------------------------------------- #
 # path / namespace guards
 # --------------------------------------------------------------------------- #
+def _is_reparse_point(path: Path) -> bool:
+    """True for a symlink, junction, or other Windows reparse point.
+
+    ``Path.is_symlink`` does not identify directory junctions on Python 3.11.
+    Protected path validation therefore also inspects ``st_file_attributes``.
+    """
+    try:
+        attributes = os.lstat(path).st_file_attributes
+    except (AttributeError, OSError):
+        return os.path.islink(path)
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(attributes & reparse_flag)
+
+
 def symlink_component_names(path: Path) -> list[str]:
-    """Return the path components (of the *lexical* path) that are symlinks."""
+    """Return lexical path components that are symlinks or reparse points."""
     links: list[str] = []
     current = Path(os.path.abspath(path))
     while True:
         parent = current.parent
-        if current != parent and os.path.islink(current):
+        if current != parent and _is_reparse_point(current):
             links.append(str(current))
         if parent == current:
             break
@@ -224,16 +356,23 @@ def reserved_namespace_violations(path: Path) -> list[str]:
 
 
 def canonical_output_name_errors(
-    output_dir: Path, phase: str, plan: str, reviewed_commit: str
+    output_dir: Path,
+    phase: str,
+    plan: str,
+    reviewed_commit: str,
+    *,
+    subset: Optional[str] = None,
+    approval_root: Optional[Path] = None,
 ) -> list[str]:
     """Protected mode must write into the exact canonical namespace."""
     errors: list[str] = []
-    name = Path(output_dir).name
+    output_dir = Path(output_dir)
+    name = output_dir.name
     match = CANONICAL_OUTPUT_RE.match(name)
     if match is None:
         errors.append(
             f"protected output dir name '{name}' does not match canonical "
-            f"'baxis_rerun_<phase>_<contract>_<shortsha>_<date>_<plan>'"
+            f"'baxis_rerun_<phase>_{CONTRACT_TOKEN}_<shortsha>_<date>_<plan>'"
         )
         return errors
     if match.group("phase") != phase:
@@ -244,6 +383,38 @@ def canonical_output_name_errors(
         errors.append(
             f"canonical name short SHA '{match.group('short')}' != "
             f"{reviewed_commit[:7]}"
+        )
+    if not output_dir.is_absolute():
+        errors.append("protected output dir must be absolute")
+    if approval_root is not None:
+        actual_parent = Path(os.path.abspath(output_dir)).parent
+        if subset is not None:
+            expected_parent = (
+                Path(os.path.abspath(approval_root)) / plan / phase / subset
+            )
+            if os.path.normcase(str(actual_parent)) != os.path.normcase(
+                str(expected_parent)
+            ):
+                errors.append(
+                    f"protected output dir parent {actual_parent} != canonical "
+                    f"{expected_parent}"
+                )
+        else:
+            expected_base = Path(os.path.abspath(approval_root)) / plan / phase
+            allowed = FALLBACK_SUBSETS if plan == "fallback" else PRIMARY_SUBSETS
+            if (
+                os.path.normcase(str(actual_parent.parent))
+                != os.path.normcase(str(expected_base))
+                or actual_parent.name not in allowed
+            ):
+                errors.append(
+                    f"protected output dir parent {actual_parent} is not canonical "
+                    f"under {expected_base} for an allowed subset"
+                )
+    links = symlink_component_names(Path(os.path.abspath(output_dir)))
+    if links:
+        errors.append(
+            "protected output dir has a symlink/reparse path component: " f"{links[0]}"
         )
     for violation in reserved_namespace_violations(output_dir):
         if "symlink" in violation:
@@ -270,6 +441,8 @@ def atomic_write_bytes(path: Path, data: bytes) -> None:
     be followed. An existing symlink or non-regular-file target is rejected.
     """
     path = Path(path)
+    for component in symlink_component_names(Path(os.path.abspath(path.parent))):
+        raise GateError(f"refusing to write under symlink component: {component}")
     if path.parent:
         path.parent.mkdir(parents=True, exist_ok=True)
     _reject_bad_target(path)
@@ -303,6 +476,44 @@ def atomic_write_text(path: Path, text: str) -> None:
     atomic_write_bytes(path, text.encode("utf-8"))
 
 
+def atomic_create_bytes(path: Path, data: bytes) -> None:
+    """Create a new regular file without ever replacing an existing path."""
+    path = Path(path)
+    for component in symlink_component_names(Path(os.path.abspath(path.parent))):
+        raise GateError(f"refusing to write under symlink component: {component}")
+    if path.parent:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    _reject_bad_target(path)
+    for component in symlink_component_names(Path(os.path.abspath(path.parent))):
+        raise GateError(f"refusing to write under symlink component: {component}")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    try:
+        descriptor = os.open(path, flags, 0o600)
+    except FileExistsError as exc:
+        raise GateError(
+            f"refusing to write {path}: it already exists (immutable create)"
+        ) from exc
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    except BaseException:
+        try:
+            path.unlink()
+        except OSError:  # pragma: no cover - best effort cleanup
+            pass
+        raise
+
+
+def atomic_create_json(path: Path, payload: object) -> None:
+    atomic_create_bytes(
+        path, json.dumps(payload, indent=2, sort_keys=True).encode("utf-8") + b"\n"
+    )
+
+
 # --------------------------------------------------------------------------- #
 # plan document
 # --------------------------------------------------------------------------- #
@@ -317,34 +528,86 @@ def _validate_cell(cell: object, where: str) -> list[str]:
         errors.append(f"{where}: missing cell keys {sorted(missing)}")
     if extra:
         errors.append(f"{where}: unexpected cell keys {sorted(extra)}")
-    if not isinstance(cell.get("scenario_id"), str) or not cell.get("scenario_id"):
+    scenario_id = cell.get("scenario_id")
+    if not isinstance(scenario_id, str) or not scenario_id:
         errors.append(f"{where}: scenario_id must be a non-empty string")
+    elif not SAFE_COMPONENT_RE.fullmatch(scenario_id):
+        errors.append(
+            f"{where}: scenario_id must be one safe path component: {scenario_id!r}"
+        )
     config = cell.get("config")
     if not isinstance(config, str) or not config or Path(config).is_absolute():
         errors.append(f"{where}: config must be a repo-relative path")
     elif ".." in Path(config).parts:
         errors.append(f"{where}: config must not escape the repo: {config}")
-    if not isinstance(cell.get("controller"), str) or not cell.get("controller"):
+    controller = cell.get("controller")
+    if not isinstance(controller, str) or not controller:
         errors.append(f"{where}: controller must be a non-empty string")
+    elif not SAFE_COMPONENT_RE.fullmatch(controller):
+        errors.append(
+            f"{where}: controller must be one safe path component: {controller!r}"
+        )
     if not _is_int(cell.get("seed")):
         errors.append(f"{where}: seed must be an integer")
     return errors
 
 
-def load_plan_file(path: Path) -> dict:
-    """Parse and structurally validate the machine-readable run plan."""
+@dataclass(frozen=True)
+class PlanSnapshot:
+    """One parsed plan and the digest of the exact bytes that were parsed."""
+
+    path: Path
+    doc: dict
+    sha256: str
+
+
+def load_plan_snapshot(path: Path) -> PlanSnapshot:
+    """Read, hash, and parse one plan from a single regular-file snapshot."""
+    path = Path(path)
     try:
-        data = path.read_bytes()
-    except FileNotFoundError:
-        raise GateError(f"plan file not found: {path}")
-    except OSError as exc:
-        raise GateError(f"plan file unreadable: {exc}")
+        data = read_regular_file_bytes(path, "plan file")
+    except GateError as exc:
+        if "is missing" in str(exc):
+            raise GateError(f"plan file not found: {path}") from exc
+        raise
     try:
         doc = json.loads(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise GateError(f"plan file is not valid UTF-8 JSON: {exc}")
+        raise GateError(f"plan file is not valid UTF-8 JSON: {exc}") from exc
     if not isinstance(doc, dict):
         raise GateError("plan file must be a JSON object")
+    _validate_plan_document(doc)
+    return PlanSnapshot(
+        path=Path(os.path.abspath(path)),
+        doc=doc,
+        sha256=hashlib.sha256(data).hexdigest(),
+    )
+
+
+def load_plan_file(path: Path) -> dict:
+    """Parse one regular machine-readable run plan."""
+    return load_plan_snapshot(path).doc
+
+
+def plan_snapshot_current_errors(snapshot: PlanSnapshot) -> list[str]:
+    """Require the plan bytes and parsed document to remain unchanged."""
+    try:
+        current = load_plan_snapshot(snapshot.path)
+    except GateError as exc:
+        return [f"plan snapshot is no longer current: {exc}"]
+    errors: list[str] = []
+    if current.sha256 != snapshot.sha256:
+        errors.append(
+            "plan file bytes changed after the authoritative snapshot was parsed"
+        )
+    if current.doc != snapshot.doc:
+        errors.append(
+            "plan document changed after the authoritative snapshot was parsed"
+        )
+    return errors
+
+
+def _validate_plan_document(doc: dict) -> None:
     if doc.get("schema_version") != PLAN_SCHEMA_VERSION:
         raise GateError(
             f"plan schema_version {doc.get('schema_version')!r} != {PLAN_SCHEMA_VERSION}"
@@ -363,13 +626,40 @@ def load_plan_file(path: Path) -> dict:
         if not isinstance(plan_subsets, dict):
             raise GateError(f"plan subsets.{plan_name} must be an object")
         expected = FALLBACK_SUBSETS if plan_name == "fallback" else PRIMARY_SUBSETS
-        for subset_name in plan_subsets:
-            if subset_name not in expected:
+        if set(plan_subsets) != set(expected):
+            unexpected = sorted(set(plan_subsets) - set(expected))
+            if unexpected:
                 raise GateError(
-                    f"plan subsets.{plan_name}.{subset_name}: subset not allowed "
-                    f"for plan '{plan_name}' (allowed: {', '.join(expected)})"
+                    f"plan subsets.{plan_name} contains subset not allowed "
+                    f"for plan '{plan_name}': {', '.join(unexpected)}"
                 )
-    return doc
+            missing = sorted(set(expected) - set(plan_subsets))
+            raise GateError(
+                f"plan subsets.{plan_name} is missing required subset(s): "
+                f"{', '.join(missing)}"
+            )
+    dataset_path = doc.get("dataset_path")
+    dataset_sha256 = doc.get("dataset_sha256")
+    if dataset_path is not None or dataset_sha256 is not None:
+        if not isinstance(dataset_path, str) or not dataset_path:
+            raise GateError("plan dataset_sha256 requires a non-empty dataset_path")
+        dataset = Path(dataset_path)
+        if dataset.is_absolute() or ".." in dataset.parts:
+            raise GateError(
+                "plan dataset_path must be a repo-relative path that stays "
+                "inside the checkout"
+            )
+        if not isinstance(dataset_sha256, str) or not SHA256_RE.match(dataset_sha256):
+            raise GateError("plan dataset_sha256 must be a 64-hex digest")
+
+
+def required_subsets_for_plan(plan: str) -> tuple[str, ...]:
+    """Return every invocation subset that completes *plan*."""
+    if plan == "primary":
+        return PRIMARY_SUBSETS
+    if plan == "fallback":
+        return FALLBACK_SUBSETS
+    raise GateError(f"unknown plan '{plan}'")
 
 
 def derive_inventory(
@@ -574,15 +864,50 @@ def receipt_errors(
     approval_sha256: Optional[str] = None,
     require_completed: bool = True,
     checkout_root: Optional[Path] = None,
+    cells: Optional[list[dict]] = None,
 ) -> list[str]:
-    """Shared-contract receipt schema and its binding to its own approval."""
-    return bc.receipt_errors(
-        receipt,
-        approval=approval,
-        approval_sha256=approval_sha256,
-        require_completed=require_completed,
-        checkout_root=None if checkout_root is None else str(checkout_root),
+    """Shared-contract receipt schema plus operational release-domain checks."""
+    errors = list(
+        bc.receipt_errors(
+            receipt,
+            approval=approval,
+            approval_sha256=approval_sha256,
+            require_completed=require_completed,
+            checkout_root=None if checkout_root is None else str(checkout_root),
+        )
     )
+    if isinstance(receipt, dict):
+        plan = receipt.get("plan")
+        phase = receipt.get("phase")
+        subset = receipt.get("subset")
+        if isinstance(plan, str) and plan not in PLANS:
+            errors.append(f"receipt.plan '{plan}' not in {list(PLANS)}")
+        if isinstance(phase, str) and phase not in PHASES:
+            errors.append(f"receipt.phase '{phase}' not in {list(PHASES)}")
+        if isinstance(subset, str):
+            allowed = FALLBACK_SUBSETS if plan == "fallback" else PRIMARY_SUBSETS
+            if subset not in allowed:
+                errors.append(
+                    f"receipt.subset '{subset}' not allowed for plan '{plan}' "
+                    f"(allowed: {', '.join(allowed)})"
+                )
+        invocation_id = receipt.get("invocation_id")
+        if isinstance(invocation_id, str) and invocation_id:
+            expected_receipt_id = f"receipt_{invocation_id}"
+            if receipt.get("receipt_id") != expected_receipt_id:
+                errors.append(
+                    f"receipt.receipt_id must be '{expected_receipt_id}' for "
+                    f"canonical invocation '{invocation_id}'"
+                )
+        if cells is not None:
+            errors.extend(
+                receipt_summary_binding_errors(
+                    receipt,
+                    cells,
+                    Path(checkout_root) if checkout_root is not None else Path.cwd(),
+                )
+            )
+    return errors
 
 
 def artifact_set_errors(
@@ -605,15 +930,21 @@ def artifact_set_errors(
 
 
 def read_approval(path: Path) -> tuple[dict, str]:
-    """Read an approval exactly once (shared contract): payload + byte digest."""
+    """Read one regular approval file exactly once (payload + byte digest)."""
+    path = Path(path)
     try:
-        return bc.read_approval(path)
-    except FileNotFoundError as exc:
-        raise GateError(f"approval file not found: {path}") from exc
-    except OSError as exc:
-        raise GateError(f"approval file unreadable: {exc}") from exc
-    except ValueError as exc:
-        raise GateError(str(exc)) from exc
+        raw = read_regular_file_bytes(path, "approval file")
+    except GateError as exc:
+        if "is missing" in str(exc):
+            raise GateError(f"approval file not found: {path}") from exc
+        raise
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise GateError(f"approval file is not UTF-8 JSON: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise GateError("approval file root must be a JSON object")
+    return payload, hashlib.sha256(raw).hexdigest()
 
 
 def approval_location_errors(
@@ -636,7 +967,7 @@ def approval_location_errors(
     inside the checkout it authorises.
     """
     absolute = Path(os.path.abspath(approval_path))
-    root = Path(os.path.abspath(approval_root or APPROVAL_ROOT))
+    root = resolve_approval_root(approval_root)
     try:
         expected = bc.approval_path(
             plan,
@@ -663,6 +994,13 @@ def approval_path_errors(approval_path: Path, worktree_root: Path) -> list[str]:
     errors: list[str] = []
     lexical = Path(os.path.abspath(approval_path))
     worktree = Path(os.path.abspath(worktree_root))
+    approval_links = symlink_component_names(lexical)
+    if approval_links:
+        errors.append(
+            f"approval file {lexical} has a symlink/reparse path component; "
+            "approval records must be regular files at their canonical "
+            f"location: {approval_links[0]}"
+        )
     try:
         if Path(os.path.commonpath([str(lexical), str(worktree)])) == worktree:
             errors.append(
@@ -684,6 +1022,35 @@ def approval_path_errors(approval_path: Path, worktree_root: Path) -> list[str]:
             )
     except ValueError:
         pass
+    return errors
+
+
+def approval_record_current_errors(
+    record: ApprovalRecord,
+    worktree_root: Path,
+    *,
+    approval_root: Optional[Path] = None,
+) -> list[str]:
+    """Require the approval file to still contain the approved raw bytes."""
+    path = Path(record.path)
+    errors = regular_file_errors(path, "approval file")
+    if errors:
+        return errors
+    try:
+        current = load_approval(
+            path,
+            worktree_root,
+            approval_root=approval_root,
+        )
+    except GateError as exc:
+        return [f"approval file no longer passes the release gate: {exc}"]
+    if current.sha256 != record.sha256:
+        errors.append(
+            "approval file bytes changed after validation; the approved "
+            "identity is no longer current"
+        )
+    if current.doc != record.doc:
+        errors.append("approval file content changed after validation")
     return errors
 
 
@@ -725,13 +1092,28 @@ def load_approval(
 # --------------------------------------------------------------------------- #
 # receipts (shared contract schema + on-disk byte re-binding)
 # --------------------------------------------------------------------------- #
-def load_json(path: Path) -> Optional[dict]:
-    """Load a JSON object, or None when it is missing/unreadable/not an object."""
+def load_json_checked(
+    path: Path,
+    label: str = "JSON file",
+) -> tuple[Optional[dict], Optional[str]]:
+    """Load one JSON object with an explicit safe-read/parse error."""
     try:
-        payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
-    return payload if isinstance(payload, dict) else None
+        raw = read_regular_file_bytes(Path(path), label)
+    except GateError as exc:
+        return None, str(exc)
+    try:
+        payload = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return None, f"{label} is not valid UTF-8 JSON: {exc}"
+    if not isinstance(payload, dict):
+        return None, f"{label} root must be a JSON object"
+    return payload, None
+
+
+def load_json(path: Path) -> Optional[dict]:
+    """Load one regular JSON object without following links or special files."""
+    payload, _error = load_json_checked(path)
+    return payload
 
 
 def release_artifact_errors(
@@ -799,9 +1181,8 @@ def release_artifact_errors(
     market_error: Optional[str] = None
     if market_path.is_file():
         try:
-            for line_number, line in enumerate(
-                market_path.read_text(encoding="utf-8").splitlines(), start=1
-            ):
+            market_text = read_regular_file_text(market_path, "market_results.jsonl")
+            for line_number, line in enumerate(market_text.splitlines(), start=1):
                 if not line.strip():
                     continue
                 row = json.loads(line)
@@ -811,7 +1192,7 @@ def release_artifact_errors(
                     )
                     break
                 market_rows.append(row)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (GateError, json.JSONDecodeError) as exc:
             market_error = f"market_results.jsonl unreadable/corrupt: {exc}"
     if market_error:
         errors.append(market_error)
@@ -860,6 +1241,15 @@ def artifact_key(prefix: str, path: Path, repo_root: Path) -> str:
     return f"{prefix}/{relative.as_posix()}"
 
 
+def policy_artifact_key(scenario_id: str) -> str:
+    """Canonical approval/receipt key for one scenario's RL policy.
+
+    The scenario id is explicit in the key; policy filenames are never parsed
+    to infer release identity.
+    """
+    return f"rl_policy/{scenario_id}"
+
+
 def artifact_path_from_key(key: str, repo_root: Path) -> Optional[Path]:
     """Resolve an artifact-set key back to a file (None for unknown keys)."""
     prefix, separator, remainder = key.partition("/")
@@ -867,6 +1257,10 @@ def artifact_path_from_key(key: str, repo_root: Path) -> Optional[Path]:
         return None
     if prefix.endswith(ABS_ARTIFACT_SUFFIX):
         return Path(remainder)
+    if prefix == "rl_policy" and "/" not in remainder:
+        # Canonical policy keys carry the scenario id, while the concrete path
+        # lives in the binding object. They cannot be resolved from the key.
+        return None
     if prefix not in INPUT_ARTIFACT_PREFIXES:
         return None
     return Path(repo_root) / remainder
@@ -878,6 +1272,209 @@ def is_input_artifact_key(key: str) -> bool:
     return prefix in INPUT_ARTIFACT_PREFIXES or prefix.endswith(ABS_ARTIFACT_SUFFIX)
 
 
+def _path_kind(path: Path) -> str:
+    """Classify a path without following symlinks or reparse points."""
+    try:
+        mode = os.lstat(path).st_mode
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "unreadable"
+    if stat.S_ISLNK(mode) or _is_reparse_point(path):
+        return "symlink"
+    if stat.S_ISDIR(mode):
+        return "directory"
+    if stat.S_ISREG(mode):
+        return "file"
+    return "non-regular"
+
+
+def _path_is_within(path: Path, root: Path) -> bool:
+    """True when *path* is lexically and physically inside *root*."""
+    absolute = Path(os.path.abspath(path))
+    root_absolute = Path(os.path.abspath(root))
+    try:
+        lexical = os.path.normcase(
+            os.path.commonpath([str(absolute), str(root_absolute)])
+        ) == os.path.normcase(str(root_absolute))
+    except ValueError:
+        lexical = False
+    try:
+        real = Path(os.path.realpath(absolute))
+        real_root = Path(os.path.realpath(root_absolute))
+        physical = os.path.normcase(
+            os.path.commonpath([str(real), str(real_root)])
+        ) == os.path.normcase(str(real_root))
+    except (OSError, ValueError):
+        physical = False
+    return lexical and physical
+
+
+def paths_overlap(left: Path, right: Path) -> bool:
+    """True when either path contains the other, lexically or physically."""
+    pairs = [
+        (Path(os.path.abspath(left)), Path(os.path.abspath(right))),
+        (Path(os.path.realpath(left)), Path(os.path.realpath(right))),
+    ]
+    for first, second in pairs:
+        try:
+            common = os.path.normcase(os.path.commonpath([str(first), str(second)]))
+            first_key = os.path.normcase(str(first))
+            second_key = os.path.normcase(str(second))
+        except (OSError, ValueError):
+            continue
+        if common == first_key or common == second_key:
+            return True
+    return False
+
+
+def regular_file_errors(
+    path: Path,
+    label: str,
+    *,
+    root: Optional[Path] = None,
+) -> list[str]:
+    """Require one non-symlink regular file, optionally inside *root*."""
+    path = Path(path)
+    errors: list[str] = []
+    kind = _path_kind(path)
+    if kind == "symlink":
+        errors.append(f"{label} is a symlink (not allowed): {path}")
+    elif kind == "missing":
+        errors.append(f"{label} is missing: {path}")
+    elif kind == "unreadable":
+        errors.append(f"{label} is unreadable: {path}")
+    elif kind != "file":
+        errors.append(f"{label} is not a regular file: {path}")
+    links = symlink_component_names(Path(os.path.abspath(path)))
+    if links:
+        errors.append(f"{label} has a symlink path component (not allowed): {links[0]}")
+    if root is not None and not _path_is_within(path, root):
+        errors.append(f"{label} escapes its permitted root: {path}")
+    return errors
+
+
+def _enumerate_run_artifacts(run_dir: Path) -> tuple[dict[str, str], list[str]]:
+    """Return the exact regular-file inventory of one writer run directory."""
+    hashes: dict[str, str] = {}
+    errors: list[str] = []
+    run_dir = Path(run_dir)
+    kind = _path_kind(run_dir)
+    if kind != "directory":
+        if kind == "missing":
+            errors.append(f"run directory is missing: {run_dir}")
+        elif kind == "symlink":
+            errors.append(f"run directory is a symlink (not allowed): {run_dir}")
+        elif kind == "unreadable":
+            errors.append(f"run directory is unreadable: {run_dir}")
+        else:
+            errors.append(f"run directory is not a regular directory: {run_dir}")
+        return hashes, errors
+
+    root_files = set(PRODUCED_ROOT_ARTIFACT_FILES)
+    plot_files = {Path(name).name for name in PRODUCED_PLOT_ARTIFACT_FILES}
+    saw_plots = False
+    try:
+        entries = sorted(os.scandir(run_dir), key=lambda entry: entry.name)
+    except OSError as exc:
+        return hashes, [f"run directory is unreadable: {run_dir}: {exc}"]
+
+    for entry in entries:
+        path = Path(entry.path)
+        if _is_reparse_point(path):
+            errors.append(
+                f"symlink not allowed in artifact set: {path.relative_to(run_dir)}"
+            )
+            continue
+        if entry.is_dir(follow_symlinks=False):
+            if entry.name != "plots":
+                errors.append(
+                    f"unexpected artifact directory: {path.relative_to(run_dir)}"
+                )
+                continue
+            saw_plots = True
+            try:
+                plot_entries = sorted(
+                    os.scandir(path), key=lambda plot_entry: plot_entry.name
+                )
+            except OSError as exc:
+                errors.append(f"plots directory is unreadable: {path}: {exc}")
+                continue
+            seen_plots: set[str] = set()
+            for plot_entry in plot_entries:
+                plot_path = Path(plot_entry.path)
+                if _is_reparse_point(plot_path):
+                    errors.append(
+                        "symlink not allowed in artifact set: "
+                        f"{plot_path.relative_to(run_dir)}"
+                    )
+                    continue
+                if not plot_entry.is_file(follow_symlinks=False):
+                    errors.append(
+                        "non-regular artifact entry is not allowed: "
+                        f"{plot_path.relative_to(run_dir)}"
+                    )
+                    continue
+                if plot_entry.name not in plot_files:
+                    errors.append(
+                        f"unexpected artifact file: {plot_path.relative_to(run_dir)}"
+                    )
+                    continue
+                try:
+                    hashes[f"plots/{plot_entry.name}"] = sha256_file(plot_path)
+                except OSError as exc:
+                    errors.append(f"artifact is unreadable: {plot_path}: {exc}")
+                    continue
+                seen_plots.add(plot_entry.name)
+            for missing in sorted(plot_files - seen_plots):
+                errors.append(f"artifact plots/{missing} is missing")
+            continue
+        if not entry.is_file(follow_symlinks=False):
+            errors.append(
+                f"non-regular artifact entry is not allowed: {path.relative_to(run_dir)}"
+            )
+            continue
+        if entry.name not in root_files:
+            errors.append(f"unexpected artifact file: {entry.name}")
+            continue
+        try:
+            hashes[entry.name] = sha256_file(path)
+        except OSError as exc:
+            errors.append(f"artifact is unreadable: {path}: {exc}")
+
+    if not saw_plots:
+        errors.append("artifact directory plots is missing")
+    for missing in sorted(root_files - set(hashes)):
+        errors.append(f"artifact {missing} is missing")
+    return hashes, errors
+
+
+def run_artifact_errors(run_dir: Path) -> list[str]:
+    """Validate the exact 13-file physical profile of one protected run."""
+    _hashes, errors = _enumerate_run_artifacts(run_dir)
+    return errors
+
+
+def _protected_root_entries(
+    invocation_subset: Optional[str],
+) -> tuple[set[str], set[str]]:
+    """Operational root entries that are not produced matrix artifacts."""
+    directories = {"logs", "receipts"}
+    files = {"raw_results.json"}
+    if invocation_subset:
+        files.update(
+            f"{prefix}_{invocation_subset}.json" for prefix in ("status", "summary")
+        )
+    else:
+        known_subsets = set(PRIMARY_SUBSETS) | set(FALLBACK_SUBSETS)
+        files.update(
+            f"{prefix}_{subset}.json"
+            for subset in known_subsets
+            for prefix in ("status", "summary")
+        )
+    return directories, files
+
+
 def artifact_set_from_disk(
     output_dir: Path,
     cells: list[dict],
@@ -885,6 +1482,7 @@ def artifact_set_from_disk(
     *,
     receipt: Optional[dict] = None,
     bound_inputs: Optional[Iterable[tuple[str, Path]]] = None,
+    invocation_subset: Optional[str] = None,
 ) -> tuple[dict, list[str]]:
     """Digests of every artifact and bound input of one invocation.
 
@@ -895,70 +1493,188 @@ def artifact_set_from_disk(
     writer and by every verifier, so the shared contract can compare the two
     sets exactly.
 
-    When *receipt* is supplied, its recorded input keys are also re-hashed.
-    This is deliberate: a receipt may bind more than one config or policy,
-    while Backend B's receipt schema exposes only one summary config/policy
-    pair. The exact artifact map remains the authoritative two-way binding.
-
-    This function also enumerates all physical files in each run directory
-    and rejects:
-    - Extra files not in PRODUCED_ARTIFACT_FILES
-    - Symlinks and non-regular files
-    - Unplanned run/scenario directories
+    The physical matrix is enumerated without following symlinks. Every
+    planned run must contain exactly the protected 13-file profile, every
+    scenario and run directory must be planned, and empty directories,
+    symlinks, and non-regular entries are rejected.
     """
     hashes: dict[str, str] = {}
     errors: list[str] = []
-    expected_files = set(PRODUCED_ARTIFACT_FILES)
-
-    # Collect all planned run directories
-    planned_run_dirs: set[tuple[str, str]] = set()
+    output_dir = Path(output_dir)
+    planned_scenarios: dict[str, set[str]] = {}
     for cell in cells:
-        run_id = run_id_for_cell(cell)
-        planned_run_dirs.add((cell["scenario_id"], run_id))
+        planned_scenarios.setdefault(cell["scenario_id"], set()).add(
+            run_id_for_cell(cell)
+        )
 
-    # Check for unplanned scenario directories
-    if output_dir.exists():
-        for scenario_dir in output_dir.iterdir():
-            if not scenario_dir.is_dir():
-                continue
-            scenario_id = scenario_dir.name
-            # Check for unplanned run directories (skip known non-run dirs like logs/)
-            for run_dir in scenario_dir.iterdir():
-                if not run_dir.is_dir():
-                    # Non-directories at scenario level (e.g., logs/ files) are not run dirs
+    seen_runs: set[tuple[str, str]] = set()
+    root_directories, root_files = _protected_root_entries(invocation_subset)
+    output_kind = _path_kind(output_dir)
+    if output_kind not in {"missing", "directory"}:
+        if output_kind == "symlink":
+            errors.append(f"output directory is a symlink (not allowed): {output_dir}")
+        else:
+            errors.append(f"output directory is not a regular directory: {output_dir}")
+    output_links = symlink_component_names(Path(os.path.abspath(output_dir)))
+    if output_links:
+        errors.append(
+            "output directory has a symlink path component (not allowed): "
+            f"{output_links[0]}"
+        )
+    if _path_is_within(output_dir, repo_root):
+        errors.append(f"output directory must be outside the checkout: {output_dir}")
+
+    if output_kind == "directory":
+        try:
+            root_entries = sorted(os.scandir(output_dir), key=lambda entry: entry.name)
+        except OSError as exc:
+            root_entries = []
+            errors.append(f"output directory is unreadable: {output_dir}: {exc}")
+        for entry in root_entries:
+            path = Path(entry.path)
+            name = entry.name
+            if name in planned_scenarios:
+                if _is_reparse_point(path):
+                    errors.append(
+                        f"scenario directory is a symlink (not allowed): {name}"
+                    )
                     continue
-                run_id = run_dir.name
-                if (scenario_id, run_id) not in planned_run_dirs:
-                    errors.append(f"unplanned run directory: {scenario_id}/{run_id}")
+                if not entry.is_dir(follow_symlinks=False):
+                    errors.append(f"planned scenario is not a directory: {name}")
                     continue
-                # Enumerate all physical files in this run directory (recursive, files only)
-                for file_path in run_dir.rglob("*"):
-                    if not file_path.is_file():
-                        # Skip directories (like plots/) and symlinks
-                        if file_path.is_symlink():
-                            errors.append(f"symlink not allowed in artifact set: {scenario_id}/{run_id}/{file_path.relative_to(run_dir)}")
+                try:
+                    run_entries = sorted(
+                        os.scandir(path), key=lambda run_entry: run_entry.name
+                    )
+                except OSError as exc:
+                    errors.append(f"scenario directory is unreadable: {path}: {exc}")
+                    continue
+                for run_entry in run_entries:
+                    run_path = Path(run_entry.path)
+                    if _is_reparse_point(run_path):
+                        errors.append(
+                            f"run directory is a symlink/reparse point (not allowed): {name}/{run_entry.name}"
+                        )
                         continue
-                    rel_path = file_path.relative_to(run_dir)
-                    rel_str = str(rel_path).replace("\\", "/")  # Normalize for Windows
-                    if rel_str not in expected_files:
-                        errors.append(f"unexpected artifact file: {scenario_id}/{run_id}/{rel_str}")
+                    if not run_entry.is_dir(follow_symlinks=False):
+                        errors.append(
+                            f"unexpected entry in scenario directory: {name}/{run_entry.name}"
+                        )
+                        continue
+                    if run_entry.name not in planned_scenarios[name]:
+                        errors.append(
+                            f"unplanned run directory: {name}/{run_entry.name}"
+                        )
+                        continue
+                    seen_runs.add((name, run_entry.name))
+                    run_hashes, run_errors = _enumerate_run_artifacts(run_path)
+                    errors.extend(
+                        f"{name}/{run_entry.name}: {error}" for error in run_errors
+                    )
+                    for relative, digest in run_hashes.items():
+                        hashes[f"{name}/{run_entry.name}/{relative}"] = digest
+                continue
+            if name in root_directories:
+                if _is_reparse_point(path):
+                    errors.append(f"symlink not allowed in output root: {name}")
+                    continue
+                if not entry.is_dir(follow_symlinks=False):
+                    errors.append(
+                        f"protected output root entry is not a directory: {name}"
+                    )
+                    continue
+                if name == "receipts":
+                    try:
+                        operational_entries = sorted(
+                            os.scandir(path), key=lambda item: item.name
+                        )
+                    except OSError as exc:
+                        errors.append(f"receipts directory is unreadable: {exc}")
+                        continue
+                    expected_receipt = (
+                        f"{invocation_subset}.json" if invocation_subset else None
+                    )
+                    for operational_entry in operational_entries:
+                        operational_path = Path(operational_entry.path)
+                        if _is_reparse_point(operational_path):
+                            errors.append(
+                                "symlink/reparse point not allowed in receipts directory: "
+                                f"{operational_entry.name}"
+                            )
+                            continue
+                        if not operational_entry.is_file(follow_symlinks=False):
+                            errors.append(
+                                "non-regular receipt entry is not allowed: "
+                                f"{operational_entry.name}"
+                            )
+                            continue
+                        if (
+                            expected_receipt is not None
+                            and operational_entry.name != expected_receipt
+                        ):
+                            errors.append(
+                                "unexpected receipt in protected output root: "
+                                f"{operational_entry.name} (expected only "
+                                f"{expected_receipt})"
+                            )
+                elif name == "logs":
+                    allowed_logs = {
+                        f"{run_id}.log"
+                        for run_ids in planned_scenarios.values()
+                        for run_id in run_ids
+                    }
+                    try:
+                        operational_entries = sorted(
+                            os.scandir(path), key=lambda item: item.name
+                        )
+                    except OSError as exc:
+                        errors.append(f"logs directory is unreadable: {exc}")
+                        continue
+                    for operational_entry in operational_entries:
+                        operational_path = Path(operational_entry.path)
+                        if _is_reparse_point(operational_path):
+                            errors.append(
+                                "symlink/reparse point not allowed in logs directory: "
+                                f"{operational_entry.name}"
+                            )
+                            continue
+                        if not operational_entry.is_file(follow_symlinks=False):
+                            errors.append(
+                                "non-regular log entry is not allowed: "
+                                f"{operational_entry.name}"
+                            )
+                            continue
+                        if operational_entry.name not in allowed_logs:
+                            errors.append(
+                                f"unexpected log file in protected output root: {operational_entry.name}"
+                            )
+                continue
+            if name in root_files:
+                if _is_reparse_point(path):
+                    errors.append(f"symlink not allowed in output root: {name}")
+                elif not entry.is_file(follow_symlinks=False):
+                    errors.append(
+                        f"protected output root entry is not a regular file: {name}"
+                    )
+                continue
+            errors.append(f"unexpected entry in protected output root: {name}")
 
-    for cell in cells:
-        run_id = run_id_for_cell(cell)
-        run_dir = Path(output_dir) / cell["scenario_id"] / run_id
-        for name in PRODUCED_ARTIFACT_FILES:
-            key = f"{cell['scenario_id']}/{run_id}/{name}"
-            path = run_dir / name
-            if not path.is_file():
-                errors.append(f"artifact {key} is missing")
-                continue
-            if path.is_symlink():
-                errors.append(f"artifact {key} is a symlink (not allowed)")
-                continue
-            hashes[key] = sha256_file(path)
+    for scenario_id, run_ids in planned_scenarios.items():
+        for run_id in sorted(run_ids):
+            if (scenario_id, run_id) not in seen_runs:
+                errors.append(f"run directory is missing: {scenario_id}/{run_id}")
+            for name in PRODUCED_ARTIFACT_FILES:
+                key = f"{scenario_id}/{run_id}/{name}"
+                if key not in hashes:
+                    errors.append(f"artifact {key} is missing")
+
     inputs: list[tuple[str, Path]] = list(bound_inputs or [])
     receipt_bindings = (receipt or {}).get("input_bindings")
+    receipt_binding_keys: set[str] = set()
     if isinstance(receipt_bindings, dict):
+        receipt_binding_keys = {
+            str(key) for key in receipt_bindings if isinstance(key, str)
+        }
         for key, binding in receipt_bindings.items():
             if not isinstance(key, str) or not isinstance(binding, dict):
                 continue
@@ -970,7 +1686,11 @@ def artifact_set_from_disk(
     bound = (receipt or {}).get("artifact_hashes")
     if isinstance(bound, dict):
         for key in bound:
-            if key in hashes or not is_input_artifact_key(str(key)):
+            if (
+                key in hashes
+                or str(key) in receipt_binding_keys
+                or not is_input_artifact_key(str(key))
+            ):
                 continue
             path = artifact_path_from_key(str(key), repo_root)
             if path is None:
@@ -980,10 +1700,25 @@ def artifact_set_from_disk(
     for key, path in inputs:
         if key in hashes:
             continue
-        if not path.is_file():
-            errors.append(f"artifact {key} is unreadable/missing ({path})")
+        prefix = key.partition("/")[0]
+        required_root = (
+            Path(repo_root)
+            if prefix in {"config", "dataset", "environment"}
+            or prefix in {"config_abs", "dataset_abs", "environment_abs"}
+            else None
+        )
+        path_errors = regular_file_errors(
+            path,
+            f"bound input {key}",
+            root=required_root,
+        )
+        if path_errors:
+            errors.extend(path_errors)
             continue
-        hashes[key] = sha256_file(path)
+        try:
+            hashes[key] = sha256_file(path)
+        except OSError as exc:
+            errors.append(f"artifact {key} is unreadable ({path}): {exc}")
     return hashes, errors
 
 
@@ -1019,15 +1754,31 @@ def stored_receipt_errors(
     * *expected_approval* (when given) is the invocation identity the
       approval must still match.
     """
-    receipt = load_json(Path(receipt_path))
+    receipt, receipt_error = load_json_checked(
+        Path(receipt_path), f"receipt {receipt_path}"
+    )
     if receipt is None:
-        return [f"receipt {receipt_path} unreadable/corrupt"], None
+        return [f"receipt {receipt_path} unreadable/corrupt: {receipt_error}"], None
+    stored_subset = receipt.get("subset")
+    if isinstance(stored_subset, str) and stored_subset:
+        canonical_receipt_path = Path(output_dir) / "receipts" / f"{stored_subset}.json"
+        if os.path.normcase(os.path.abspath(receipt_path)) != os.path.normcase(
+            os.path.abspath(canonical_receipt_path)
+        ):
+            return [
+                f"receipt path {receipt_path} is not canonical {canonical_receipt_path}"
+            ], receipt
     approval_path = receipt.get("approval_path")
     if not isinstance(approval_path, str) or not approval_path:
         return ["receipt.approval_path is required"], receipt
     approval_file = Path(approval_path)
     if not approval_file.is_absolute():
         approval_file = Path(repo_root) / approval_file
+    path_errors = approval_path_errors(approval_file, repo_root)
+    if path_errors:
+        return [
+            "receipt's stored approval path is unsafe: " + "; ".join(path_errors)
+        ], receipt
     try:
         approval, approval_digest = read_approval(approval_file)
     except GateError as exc:
@@ -1049,6 +1800,7 @@ def stored_receipt_errors(
             approval=approval,
             approval_sha256=approval_digest,
             checkout_root=repo_root,
+            cells=cells,
         )
     )
     if expected_approval is not None:
@@ -1077,6 +1829,7 @@ def stored_receipt_errors(
         repo_root,
         receipt=receipt,
         bound_inputs=bound_input_list,
+        invocation_subset=str(receipt.get("subset") or "") or None,
     )
     errors.extend(hash_errors)
     artifact_set: dict = {"artifacts": hashes, "receipt": receipt}
@@ -1150,9 +1903,6 @@ def expected_artifact_names(cells: list[dict]) -> list[str]:
         base = f"{cell['scenario_id']}/{run_id}"
         for name in PRODUCED_ARTIFACT_FILES:
             names.append(f"{base}/{name}")
-        # Plots are optional for receipt sealing (not required)
-        # for name in PLOT_ARTIFACT_FILES:
-        #     names.append(f"{base}/{name}")
     return names
 
 
@@ -1162,6 +1912,7 @@ def bound_input_paths(
     *,
     policy_paths: Optional[dict[str, Path]] = None,
     plan_doc: Optional[dict] = None,
+    plan_path: Optional[Path] = None,
 ) -> list[tuple[str, Path]]:
     """Every config/policy/environment/dataset file used by one inventory."""
     bindings: list[tuple[str, Path]] = []
@@ -1173,6 +1924,11 @@ def bound_input_paths(
             seen.add(key)
             bindings.append((key, path))
 
+    def add_key(key: str, path: Path) -> None:
+        if key not in seen:
+            seen.add(key)
+            bindings.append((key, path))
+
     for cell in cells:
         add("config", Path(repo_root) / cell["config"])
     for cell in cells:
@@ -1180,11 +1936,13 @@ def bound_input_paths(
             continue
         path = (policy_paths or {}).get(cell["scenario_id"])
         if path is not None:
-            add("rl_policy", Path(path))
+            add_key(policy_artifact_key(cell["scenario_id"]), Path(path))
     add("environment", Path(repo_root) / "uv.lock")
     dataset_rel = (plan_doc or {}).get("dataset_path")
     if isinstance(dataset_rel, str) and dataset_rel:
         add("dataset", Path(repo_root) / dataset_rel)
+    if plan_path is not None:
+        add("plan", Path(plan_path))
     return bindings
 
 
@@ -1194,13 +1952,15 @@ def bound_input_bindings(
     *,
     policy_paths: Optional[dict[str, Path]] = None,
     plan_doc: Optional[dict] = None,
+    plan_path: Optional[Path] = None,
 ) -> list[tuple[str, Path]]:
-    """Every config/policy/environment/dataset input bound by one inventory."""
+    """Every config/policy/environment/dataset/plan input bound by one inventory."""
     return bound_input_paths(
         cells,
         repo_root,
         policy_paths=policy_paths,
         plan_doc=plan_doc,
+        plan_path=plan_path,
     )
 
 
@@ -1210,6 +1970,8 @@ def input_binding_map(
     *,
     policy_paths: Optional[dict[str, Path]] = None,
     plan_doc: Optional[dict] = None,
+    plan_path: Optional[Path] = None,
+    plan_sha256: Optional[str] = None,
 ) -> tuple[dict[str, dict[str, str]], list[str]]:
     """Hash the current launch inputs into the shared-contract binding shape.
 
@@ -1220,14 +1982,43 @@ def input_binding_map(
     """
     bindings: dict[str, dict[str, str]] = {}
     errors: list[str] = []
+    for cell in cells:
+        if cell.get("controller") == "rl" and not (policy_paths or {}).get(
+            cell["scenario_id"]
+        ):
+            errors.append(f"RL policy for scenario {cell['scenario_id']} is not bound")
     for key, path in bound_input_paths(
         cells,
         repo_root,
         policy_paths=policy_paths,
         plan_doc=plan_doc,
+        plan_path=plan_path,
     ):
+        prefix = key.partition("/")[0]
+        required_root = (
+            Path(repo_root)
+            if prefix in {"config", "dataset", "environment"}
+            or prefix in {"config_abs", "dataset_abs", "environment_abs"}
+            else None
+        )
+        path_errors = regular_file_errors(
+            path,
+            f"launch input {key}",
+            root=required_root,
+        )
+        if path_errors:
+            errors.extend(path_errors)
+            continue
         try:
-            digest = sha256_file(path)
+            if prefix in {"plan", "plan_abs"} and plan_sha256 is not None:
+                if not SHA256_RE.match(plan_sha256):
+                    errors.append(
+                        f"launch input {key} snapshot digest is not a 64-hex SHA-256"
+                    )
+                    continue
+                digest = plan_sha256
+            else:
+                digest = sha256_file(path)
         except OSError as exc:
             errors.append(f"launch input {key} is unreadable ({path}): {exc}")
             continue
@@ -1236,6 +2027,40 @@ def input_binding_map(
             "sha256": digest,
         }
     return bindings, errors
+
+
+def input_binding_paths(
+    input_bindings: dict[str, dict[str, str]],
+) -> list[tuple[str, Path]]:
+    """Resolve the concrete paths in an authoritative input-binding map."""
+    paths: list[tuple[str, Path]] = []
+    for key, binding in input_bindings.items():
+        path_value = binding.get("path") if isinstance(binding, dict) else None
+        if isinstance(path_value, str) and path_value:
+            paths.append((key, Path(path_value)))
+    return paths
+
+
+def current_input_binding_errors(
+    expected: dict[str, dict[str, str]],
+    cells: list[dict],
+    repo_root: Path,
+    *,
+    policy_paths: Optional[dict[str, Path]] = None,
+    plan_doc: Optional[dict] = None,
+    plan_path: Optional[Path] = None,
+) -> list[str]:
+    """Re-hash launch inputs and compare them with an approved map."""
+    current, errors = input_binding_map(
+        cells,
+        repo_root,
+        policy_paths=policy_paths,
+        plan_doc=plan_doc,
+        plan_path=plan_path,
+    )
+    if errors:
+        return errors
+    return approval_input_binding_errors({"input_bindings": expected}, current)
 
 
 def approval_input_binding_errors(
@@ -1273,6 +2098,66 @@ def approval_input_binding_errors(
     return errors
 
 
+def _canonical_summary_key(
+    cells: list[dict], repo_root: Path, input_bindings: dict
+) -> tuple[str, str]:
+    """Return the canonical config and policy summary binding keys."""
+    if not cells:
+        raise GateError("cannot bind summaries for an empty inventory")
+    config_path = Path(repo_root) / cells[0]["config"]
+    config_key = artifact_key("config", config_path, repo_root)
+    rl_cells = [cell for cell in cells if cell.get("controller") == "rl"]
+    if rl_cells:
+        policy_key = policy_artifact_key(rl_cells[0]["scenario_id"])
+    else:
+        policy_key = artifact_key("environment", Path(repo_root) / "uv.lock", repo_root)
+    return config_key, policy_key
+
+
+def receipt_summary_binding_errors(
+    receipt: dict,
+    cells: list[dict],
+    repo_root: Path,
+) -> list[str]:
+    """Require category-specific config/policy receipt summaries.
+
+    Backend B's shared contract proves that each summary matches *some* input
+    binding. The operational seam is stricter: a config summary must be the
+    canonical config for the inventory and a policy summary must be the
+    canonical scenario policy (or the environment lock for a non-RL matrix).
+    """
+    errors: list[str] = []
+    bindings = receipt.get("input_bindings")
+    if not isinstance(bindings, dict):
+        return ["receipt.input_bindings must be an object for summary binding"]
+    try:
+        config_key, policy_key = _canonical_summary_key(cells, repo_root, bindings)
+    except GateError as exc:
+        return [str(exc)]
+    for label, key in (("config", config_key), ("policy", policy_key)):
+        binding = bindings.get(key)
+        if not isinstance(binding, dict):
+            errors.append(f"receipt.{label} summary binding '{key}' is missing")
+            continue
+        path_value = receipt.get(f"{label}_path")
+        digest_value = receipt.get(f"{label}_sha256")
+        bound_path = binding.get("path")
+        if (
+            not isinstance(path_value, str)
+            or not isinstance(bound_path, str)
+            or os.path.normcase(os.path.abspath(path_value))
+            != os.path.normcase(os.path.abspath(bound_path))
+        ):
+            errors.append(
+                f"receipt.{label}_path does not match canonical binding '{key}'"
+            )
+        if digest_value != binding.get("sha256"):
+            errors.append(
+                f"receipt.{label}_sha256 does not match canonical binding '{key}'"
+            )
+    return errors
+
+
 def config_binding(
     cells: list[dict],
     repo_root: Path,
@@ -1287,11 +2172,12 @@ def config_binding(
     """
     if not cells:
         raise GateError("cannot bind a config for an empty inventory")
-    if input_bindings:
-        for key, binding in input_bindings.items():
-            if key.startswith("config/"):
-                return Path(binding["path"]), binding["sha256"]
-        raise GateError("input bindings contain no config binding")
+    if input_bindings is not None:
+        config_key, _ = _canonical_summary_key(cells, repo_root, input_bindings)
+        binding = input_bindings.get(config_key)
+        if not isinstance(binding, dict):
+            raise GateError(f"config binding '{config_key}' is missing")
+        return Path(binding["path"]), binding["sha256"]
     path = Path(repo_root) / cells[0]["config"]
     return path, sha256_file(path)
 
@@ -1309,23 +2195,12 @@ def policy_binding(
     the mandatory environment lock is the summary. With an authoritative
     input-binding map, the pair is copied directly from that map.
     """
-    if input_bindings:
-        policies = policy_paths or {}
-        rl_cells = [cell for cell in cells if cell.get("controller") == "rl"]
-        if rl_cells:
-            scenario_id = rl_cells[0]["scenario_id"]
-            path = policies.get(scenario_id)
-            if path is None:
-                raise GateError(f"RL policy for {scenario_id} is not bound")
-            key = artifact_key("rl_policy", Path(path), repo_root)
-            binding = input_bindings.get(key)
-            if binding is None:
-                raise GateError(f"RL policy binding '{key}' is missing")
-            return Path(binding["path"]), binding["sha256"]
-        for key, binding in input_bindings.items():
-            if key.startswith("environment/"):
-                return Path(binding["path"]), binding["sha256"]
-        raise GateError("input bindings contain no environment policy binding")
+    if input_bindings is not None:
+        _, policy_key = _canonical_summary_key(cells, repo_root, input_bindings)
+        binding = input_bindings.get(policy_key)
+        if not isinstance(binding, dict):
+            raise GateError(f"policy binding '{policy_key}' is missing")
+        return Path(binding["path"]), binding["sha256"]
 
     policies = policy_paths or {}
     rl_cells = [cell for cell in cells if cell.get("controller") == "rl"]
@@ -1337,6 +2212,31 @@ def policy_binding(
         return Path(path), sha256_file(Path(path))
     path = Path(repo_root) / "uv.lock"
     return path, sha256_file(path)
+
+
+def policy_paths_from_input_bindings(
+    input_bindings: dict[str, dict[str, str]],
+    repo_root: Path,
+) -> dict[str, Path]:
+    """Recover the explicit scenario-to-policy map from canonical bindings.
+
+    Canonical policy keys are ``rl_policy/<scenario_id>``. Legacy path-shaped
+    keys are deliberately ignored because a policy filename (for example
+    ``lmp_scenario_d.json``) is not release identity and must never be parsed
+    to guess a scenario.
+    """
+    del repo_root  # retained in the signature for operational compatibility
+    policy_paths: dict[str, Path] = {}
+    for key, binding in input_bindings.items():
+        prefix, separator, remainder = key.partition("/")
+        if prefix != "rl_policy" or not separator or "/" in remainder:
+            continue
+        if not SAFE_COMPONENT_RE.fullmatch(remainder):
+            continue
+        path_value = binding.get("path") if isinstance(binding, dict) else None
+        if isinstance(path_value, str) and path_value:
+            policy_paths[remainder] = Path(path_value)
+    return policy_paths
 
 
 def receipt_payload(
@@ -1364,9 +2264,10 @@ def receipt_payload(
     experiment_module: str = DEFAULT_EXPERIMENT_MODULE,
 ) -> dict:
     """Build one Backend-B-schema receipt without inventing local fields."""
+    invocation_id = f"{plan}:{phase}:{subset}"
     return {
-        "receipt_id": f"receipt_{plan}_{phase}_{subset}",
-        "invocation_id": f"{plan}:{phase}:{subset}",
+        "receipt_id": f"receipt_{invocation_id}",
+        "invocation_id": invocation_id,
         "status": "completed",
         "plan": plan,
         "phase": phase,
@@ -1398,16 +2299,23 @@ def write_receipt(
     path: Path,
     payload: dict,
     *,
-    approval: Optional[dict] = None,
-    approval_sha256: Optional[str] = None,
-    checkout_root: Optional[Path] = None,
+    approval: dict,
+    approval_sha256: str,
+    checkout_root: Path,
+    cells: list[dict],
+    repo_root: Optional[Path] = None,
+    approval_root: Optional[Path] = None,
 ) -> None:
     """Validate and write one invocation receipt atomically and immutably.
 
     The authoritative shared contract validates the receipt against its
-    approval before any byte is written. A receipt is written exactly once:
-    an existing path (including a symlinked one) is never overwritten or
-    resealed.
+    approval before any byte is written. The operational seal additionally
+    requires the exact planned physical matrix: every planned run must have
+    the protected 13-file profile, no unplanned matrix content may exist, and
+    the receipt's artifact map must equal the bytes currently on disk.
+
+    A receipt is written exactly once: an existing path (including a
+    symlinked one) is never overwritten or resealed.
     """
     path = Path(path)
     if os.path.lexists(path):
@@ -1415,16 +2323,141 @@ def write_receipt(
             f"refusing to write receipt {path}: it already exists "
             f"(receipts are immutable; never auto-sealed or reused)"
         )
+
     errors = receipt_errors(
         payload,
         approval=approval,
         approval_sha256=approval_sha256,
         require_completed=True,
         checkout_root=checkout_root,
+        cells=cells,
     )
+    approval_path_value = payload.get("approval_path")
+    approval_root_path = resolve_approval_root(approval_root)
+    if not isinstance(approval_path_value, str) or not approval_path_value:
+        errors.append("receipt.approval_path is required for a fresh approval check")
+    else:
+        approval_file = Path(approval_path_value)
+        errors.extend(regular_file_errors(approval_file, "receipt approval file"))
+        errors.extend(
+            approval_path_errors(approval_file, Path(repo_root or checkout_root))
+        )
+        errors.extend(
+            approval_location_errors(
+                approval_file,
+                Path(repo_root or checkout_root),
+                plan=str(payload.get("plan") or ""),
+                phase=str(payload.get("phase") or ""),
+                subset=str(payload.get("subset") or ""),
+                approval_id=str(approval.get("approval_id") or ""),
+                approval_root=approval_root_path,
+            )
+        )
+        if not errors:
+            try:
+                current_approval, current_digest = read_approval(approval_file)
+            except GateError as exc:
+                errors.append(f"receipt approval file is no longer readable: {exc}")
+            else:
+                if current_digest != approval_sha256:
+                    errors.append("approval file bytes changed before receipt sealing")
+                if current_approval != approval:
+                    errors.append(
+                        "approval file content changed before receipt sealing"
+                    )
     if errors:
-        raise GateError("receipt failed shared-contract validation: " + "; ".join(errors))
-    atomic_write_json(path, payload)
+        raise GateError(
+            "receipt failed shared-contract validation: " + "; ".join(errors)
+        )
+
+    if not cells:
+        errors.append("cannot seal a receipt for an empty planned inventory")
+    planned_run_ids = [run_id_for_cell(cell) for cell in cells]
+    recorded_run_ids = payload.get("run_ids")
+    if not isinstance(recorded_run_ids, list):
+        errors.append("receipt.run_ids must be a list")
+    elif sorted(str(item) for item in recorded_run_ids) != sorted(planned_run_ids):
+        errors.append(
+            "receipt.run_ids do not match the exact planned inventory "
+            f"(planned {len(planned_run_ids)}, recorded "
+            f"{len(recorded_run_ids) if isinstance(recorded_run_ids, list) else 0})"
+        )
+
+    output_value = payload.get("output_dir")
+    if not isinstance(output_value, str) or not output_value:
+        errors.append("receipt.output_dir must be an absolute path")
+        output_dir = Path(path).parent.parent
+    else:
+        output_dir = Path(output_value)
+        if not output_dir.is_absolute():
+            errors.append("receipt.output_dir must be absolute")
+        canonical_output = Path(os.path.abspath(output_dir))
+        if os.path.normcase(str(Path(output_value))) != os.path.normcase(
+            str(canonical_output)
+        ):
+            errors.append("receipt.output_dir is not canonical")
+        output_dir = canonical_output
+
+    subset = payload.get("subset")
+    errors.extend(
+        canonical_output_name_errors(
+            output_dir,
+            str(payload.get("phase") or ""),
+            str(payload.get("plan") or ""),
+            str(payload.get("reviewed_commit") or ""),
+            subset=str(subset) if isinstance(subset, str) else None,
+            approval_root=approval_root_path,
+        )
+    )
+    expected_path = output_dir / "receipts" / f"{subset}.json"
+    if os.path.normcase(str(Path(os.path.abspath(path)))) != os.path.normcase(
+        str(expected_path)
+    ):
+        errors.append(f"receipt path {path} is not the canonical path {expected_path}")
+
+    physical_hashes: dict[str, str] = {}
+    if not errors:
+        physical_hashes, physical_errors = artifact_set_from_disk(
+            output_dir,
+            cells,
+            Path(repo_root or checkout_root),
+            receipt=payload,
+            bound_inputs=input_binding_paths(payload.get("input_bindings") or {}),
+            invocation_subset=(
+                str(subset) if isinstance(subset, str) and subset else None
+            ),
+        )
+        errors.extend(physical_errors)
+        artifact_set = {"artifacts": physical_hashes, "receipt": payload}
+        errors.extend(
+            artifact_set_errors(
+                artifact_set,
+                receipt=payload,
+                approval=approval,
+                approval_sha256=approval_sha256,
+                expected_artifacts=set(physical_hashes),
+                checkout_root=checkout_root,
+            )
+        )
+        # Re-read the approval after the potentially long artifact/input scan
+        # so a concurrent replacement cannot be sealed under stale approval
+        # bytes. This is the final approval freshness check at the write edge.
+        try:
+            final_approval, final_digest = read_approval(approval_file)
+        except GateError as exc:
+            errors.append(f"receipt approval file is no longer readable: {exc}")
+        else:
+            if final_digest != approval_sha256:
+                errors.append("approval file bytes changed before receipt sealing")
+            if final_approval != approval:
+                errors.append("approval file content changed before receipt sealing")
+
+    if errors:
+        raise GateError(
+            "receipt failed physical/complete-matrix validation: "
+            + "; ".join(dict.fromkeys(errors))
+        )
+    atomic_create_json(path, payload)
 
 
 # --------------------------------------------------------------------------- #
@@ -1476,16 +2509,23 @@ def env_binding_errors(plan_doc: dict, repo_root: Path) -> list[str]:
     """Gate B byte bindings recorded in the plan: the environment lock and the dataset."""
     errors: list[str] = []
     uv_lock = Path(repo_root) / "uv.lock"
-    try:
-        current = sha256_file(uv_lock)
-    except OSError as exc:
-        errors.append(f"uv.lock unreadable: {exc}")
-    else:
-        if plan_doc.get("environment_lock_sha256") != current:
-            errors.append(
-                f"uv.lock SHA-256 {current} != plan-recorded "
-                f"{plan_doc.get('environment_lock_sha256')!r}"
-            )
+    lock_errors = regular_file_errors(
+        uv_lock,
+        "uv.lock",
+        root=Path(repo_root),
+    )
+    errors.extend(lock_errors)
+    if not lock_errors:
+        try:
+            current = sha256_file(uv_lock)
+        except OSError as exc:
+            errors.append(f"uv.lock unreadable: {exc}")
+        else:
+            if plan_doc.get("environment_lock_sha256") != current:
+                errors.append(
+                    f"uv.lock SHA-256 {current} != plan-recorded "
+                    f"{plan_doc.get('environment_lock_sha256')!r}"
+                )
     dataset_rel = plan_doc.get("dataset_path")
     dataset_expected = plan_doc.get("dataset_sha256")
     if (
@@ -1493,16 +2533,24 @@ def env_binding_errors(plan_doc: dict, repo_root: Path) -> list[str]:
         and dataset_rel
         and isinstance(dataset_expected, str)
     ):
-        try:
-            current = sha256_file(Path(repo_root) / dataset_rel)
-        except OSError as exc:
-            errors.append(f"dataset {dataset_rel} unreadable: {exc}")
-        else:
-            if current != dataset_expected:
-                errors.append(
-                    f"dataset {dataset_rel} SHA-256 {current} != plan-recorded "
-                    f"{dataset_expected}"
-                )
+        dataset_path = Path(repo_root) / dataset_rel
+        path_errors = regular_file_errors(
+            dataset_path,
+            f"dataset {dataset_rel}",
+            root=Path(repo_root),
+        )
+        errors.extend(path_errors)
+        if not path_errors:
+            try:
+                current = sha256_file(dataset_path)
+            except OSError as exc:
+                errors.append(f"dataset {dataset_rel} unreadable: {exc}")
+            else:
+                if current != dataset_expected:
+                    errors.append(
+                        f"dataset {dataset_rel} SHA-256 {current} != plan-recorded "
+                        f"{dataset_expected}"
+                    )
     return errors
 
 

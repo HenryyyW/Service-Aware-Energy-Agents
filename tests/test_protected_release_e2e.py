@@ -31,16 +31,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts import release_gate as rg
 from scripts import run_benchmark_supervisor as sup
-
-
-def _write_fake_module(fake_dir: Path) -> None:
-    """Write a fake experiment module by copying the working test module."""
-    import shutil
-
-    # Copy the working fake module from the test file
-    source = Path(__file__).parent / "test_fake_module.py"
-    shutil.copy2(source, fake_dir / "fake_experiment.py")
 
 
 def _write_fake_module(fake_dir: Path) -> None:
@@ -79,7 +71,10 @@ def _fixture(tmp_path: Path) -> dict:
 
     output_dir = (
         tmp_path
-        / "out"
+        / "approval-root"
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
     plan = tmp_path / "run_plan.json"
@@ -133,8 +128,18 @@ def _fixture(tmp_path: Path) -> dict:
     config_sha = hashlib.sha256(config_path.read_bytes()).hexdigest()
     lock_sha = hashlib.sha256(uv_lock_path.read_bytes()).hexdigest()
     input_bindings = {
-        "config/configs/m1/pool_tou/scenario_d.yaml": {"path": str(config_path.absolute()), "sha256": config_sha},
-        "environment/uv.lock": {"path": str(uv_lock_path.absolute()), "sha256": lock_sha},
+        "config/configs/m1/pool_tou/scenario_d.yaml": {
+            "path": str(config_path.absolute()),
+            "sha256": config_sha,
+        },
+        "environment/uv.lock": {
+            "path": str(uv_lock_path.absolute()),
+            "sha256": lock_sha,
+        },
+        rg.artifact_key("plan", plan, repo): {
+            "path": str(plan.absolute()),
+            "sha256": hashlib.sha256(plan.read_bytes()).hexdigest(),
+        },
     }
     approval.write_text(
         json.dumps(
@@ -174,6 +179,12 @@ def _fixture(tmp_path: Path) -> dict:
         "fake_dir": fake_dir,
         "approval_root": approval_root,
     }
+
+
+def _rewrite_json(path: Path, mutate) -> None:
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    mutate(doc)
+    path.write_text(json.dumps(doc, indent=2), encoding="utf-8")
 
 
 def _protected_args(fx: dict) -> list[str]:
@@ -285,6 +296,145 @@ def test_exact_repeat_with_valid_receipt_is_idempotent(fx):
     code = sup.main(_protected_args(fx))
     assert code == 0
     assert _snapshot(fx["output_dir"]) == before
+
+
+def test_protected_run_uses_approval_bound_opaque_rl_policy(fx, tmp_path: Path):
+    """The canonical scenario key is authoritative, not a policy filename."""
+    plan = json.loads(fx["plan"].read_text(encoding="utf-8"))
+    cell = plan["subsets"]["primary"]["d_audit"][0]
+    cell["controller"] = "rl"
+    fx["plan"].write_text(json.dumps(plan, indent=2), encoding="utf-8")
+
+    policy = tmp_path / "opaque-policy.bin"
+    policy.write_bytes(b"{}\n")
+    cells = [cell]
+    input_bindings, binding_errors = rg.input_binding_map(
+        cells,
+        fx["repo"],
+        policy_paths={"scenario_d": policy},
+        plan_path=fx["plan"],
+    )
+    assert binding_errors == []
+
+    def update_approval(doc: dict) -> None:
+        doc["inventory_sha256"] = rg.inventory_digest(cells)
+        doc["input_bindings"] = input_bindings
+
+    _rewrite_json(fx["approval"], update_approval)
+
+    assert sup.main(_protected_args(fx)) == 0
+    run_dir = fx["output_dir"] / "scenario_d" / "scenario_d_rl_42"
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["rl_policy_path"] == str(policy.resolve())
+
+    receipt = json.loads(
+        (fx["output_dir"] / "receipts" / "d_audit.json").read_text(encoding="utf-8")
+    )
+    assert receipt["input_bindings"][rg.policy_artifact_key("scenario_d")] == {
+        "path": str(policy.absolute()),
+        "sha256": hashlib.sha256(policy.read_bytes()).hexdigest(),
+    }
+    assert "rl_policy/scenario_d" in receipt["artifact_hashes"]
+
+    # The stored-receipt path must also resolve the canonical policy key.
+    before = _snapshot(fx["output_dir"])
+    assert sup.main(_protected_args(fx)) == 0
+    assert _snapshot(fx["output_dir"]) == before
+
+
+@pytest.mark.parametrize(
+    ("flag", "value"),
+    [
+        ("--llm-backend", "unsupported-backend"),
+        ("--llm-model", "unsupported-model"),
+    ],
+)
+def test_protected_mode_rejects_llm_override(fx, flag, value, capsys):
+    code = sup.main(_protected_args(fx) + [flag, value])
+    assert code == 2
+    output = capsys.readouterr().out
+    assert f"{flag} is not supported in protected mode" in output
+    assert not fx["output_dir"].exists()
+
+
+def test_protected_mode_rejects_llm_controller_cell(fx, capsys):
+    plan = json.loads(fx["plan"].read_text(encoding="utf-8"))
+    plan["subsets"]["primary"]["d_audit"][0]["controller"] = "llm_agent_verified"
+    fx["plan"].write_text(json.dumps(plan, indent=2), encoding="utf-8")
+
+    code = sup.main(_protected_args(fx))
+    assert code == 2
+    output = capsys.readouterr().out
+    assert "protected LLM cell" in output
+    assert not fx["output_dir"].exists()
+
+
+def test_protected_mode_rejects_contradictory_regime(fx, capsys):
+    code = sup.main(_protected_args(fx) + ["--regime", "lmp"])
+    assert code == 2
+    output = capsys.readouterr().out
+    assert "--regime 'lmp' contradicts --phase 'pooltou'" in output
+    assert not fx["output_dir"].exists()
+
+
+@pytest.mark.parametrize("mutation", ["approval", "config"])
+def test_protected_launch_rechecks_current_bytes_before_side_effects(
+    fx, monkeypatch, capsys, mutation
+):
+    real_validate = sup.validate_release_contract
+    real_run = subprocess.run
+    child_calls: list[object] = []
+
+    def validate_then_mutate(args):
+        errors, context = real_validate(args)
+        if context is not None:
+            if mutation == "approval":
+                with fx["approval"].open("ab") as handle:
+                    handle.write(b"\n")
+            else:
+                config = fx["repo"] / "configs" / "m1" / "pool_tou" / "scenario_d.yaml"
+                config.write_text("scenario: changed\n", encoding="utf-8")
+        return errors, context
+
+    def run_spy(command, *args, **kwargs):
+        if isinstance(command, (list, tuple)) and "-m" in command:
+            child_calls.append(command)
+        return real_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(sup, "validate_release_contract", validate_then_mutate)
+    monkeypatch.setattr(sup.subprocess, "run", run_spy)
+
+    code = sup.main(_protected_args(fx))
+    assert code == 2
+    output = capsys.readouterr().out
+    assert "PROTECTED LAUNCH INPUTS CHANGED" in output
+    assert child_calls == []
+    assert not fx["output_dir"].exists()
+
+
+def test_receipt_sealing_rechecks_approval_bytes_at_write_boundary(
+    fx, monkeypatch, capsys
+):
+    """A concurrent approval replacement cannot be sealed under stale bytes."""
+    real_scan = rg.artifact_set_from_disk
+    calls = {"count": 0}
+
+    def scan_then_mutate(*args, **kwargs):
+        result = real_scan(*args, **kwargs)
+        calls["count"] += 1
+        if calls["count"] == 1:
+            with fx["approval"].open("ab") as handle:
+                handle.write(b"\n")
+        return result
+
+    monkeypatch.setattr(rg, "artifact_set_from_disk", scan_then_mutate)
+
+    code = sup.main(_protected_args(fx))
+    assert code == 1
+    output = capsys.readouterr().out
+    assert "RECEIPT WRITE FAILED" in output
+    assert "approval file bytes changed before receipt sealing" in output
+    assert not (fx["output_dir"] / "receipts" / "d_audit.json").exists()
 
 
 def test_protected_dry_run_performs_zero_writes(fx):

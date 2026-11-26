@@ -53,6 +53,22 @@ def _fixture_repo(tmp_path: Path) -> tuple[Path, str]:
     return repo, _git(repo, "rev-parse", "HEAD").strip()
 
 
+def _write_protected_profile(run_dir: Path) -> None:
+    """Write the exact protected 13-file physical profile."""
+    run_dir.mkdir(parents=True, exist_ok=True)
+    for name in rg.PRODUCED_ROOT_ARTIFACT_FILES:
+        (run_dir / name).write_text("{}\n", encoding="utf-8")
+    plots = run_dir / "plots"
+    plots.mkdir(exist_ok=True)
+    for name in (
+        "trajectories.png",
+        "kpis.png",
+        "grid_diagnostics.png",
+        "fairness.png",
+    ):
+        (plots / name).write_bytes(b"\x89PNG\r\n\x1a\n")
+
+
 def _write_plan(repo: Path, commit: str) -> Path:
     plan = repo.parent / "run_plan.json"
     lock_sha = rg.sha256_file(repo / "uv.lock")
@@ -94,13 +110,19 @@ def _write_approval(
     environment_lock_sha256: str,
     cells: list[dict],
     repo: Path,
+    plan_path: Path,
 ) -> None:
     """Write a Backend B schema approval for testing."""
     import os
     from datetime import datetime, timezone
 
     # Compute input_bindings for the approval
-    input_bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths={})
+    input_bindings_map, _ = rg.input_binding_map(
+        cells,
+        repo,
+        policy_paths={},
+        plan_path=plan_path,
+    )
 
     doc = {
         "status": "approved",
@@ -148,8 +170,10 @@ def test_supervisor_validates_approval_via_shared_contract(tmp_path: Path, monke
     _write_approval(
         approval_path,
         commit=commit,
-        output_dir=tmp_path
-        / "out"
+        output_dir=approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
@@ -162,11 +186,14 @@ def test_supervisor_validates_approval_via_shared_contract(tmp_path: Path, monke
             }
         ],
         repo=repo,
+        plan_path=plan_path,
     )
 
     output_dir = (
-        tmp_path
-        / "out"
+        approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
 
@@ -179,7 +206,7 @@ def test_supervisor_validates_approval_via_shared_contract(tmp_path: Path, monke
     assert errors == []
 
     # Supervisor should delegate to the same function
-    rg.APPROVAL_ROOT = approval_root
+    monkeypatch.setattr(rg, "APPROVAL_ROOT", approval_root)
     args = sup.build_parser().parse_args(
         [
             "--plan",
@@ -209,7 +236,9 @@ def test_supervisor_validates_approval_via_shared_contract(tmp_path: Path, monke
     assert not any("approval" in e for e in errors), f"approval errors: {errors}"
 
 
-def test_preflight_uses_supervisor_validate_release_contract(tmp_path: Path):
+def test_preflight_uses_supervisor_validate_release_contract(
+    tmp_path: Path, monkeypatch
+):
     """Preflight calls supervisor's validate_release_contract, not its own copy."""
     repo, commit = _fixture_repo(tmp_path)
     plan_path = _write_plan(repo, commit)
@@ -231,8 +260,10 @@ def test_preflight_uses_supervisor_validate_release_contract(tmp_path: Path):
     _write_approval(
         approval_path,
         commit=commit,
-        output_dir=tmp_path
-        / "out"
+        output_dir=approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
@@ -245,16 +276,19 @@ def test_preflight_uses_supervisor_validate_release_contract(tmp_path: Path):
             }
         ],
         repo=repo,
+        plan_path=plan_path,
     )
 
     output_dir = (
-        tmp_path
-        / "out"
+        approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
 
     # Preflight should call supervisor.validate_release_contract
-    rg.APPROVAL_ROOT = approval_root
+    monkeypatch.setattr(rg, "APPROVAL_ROOT", approval_root)
     args = pf.build_parser().parse_args(
         [
             "--plan",
@@ -313,13 +347,15 @@ def test_supervisor_rejects_legacy_approval_keys(tmp_path: Path, monkeypatch):
     approval_path.write_text(json.dumps(old_approval, indent=2))
 
     output_dir = (
-        tmp_path
-        / "out"
+        approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
 
     monkeypatch.setattr(sup, "REPO", repo)
-    rg.APPROVAL_ROOT = approval_root
+    monkeypatch.setattr(rg, "APPROVAL_ROOT", approval_root)
     args = sup.build_parser().parse_args(
         [
             "--plan",
@@ -371,8 +407,10 @@ def test_supervisor_rejects_legacy_receipt_keys(tmp_path: Path, monkeypatch):
     _write_approval(
         approval_path,
         commit=commit,
-        output_dir=tmp_path
-        / "out"
+        output_dir=approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
@@ -385,12 +423,15 @@ def test_supervisor_rejects_legacy_receipt_keys(tmp_path: Path, monkeypatch):
             }
         ],
         repo=repo,
+        plan_path=plan_path,
     )
 
     # Create artifacts
     output_dir = (
-        tmp_path
-        / "out"
+        approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
     cell_dir = output_dir / "scenario_d" / "scenario_d_rule_based_42"
@@ -430,7 +471,7 @@ def test_supervisor_rejects_legacy_receipt_keys(tmp_path: Path, monkeypatch):
     receipt_path.write_text(json.dumps(old_receipt, indent=2))
 
     monkeypatch.setattr(sup, "REPO", repo)
-    rg.APPROVAL_ROOT = approval_root
+    monkeypatch.setattr(rg, "APPROVAL_ROOT", approval_root)
     args = sup.build_parser().parse_args(
         [
             "--plan",
@@ -483,8 +524,10 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
     _write_approval(
         approval_path,
         commit=commit,
-        output_dir=tmp_path
-        / "out"
+        output_dir=approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
@@ -497,17 +540,18 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
             }
         ],
         repo=repo,
+        plan_path=plan_path,
     )
 
     output_dir = (
-        tmp_path
-        / "out"
+        approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
     cell_dir = output_dir / "scenario_d" / "scenario_d_rule_based_42"
-    cell_dir.mkdir(parents=True)
-    (cell_dir / "result.json").write_text("{}")
-    (cell_dir / "manifest.json").write_text("{}")
+    _write_protected_profile(cell_dir)
 
     # Create a valid receipt but with wrong artifact hash
     cells = [
@@ -521,10 +565,22 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
     config_path, config_sha256 = rg.config_binding(cells, repo)
     policy_path, policy_sha256 = rg.policy_binding(cells, repo)
     artifact_hashes, _ = rg.artifact_set_from_disk(
-        output_dir, cells, repo, bound_inputs=rg.bound_input_bindings(cells, repo)
+        output_dir,
+        cells,
+        repo,
+        bound_inputs=rg.bound_input_bindings(
+            cells,
+            repo,
+            plan_path=plan_path,
+        ),
     )
     run_ids = [rg.run_id_for_cell(c) for c in cells]
-    input_bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths={})
+    input_bindings_map, _ = rg.input_binding_map(
+        cells,
+        repo,
+        policy_paths={},
+        plan_path=plan_path,
+    )
     payload = rg.receipt_payload(
         plan="primary",
         phase="pooltou",
@@ -554,6 +610,10 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
         payload,
         approval=json.loads(approval_path.read_text()),
         approval_sha256=rg.sha256_file(approval_path),
+        checkout_root=repo,
+        cells=cells,
+        repo_root=repo,
+        approval_root=approval_root,
     )
 
     # Tamper the artifact hash
@@ -564,7 +624,7 @@ def test_receipt_artifact_set_mismatch_rejected(tmp_path: Path, monkeypatch):
     receipt_path.write_text(json.dumps(receipt, indent=2))
 
     monkeypatch.setattr(sup, "REPO", repo)
-    rg.APPROVAL_ROOT = approval_root
+    monkeypatch.setattr(rg, "APPROVAL_ROOT", approval_root)
     args = sup.build_parser().parse_args(
         [
             "--plan",
@@ -617,8 +677,10 @@ def test_receipt_missing_artifact_rejected(tmp_path: Path, monkeypatch):
     _write_approval(
         approval_path,
         commit=commit,
-        output_dir=tmp_path
-        / "out"
+        output_dir=approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary",
         inventory_sha256=inventory_sha,
         environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
@@ -631,11 +693,14 @@ def test_receipt_missing_artifact_rejected(tmp_path: Path, monkeypatch):
             }
         ],
         repo=repo,
+        plan_path=plan_path,
     )
 
     output_dir = (
-        tmp_path
-        / "out"
+        approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
     # Don't create the cell directory - artifact is missing
@@ -651,10 +716,22 @@ def test_receipt_missing_artifact_rejected(tmp_path: Path, monkeypatch):
     config_path, config_sha256 = rg.config_binding(cells, repo)
     policy_path, policy_sha256 = rg.policy_binding(cells, repo)
     artifact_hashes, _ = rg.artifact_set_from_disk(
-        output_dir, cells, repo, bound_inputs=rg.bound_input_bindings(cells, repo)
+        output_dir,
+        cells,
+        repo,
+        bound_inputs=rg.bound_input_bindings(
+            cells,
+            repo,
+            plan_path=plan_path,
+        ),
     )
     run_ids = [rg.run_id_for_cell(c) for c in cells]
-    input_bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths={})
+    input_bindings_map, _ = rg.input_binding_map(
+        cells,
+        repo,
+        policy_paths={},
+        plan_path=plan_path,
+    )
     payload = rg.receipt_payload(
         plan="primary",
         phase="pooltou",
@@ -679,44 +756,18 @@ def test_receipt_missing_artifact_rejected(tmp_path: Path, monkeypatch):
     receipt_dir = output_dir / "receipts"
     receipt_dir.mkdir(parents=True)
     receipt_path = receipt_dir / "d_audit.json"
-    rg.write_receipt(
-        receipt_path,
-        payload,
-        approval=json.loads(approval_path.read_text()),
-        approval_sha256=rg.sha256_file(approval_path),
-    )
-
-    monkeypatch.setattr(sup, "REPO", repo)
-    rg.APPROVAL_ROOT = approval_root
-    args = sup.build_parser().parse_args(
-        [
-            "--plan",
-            "primary",
-            "--phase",
-            "pooltou",
-            "--subset",
-            "d_audit",
-            "--commit",
-            commit,
-            "--approval-file",
-            str(approval_path),
-            "--plan-file",
-            str(plan_path),
-            "--output-dir",
-            str(output_dir),
-            "--max-steps",
-            "168",
-            "--retries",
-            "0",
-            "--python",
-            sys.executable,
-        ]
-    )
-    errors, _ = sup.validate_release_contract(args)
-    assert any(
-        "artifact" in e.lower() and ("missing" in e or "unreadable" in e)
-        for e in errors
-    ), errors
+    with pytest.raises(rg.GateError, match="physical/complete-matrix"):
+        rg.write_receipt(
+            receipt_path,
+            payload,
+            approval=json.loads(approval_path.read_text()),
+            approval_sha256=rg.sha256_file(approval_path),
+            checkout_root=repo,
+            cells=cells,
+            repo_root=repo,
+            approval_root=approval_root,
+        )
+    assert not receipt_path.exists()
 
 
 def test_approval_output_dir_must_be_absolute(tmp_path: Path):
@@ -775,7 +826,7 @@ def test_approval_inventory_sha256_binds_exact_inventory(tmp_path: Path):
     # The value check happens in approval_identity_errors during validation
 
 
-def test_preflight_self_test_uses_shared_contract(tmp_path: Path):
+def test_preflight_self_test_uses_shared_contract(tmp_path: Path, monkeypatch):
     """Preflight self-test uses shared contract approval schema."""
     repo, commit = _fixture_repo(tmp_path)
     plan_path = _write_plan(repo, commit)
@@ -786,8 +837,10 @@ def test_preflight_self_test_uses_shared_contract(tmp_path: Path):
     approval_path = approval_dir / "ap-001.json"
 
     output_dir = (
-        tmp_path
-        / "out"
+        approval_root
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
     inventory_sha = rg.inventory_digest(
@@ -815,10 +868,11 @@ def test_preflight_self_test_uses_shared_contract(tmp_path: Path):
             }
         ],
         repo=repo,
+        plan_path=plan_path,
     )
 
     # Override APPROVAL_ROOT for the test
-    rg.APPROVAL_ROOT = approval_root
+    monkeypatch.setattr(rg, "APPROVAL_ROOT", approval_root)
 
     # The self-test fixture approvals must use the new schema
     doc = json.loads(approval_path.read_text())
@@ -892,8 +946,23 @@ def test_supervisor_receipt_payload_uses_shared_contract_schema():
 def _approval(tmp_path: Path, **overrides) -> dict:
     # Minimal input_bindings for the test fixture
     input_bindings = {
-        "config/configs/m1/pool_tou/scenario_d.yaml": {"path": str(tmp_path / "runs" / "pooltou" / "d_audit" / "configs" / "m1" / "pool_tou" / "scenario_d.yaml"), "sha256": "d" * 64},
-        "environment/uv.lock": {"path": str(tmp_path / "runs" / "pooltou" / "d_audit" / "uv.lock"), "sha256": LOCK_DIGEST},
+        "config/configs/m1/pool_tou/scenario_d.yaml": {
+            "path": str(
+                tmp_path
+                / "runs"
+                / "pooltou"
+                / "d_audit"
+                / "configs"
+                / "m1"
+                / "pool_tou"
+                / "scenario_d.yaml"
+            ),
+            "sha256": "d" * 64,
+        },
+        "environment/uv.lock": {
+            "path": str(tmp_path / "runs" / "pooltou" / "d_audit" / "uv.lock"),
+            "sha256": LOCK_DIGEST,
+        },
     }
     doc = {
         "status": "approved",

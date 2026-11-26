@@ -188,6 +188,29 @@ def test_real_writer_matching_provenance_root_fields(tmp_path, scenario):
     result_data = _load_json(run_dir / "result.json")
     manifest_data = _load_json(run_dir / "manifest.json")
 
+    # Independent physical oracle: the real writer must emit exactly the
+    # protected 13-file profile, including four PNG plots and no fairness.jsonl.
+    physical_files = {
+        path.relative_to(run_dir).as_posix()
+        for path in run_dir.rglob("*")
+        if path.is_file()
+    }
+    assert physical_files == {
+        "result.json",
+        "manifest.json",
+        "trajectories.jsonl",
+        "grid_diagnostics.jsonl",
+        "market_results.jsonl",
+        "settlement_result.json",
+        "pandapower_network.json",
+        "failure_history.json",
+        "kpis.json",
+        "plots/trajectories.png",
+        "plots/kpis.png",
+        "plots/grid_diagnostics.png",
+        "plots/fairness.png",
+    }
+
     # Root-level provenance fields match between result and manifest
     assert (
         result_data["scenario_config_sha256"] == manifest_data["scenario_config_sha256"]
@@ -487,7 +510,10 @@ def test_protected_supervisor_rejects_tampered_artifacts(tmp_path):
 
     output_dir = (
         tmp_path
-        / "out"
+        / "approval-root"
+        / "primary"
+        / "pooltou"
+        / "d_audit"
         / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
     )
     plan = tmp_path / "run_plan.json"
@@ -542,8 +568,18 @@ def test_protected_supervisor_rejects_tampered_artifacts(tmp_path):
     config_sha = hashlib.sha256(config_path.read_bytes()).hexdigest()
     lock_sha = hashlib.sha256(uv_lock_path.read_bytes()).hexdigest()
     input_bindings = {
-        "config/configs/m1/pool_tou/scenario_d.yaml": {"path": str(config_path.absolute()), "sha256": config_sha},
-        "environment/uv.lock": {"path": str(uv_lock_path.absolute()), "sha256": lock_sha},
+        "config/configs/m1/pool_tou/scenario_d.yaml": {
+            "path": str(config_path.absolute()),
+            "sha256": config_sha,
+        },
+        "environment/uv.lock": {
+            "path": str(uv_lock_path.absolute()),
+            "sha256": lock_sha,
+        },
+        rg.artifact_key("plan", plan, repo): {
+            "path": str(plan.absolute()),
+            "sha256": hashlib.sha256(plan.read_bytes()).hexdigest(),
+        },
     }
     approval.write_text(
         json.dumps(
@@ -589,8 +625,6 @@ def test_protected_supervisor_rejects_tampered_artifacts(tmp_path):
     )
 
     # Override REPO and APPROVAL_ROOT for the test
-    import scripts.release_gate as rg
-
     original_repo = sup.REPO
     original_approval_root = rg.APPROVAL_ROOT
     sup.REPO = repo

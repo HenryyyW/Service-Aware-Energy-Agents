@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""Build ``raw_results.json`` (the layout ``experiments/run_benchmark.py``
-writes and ``experiments/make_figures.py`` reads) from a matrix directory
-produced by ``scripts/run_benchmark_supervisor.py``.
+"""Build ``raw_results.json`` for protected separate-root invocations.
 
-The B-axis matrices were produced by the supervisor (per-run
-``<matrix>/<scenario>/<run_id>/result.json`` + ``manifest.json``), which does
-not emit the aggregated ``raw_results.json``. This script flattens every
-result with the same ``run_benchmark.extract_run_metrics`` mapping, so figures
-and tables can never disagree with the summaries computed from the same
-directory.
+Each protected invocation has its own canonical output root and exactly one
+receipt. This packager derives the planned cells from the authoritative plan,
+flattens only those cells with ``run_benchmark.extract_run_metrics``, and
+writes one ``raw_results.json`` into each invocation root. Figures and tables
+therefore consume exactly the receipt-bound planned matrix.
 
 Protected packaging gates (run before any write; failures exit 2 with zero
 writes):
 
 * git gate -- actual ``HEAD`` equals ``--reviewed-commit`` and the worktree
   is clean including untracked files;
+* complete-plan coverage -- every required plan subset has exactly one
+  canonical invocation root and receipt, with a one-to-one root/receipt
+  mapping;
 * hardened receipts -- every ``--receipt`` must be ``completed``, re-validate
   against its own stored approval identity (the approval file is re-read and
   its raw-byte digest recomputed, so tampering with either side is
-  rejected), bind the reviewed commit and the packaged matrix directory by
+  rejected), bind the reviewed commit and the packaged invocation root by
   name, pass the config/policy/uv.lock byte bindings recomputed against the
   actual repository files, and have a complete artifact set for every
   recorded cell;
@@ -28,19 +28,23 @@ writes):
 
 Usage::
 
-    python -m docs.build_raw_results --matrix experiments/matrix_full \\
-        --reviewed-commit <40-hex> --receipt <output>/receipts/main.json \\
-        [--matrix ... --receipt ...]
+    python -m docs.build_raw_results \\
+        --matrix <approval-root>/primary/pooltou/main/<invocation-root> \\
+        --receipt <main-root>/receipts/main.json \\
+        --matrix <approval-root>/primary/pooltou/d_audit/<invocation-root> \\
+        --receipt <audit-root>/receipts/d_audit.json \\
+        --plan primary --phase pooltou --reviewed-commit <40-hex> \\
+        --experiment-module experiments.run_experiment \\
+        [--plan-file docs/release/run_plan.json]
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 try:
     from scripts import release_gate as rg
@@ -53,22 +57,37 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT
 
 
-def build(matrix_dir: Path) -> Path:
+def build_payload(
+    matrix_dir: Path,
+    cells: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """Flatten exactly the receipt-bound planned cells without writing."""
     rows: List[Dict[str, Any]] = []
-    for result_file in sorted(matrix_dir.glob("scenario_*/*/result.json")):
-        scenario_id = result_file.parent.parent.name
-        run_id = result_file.parent.name
-        parsed = rg.parse_run_id(run_id)
-        if parsed is None or parsed[0] != scenario_id:
-            continue
-        _, controller, seed = parsed
-        data = json.loads(result_file.read_text())
+    for cell in cells:
+        scenario_id = str(cell["scenario_id"])
+        controller = str(cell["controller"])
+        seed = int(cell["seed"])
+        run_id = rg.run_id_for_cell(cell)
+        result_file = matrix_dir / scenario_id / run_id / "result.json"
+        data, error = rg.load_json_checked(result_file, f"result {result_file}")
+        if data is None:
+            raise ValueError(error or f"result {result_file} is not a JSON object")
         rows.append(
             extract_run_metrics(
-                data, scenario_id, controller, int(seed), runtime=0.0, run_id=run_id
+                data,
+                scenario_id,
+                controller,
+                seed,
+                runtime=0.0,
+                run_id=run_id,
             )
         )
+    return rows
 
+
+def build(matrix_dir: Path, cells: List[Dict[str, Any]]) -> Path:
+    """Flatten and write one invocation's protected raw-results payload."""
+    rows = build_payload(matrix_dir, cells)
     out = matrix_dir / "raw_results.json"
     rg.atomic_write_json(out, rows)
     print(f"{matrix_dir}: {len(rows)} runs -> {out}")
@@ -76,35 +95,75 @@ def build(matrix_dir: Path) -> Path:
 
 
 def _receipt_hardening_errors(
-    receipt_path: Path, matrix_dir: Path, reviewed_commit: str
+    receipt_path: Path,
+    matrix_dir: Path,
+    reviewed_commit: str,
+    plan_snapshot: rg.PlanSnapshot,
+    expected_plan: str,
+    expected_phase: str,
+    expected_experiment_module: str,
 ) -> List[str]:
-    receipt, load_error = rg.load_json(receipt_path)
-    if load_error:
-        return [f"receipt {receipt_path}: {load_error}"]
+    receipt = rg.load_json(receipt_path)
     if not isinstance(receipt, dict):
-        return [f"receipt {receipt_path} is not a JSON object"]
-    # Use shared contract stored_receipt_errors for full hardening
-    try:
-        plan_doc = rg.load_plan_file(REPO / "docs" / "release" / "run_plan.json")
-    except rg.GateError as exc:
-        return [f"plan load failed: {exc}"]
+        return [
+            f"receipt {receipt_path} is missing, unreadable/corrupt, or not a JSON object"
+        ]
+    # Use shared contract stored_receipt_errors for full hardening.
+    plan_doc = plan_snapshot.doc
+    plan_path = plan_snapshot.path
+    subset = receipt.get("subset")
+    if not isinstance(subset, str) or not subset:
+        return [f"receipt {receipt_path} has no subset"]
+    if receipt.get("plan") != expected_plan:
+        return [
+            f"receipt plan {receipt.get('plan')!r} != expected plan {expected_plan!r}"
+        ]
+    if receipt.get("phase") != expected_phase:
+        return [
+            f"receipt phase {receipt.get('phase')!r} != expected phase {expected_phase!r}"
+        ]
     cells, inventory_errors = rg.derive_inventory(
         plan_doc,
-        str(receipt.get("plan")),
-        str(receipt.get("phase")),
-        str(receipt.get("subset")),
+        expected_plan,
+        expected_phase,
+        subset,
     )
     errors: list[str] = list(inventory_errors)
-    policy_paths: dict[str, Path] = {}  # builder doesn't have policy context
-    input_bindings_map, binding_errors = rg.input_binding_map(cells, REPO, policy_paths=policy_paths)
+    errors.extend(
+        rg.canonical_output_name_errors(
+            matrix_dir,
+            expected_phase,
+            expected_plan,
+            reviewed_commit,
+            subset=subset,
+            approval_root=rg.resolve_approval_root(),
+        )
+    )
+
+    # Extract policy paths from receipt input_bindings for RL inventories
+    receipt_input_bindings = (
+        receipt.get("input_bindings") if isinstance(receipt, dict) else {}
+    )
+    if not isinstance(receipt_input_bindings, dict):
+        receipt_input_bindings = {}
+    policy_paths = rg.policy_paths_from_input_bindings(receipt_input_bindings, REPO)
+
+    input_bindings_map, binding_errors = rg.input_binding_map(
+        cells,
+        REPO,
+        policy_paths=policy_paths,
+        plan_doc=plan_doc,
+        plan_path=plan_path,
+        plan_sha256=plan_snapshot.sha256,
+    )
     if binding_errors:
         errors.extend(binding_errors)
     expected_approval = None
     if not errors:
         expected_approval = rg.expected_approval_identity(
-            plan=str(receipt.get("plan")),
-            phase=str(receipt.get("phase")),
-            subset=str(receipt.get("subset")),
+            plan=expected_plan,
+            phase=expected_phase,
+            subset=subset,
             plan_id=plan_doc.get("plan_id", ""),
             reviewed_commit=reviewed_commit,
             inventory_sha256=rg.inventory_digest(cells),
@@ -113,7 +172,7 @@ def _receipt_hardening_errors(
             max_steps=rg.REQUIRED_MAX_STEPS,
             retries=rg.REQUIRED_RETRIES,
             python_version=rg.REQUIRED_PYTHON_VERSION,
-            experiment_module=receipt.get("experiment_module", "experiments.run_experiment"),
+            experiment_module=expected_experiment_module,
             input_bindings=input_bindings_map,
         )
     stored_errors, _ = rg.stored_receipt_errors(
@@ -122,8 +181,14 @@ def _receipt_hardening_errors(
         output_dir=matrix_dir,
         cells=cells,
         expected_approval=expected_approval,
-        bound_inputs=rg.bound_input_bindings(cells, REPO, policy_paths=policy_paths),
-        approval_root=rg.APPROVAL_ROOT,
+        bound_inputs=rg.bound_input_bindings(
+            cells,
+            REPO,
+            policy_paths=policy_paths,
+            plan_doc=plan_doc,
+            plan_path=plan_path,
+        ),
+        approval_root=rg.resolve_approval_root(),
     )
     errors.extend(stored_errors)
     # Check output_dir matches matrix name
@@ -146,10 +211,22 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--matrix", action="append", required=True)
     parser.add_argument(
+        "--plan-file",
+        default="docs/release/run_plan.json",
+        help="Machine-readable release plan used to derive every receipt inventory",
+    )
+    parser.add_argument(
         "--reviewed-commit",
         required=True,
         help="Full 40-hex reviewed commit; actual HEAD must equal it and the "
         "worktree must be clean (untracked included) before any write",
+    )
+    parser.add_argument("--plan", choices=list(rg.PLANS), required=True)
+    parser.add_argument("--phase", choices=list(rg.PHASES), required=True)
+    parser.add_argument(
+        "--experiment-module",
+        required=True,
+        help="Authoritative experiment module bound by the reviewed approval",
     )
     parser.add_argument(
         "--receipt",
@@ -169,45 +246,144 @@ def main() -> None:
     for matrix_dir in matrices:
         if not matrix_dir.is_dir():
             errors.append(f"matrix directory not found: {matrix_dir}")
+        errors.extend(
+            rg.canonical_output_name_errors(
+                matrix_dir,
+                args.phase,
+                args.plan,
+                args.reviewed_commit,
+                approval_root=rg.resolve_approval_root(),
+            )
+        )
 
-    # (6) Enforce one-to-one receipt-to-matrix mapping:
-    # - Every requested matrix must have exactly one matching receipt
-    # - Every receipt must match exactly one requested matrix
-    # - Reject unused/duplicate receipts
-    # - Bind receipt/approval reviewed_commit to --reviewed-commit
+    plan_path = Path(args.plan_file)
+    if not plan_path.is_absolute():
+        plan_path = ROOT / plan_path
+    plan_doc: dict = {}
+    try:
+        plan_snapshot = rg.load_plan_snapshot(plan_path)
+    except rg.GateError as exc:
+        errors.append(str(exc))
+        plan_snapshot = None
+    else:
+        plan_doc = plan_snapshot.doc
+    if plan_doc:
+        if plan_doc.get("reviewed_commit") != args.reviewed_commit:
+            errors.append(
+                f"plan reviewed_commit {plan_doc.get('reviewed_commit')!r} != "
+                f"--reviewed-commit {args.reviewed_commit!r}"
+            )
+        errors.extend(rg.env_binding_errors(plan_doc, REPO))
+
+    required = rg.required_subsets_for_plan(args.plan)
+
     if len(matrices) != len(receipt_paths):
         errors.append(
             f"one-to-one mapping required: {len(matrices)} matrix(es) but "
             f"{len(receipt_paths)} receipt(s) provided"
         )
-    else:
-        # Check each matrix has exactly one matching receipt
-        matrix_matched = [False] * len(matrices)
-        receipt_used = [False] * len(receipt_paths)
-        for i, matrix_dir in enumerate(matrices):
-            matching_receipts = []
-            for j, receipt_path in enumerate(receipt_paths):
-                receipt_errors = _receipt_hardening_errors(
-                    receipt_path, matrix_dir, args.reviewed_commit
+
+    matrix_keys = [
+        os.path.normcase(os.path.abspath(str(matrix_dir))) for matrix_dir in matrices
+    ]
+    if len(set(matrix_keys)) != len(matrix_keys):
+        errors.append("duplicate matrix directory was provided more than once")
+
+    receipt_docs: List[Optional[dict]] = []
+    present_subsets: set[str] = set()
+    for receipt_path in receipt_paths:
+        receipt = rg.load_json(receipt_path)
+        receipt_docs.append(receipt)
+        if not isinstance(receipt, dict):
+            errors.append(f"receipt {receipt_path} is not a JSON object")
+            continue
+        plan = receipt.get("plan")
+        phase = receipt.get("phase")
+        subset = receipt.get("subset")
+        if not all(isinstance(value, str) and value for value in (plan, phase, subset)):
+            errors.append(f"receipt {receipt_path} has invalid plan/phase/subset")
+            continue
+        if plan != args.plan or phase != args.phase:
+            errors.append(
+                f"receipt {receipt_path} identity {plan}/{phase} does not match "
+                f"expected {args.plan}/{args.phase}"
+            )
+            continue
+        if subset not in required:
+            errors.append(
+                f"receipt {receipt_path} subset '{subset}' is not required for "
+                f"plan '{args.plan}'"
+            )
+            continue
+        if subset in present_subsets:
+            errors.append(
+                f"duplicate receipt for plan/phase/subset {plan}/{phase}/{subset}"
+            )
+        present_subsets.add(subset)
+
+    missing = [subset for subset in required if subset not in present_subsets]
+    if missing:
+        errors.append(
+            f"plan/phase {args.plan}/{args.phase} is missing required "
+            f"receipt subset(s): {missing}"
+        )
+
+    matched_pairs: list[tuple[Path, Path, str]] = []
+    matched_matrix_indexes: set[int] = set()
+    for receipt_index, (receipt_path, receipt) in enumerate(
+        zip(receipt_paths, receipt_docs)
+    ):
+        if not isinstance(receipt, dict):
+            continue
+        output_value = receipt.get("output_dir")
+        if not isinstance(output_value, str) or not output_value:
+            errors.append(f"receipt {receipt_path} has no output_dir")
+            continue
+        receipt_key = os.path.normcase(os.path.abspath(output_value))
+        matches = [
+            index
+            for index, matrix_key in enumerate(matrix_keys)
+            if matrix_key == receipt_key
+        ]
+        if len(matches) != 1:
+            errors.append(
+                f"receipt {receipt_path} matches {len(matches)} requested matrices; "
+                "exactly one is required"
+            )
+            continue
+        matrix_index = matches[0]
+        if matrix_index in matched_matrix_indexes:
+            errors.append(f"matrix {matrices[matrix_index]} matches multiple receipts")
+            continue
+        matched_matrix_indexes.add(matrix_index)
+        subset = str(receipt.get("subset"))
+        expected_receipt_path = matrices[matrix_index] / "receipts" / f"{subset}.json"
+        if os.path.normcase(os.path.abspath(receipt_path)) != os.path.normcase(
+            os.path.abspath(expected_receipt_path)
+        ):
+            errors.append(
+                f"receipt {receipt_path} is not at its canonical matrix path "
+                f"{expected_receipt_path}"
+            )
+        matched_pairs.append((receipt_path, matrices[matrix_index], subset))
+
+    for index, matrix_dir in enumerate(matrices):
+        if index not in matched_matrix_indexes:
+            errors.append(f"matrix {matrix_dir} has no matching receipt")
+
+    if plan_snapshot is not None:
+        for receipt_path, matrix_dir, _subset in matched_pairs:
+            errors.extend(
+                _receipt_hardening_errors(
+                    receipt_path,
+                    matrix_dir,
+                    args.reviewed_commit,
+                    plan_snapshot,
+                    args.plan,
+                    args.phase,
+                    args.experiment_module,
                 )
-                if not receipt_errors:
-                    matching_receipts.append(j)
-            if not matching_receipts:
-                errors.append(f"matrix {matrix_dir} has no matching receipt")
-            elif len(matching_receipts) > 1:
-                errors.append(
-                    f"matrix {matrix_dir} matches multiple receipts: "
-                    f"{[str(receipt_paths[j]) for j in matching_receipts]}"
-                )
-            else:
-                matrix_matched[i] = True
-                receipt_used[matching_receipts[0]] = True
-        # Check for unused receipts
-        for j, used in enumerate(receipt_used):
-            if not used:
-                errors.append(
-                    f"receipt {receipt_paths[j]} does not match any requested matrix (unused)"
-                )
+            )
 
     if errors:
         print("[build-raw-results] GATE FAILED (nothing written):")
@@ -215,8 +391,70 @@ def main() -> None:
             print(f"  - {error}")
         sys.exit(2)
 
-    for matrix_dir in matrices:
-        build(matrix_dir)
+    # Parse and validate every output payload before writing any of them. A
+    # malformed later matrix therefore cannot leave an earlier matrix with a
+    # newly published raw_results.json.
+    prepared: list[tuple[Path, list[dict[str, Any]]]] = []
+    for _receipt_path, matrix_dir, subset in matched_pairs:
+        cells, inventory_errors = rg.derive_inventory(
+            plan_doc,
+            args.plan,
+            args.phase,
+            subset,
+        )
+        if inventory_errors:
+            errors.extend(inventory_errors)
+            continue
+        try:
+            rows = build_payload(matrix_dir, cells)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            errors.append(f"{matrix_dir}: cannot build raw results: {exc}")
+            continue
+        prepared.append((matrix_dir, rows))
+
+    # Final write-boundary freshness check: the same plan snapshot, approvals,
+    # bound inputs, receipts, and physical artifacts must still be current.
+    if plan_snapshot is not None:
+        errors.extend(rg.plan_snapshot_current_errors(plan_snapshot))
+        for receipt_path, matrix_dir, _subset in matched_pairs:
+            errors.extend(
+                _receipt_hardening_errors(
+                    receipt_path,
+                    matrix_dir,
+                    args.reviewed_commit,
+                    plan_snapshot,
+                    args.plan,
+                    args.phase,
+                    args.experiment_module,
+                )
+            )
+
+    # Preflight every destination so one bad target cannot be discovered only
+    # after an earlier target has already been published.
+    for matrix_dir, _rows in prepared:
+        target = matrix_dir / "raw_results.json"
+        if os.path.lexists(target) and (
+            os.path.islink(target) or not os.path.isfile(target)
+        ):
+            errors.append(
+                f"raw-results target {target} is a symlink or non-regular file"
+            )
+        links = rg.symlink_component_names(Path(os.path.abspath(matrix_dir)))
+        if links:
+            errors.append(
+                f"raw-results target parent has a symlink/reparse component: {links[0]}"
+            )
+
+    if errors:
+        print("[build-raw-results] GATE FAILED (nothing written):")
+        for error in errors:
+            print(f"  - {error}")
+        sys.exit(2)
+
+    for matrix_dir, rows in prepared:
+        out = matrix_dir / "raw_results.json"
+        rg.atomic_write_json(out, rows)
+        print(f"{matrix_dir}: {len(rows)} runs -> {out}")
 
 
 if __name__ == "__main__":

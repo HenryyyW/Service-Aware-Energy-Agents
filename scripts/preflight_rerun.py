@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -92,38 +93,34 @@ def run_preflight(args: argparse.Namespace) -> int:
     if missing:
         print("[preflight] REJECTED: missing required flags: " + ", ".join(missing))
         return 2
-    probe = sup.build_parser().parse_args(
-        [
-            "--plan",
-            args.plan,
-            "--phase",
-            args.phase,
-            "--subset",
-            args.subset,
-            "--commit",
-            args.commit,
-            "--approval-file",
-            args.approval_file,
-            "--plan-file",
-            args.plan_file,
-            "--output-dir",
-            args.output_dir,
-            "--max-steps",
-            str(args.max_steps) if args.max_steps is not None else "168",
-            "--retries",
-            "0",
-            "--python",
-            args.python,
-            "--rl-policy-dir",
-            args.rl_policy_dir or "",
-            "--rl-policy-prefix",
-            args.rl_policy_prefix,
-            "--experiment-module",
-            args.experiment_module,
-        ]
-    )
-    # The empty-string --rl-policy-dir becomes None-like: normalise it back.
-    probe.rl_policy_dir = args.rl_policy_dir
+    probe_args = [
+        "--plan",
+        args.plan,
+        "--phase",
+        args.phase,
+        "--subset",
+        args.subset,
+        "--commit",
+        args.commit,
+        "--approval-file",
+        args.approval_file,
+        "--plan-file",
+        args.plan_file,
+        "--output-dir",
+        args.output_dir,
+        "--retries",
+        "0",
+        "--python",
+        args.python,
+        "--experiment-module",
+        args.experiment_module,
+    ]
+    if args.max_steps is not None:
+        probe_args.extend(["--max-steps", str(args.max_steps)])
+    if args.rl_policy_dir:
+        probe_args.extend(["--rl-policy-dir", args.rl_policy_dir])
+    probe_args.extend(["--rl-policy-prefix", args.rl_policy_prefix])
+    probe = sup.build_parser().parse_args(probe_args)
     probe.dry_run = True  # preflight never launches; skip the receipt state machine
     errors, ctx = sup.validate_release_contract(probe)
     if errors:
@@ -198,6 +195,7 @@ def _write_approval(
     repo: Optional[Path] = None,
     cells: Optional[list[dict]] = None,
     policy_paths: Optional[dict[str, Path]] = None,
+    plan_path: Optional[Path] = None,
 ) -> None:
     """Write a Backend B schema approval for testing."""
     import os
@@ -206,7 +204,12 @@ def _write_approval(
     # Build input_bindings if repo and cells provided
     input_bindings = {}
     if repo is not None and cells is not None:
-        bindings_map, _ = rg.input_binding_map(cells, repo, policy_paths=policy_paths)
+        bindings_map, _ = rg.input_binding_map(
+            cells,
+            repo,
+            policy_paths=policy_paths,
+            plan_path=plan_path,
+        )
         input_bindings = {k: dict(v) for k, v in bindings_map.items()}
 
     doc = {
@@ -273,8 +276,6 @@ def _write_plan(repo: Path, commit: str) -> Path:
 
 
 def self_test() -> int:
-    from scripts import release_gate as rg
-
     failures: list[str] = []
     checks = 0
 
@@ -291,30 +292,37 @@ def self_test() -> int:
         return f"{cell['scenario_id']}_{cell['controller']}_{cell['seed']}"
 
     original_repo = sup.REPO
+    original_approval_root = rg.APPROVAL_ROOT
+    original_env_root = os.environ.get("SAEA_APPROVAL_ROOT")
     try:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             repo = _fixture_repo(root)
             commit = _commit_of(repo)
             plan_path = _write_plan(repo, commit)
-            output_dir = (
-                root
-                / "out"
-                / (f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary")
-            )
-            # Approval must be at canonical location
+            # Approval and invocation output use the canonical subset hierarchy.
             approval_root = root / "approval-root"
+            # Resolve the root through the operational environment so every
+            # release_gate alias sees the same temporary fixture root.
+            os.environ["SAEA_APPROVAL_ROOT"] = str(approval_root)
+            output_dir = (
+                approval_root
+                / "primary"
+                / "pooltou"
+                / "d_audit"
+                / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
+            )
             approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
             approval_dir.mkdir(parents=True)
             approval_path = approval_dir / "ap-001.json"
             cells = [
-                    {
-                        "scenario_id": "scenario_d",
-                        "config": "configs/scenario_d.yaml",
-                        "controller": "rule_based",
-                        "seed": 42,
-                    }
-                ]
+                {
+                    "scenario_id": "scenario_d",
+                    "config": "configs/scenario_d.yaml",
+                    "controller": "rule_based",
+                    "seed": 42,
+                }
+            ]
             _write_approval(
                 approval_path,
                 commit=commit,
@@ -323,11 +331,12 @@ def self_test() -> int:
                 environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
                 repo=repo,
                 cells=cells,
+                plan_path=plan_path,
             )
 
-            # Override APPROVAL_ROOT for the test
-            import scripts.release_gate as rg
-
+            # Override APPROVAL_ROOT for the test. Use the module selected at
+            # import time so direct CLI execution and package imports share the
+            # same release-gate state.
             rg.APPROVAL_ROOT = approval_root
 
             def probe(
@@ -723,7 +732,6 @@ def self_test() -> int:
                 # Write all required companion artifacts for protected sharing-enabled phases
                 (run_dir / "trajectories.jsonl").write_text('{"timestep": 0}\n')
                 (run_dir / "grid_diagnostics.jsonl").write_text('{"timestep": 0}\n')
-                (run_dir / "fairness.jsonl").write_text('{"timestep": 0}\n')
                 # Zero-trade market_results.jsonl that passes all contract validations
                 (run_dir / "market_results.jsonl").write_text(
                     json.dumps(market_data) + "\n"
@@ -739,7 +747,9 @@ def self_test() -> int:
                 plots_dir = run_dir / "plots"
                 plots_dir.mkdir(parents=True, exist_ok=True)
                 # 1x1 transparent PNG (base64: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)
-                png_1x1 = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e2b3b50000000049454e44ae426082")
+                png_1x1 = bytes.fromhex(
+                    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e2b3b50000000049454e44ae426082"
+                )
                 (plots_dir / "trajectories.png").write_bytes(png_1x1)
                 (plots_dir / "kpis.png").write_bytes(png_1x1)
                 (plots_dir / "grid_diagnostics.png").write_bytes(png_1x1)
@@ -774,11 +784,19 @@ def self_test() -> int:
                 output_dir,
                 cells,
                 repo,
-                bound_inputs=rg.bound_input_bindings(cells, repo),
+                bound_inputs=rg.bound_input_bindings(
+                    cells,
+                    repo,
+                    plan_path=plan_path,
+                ),
             )
             run_ids = [run_id_for_cell(cell) for cell in cells]
             # Build input_bindings for receipt
-            input_bindings_map, _ = rg.input_binding_map(cells, repo)
+            input_bindings_map, _ = rg.input_binding_map(
+                cells,
+                repo,
+                plan_path=plan_path,
+            )
             payload = rg.receipt_payload(
                 plan="primary",
                 phase="pooltou",
@@ -801,7 +819,18 @@ def self_test() -> int:
                 environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
             )
             receipt_path = receipt_dir / "d_audit.json"
-            rg.write_receipt(receipt_path, payload, approval=rg.load_approval(approval_path, repo, approval_root=approval_root).doc, approval_sha256=rg.sha256_file(approval_path), checkout_root=repo)
+            rg.write_receipt(
+                receipt_path,
+                payload,
+                approval=rg.load_approval(
+                    approval_path, repo, approval_root=approval_root
+                ).doc,
+                approval_sha256=rg.sha256_file(approval_path),
+                checkout_root=repo,
+                cells=cells,
+                repo_root=repo,
+                approval_root=approval_root,
+            )
             errors, ctx, _ = probe(dry_run=False)
             check("valid completed receipt is idempotent", errors == [], str(errors))
             check(
@@ -810,6 +839,11 @@ def self_test() -> int:
             )
     finally:
         sup.REPO = original_repo
+        rg.APPROVAL_ROOT = original_approval_root
+        if original_env_root is None:
+            os.environ.pop("SAEA_APPROVAL_ROOT", None)
+        else:
+            os.environ["SAEA_APPROVAL_ROOT"] = original_env_root
 
     if failures:
         print(

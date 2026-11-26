@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Verify artifact hashes and provenance for a protected matrix leg.
+"""Verify artifact hashes and provenance for a complete protected plan.
 
-Reconstructed on ``rebuild/qa-gates-2026-11-23`` after the box migration lost
-the previous, never-pushed verifier. It re-checks, against the actual bytes:
+Each ``(plan, phase, subset)`` invocation has its own canonical output root
+and exactly one receipt. The verifier re-checks, against the actual bytes:
 
+* every required plan subset is present exactly once and maps one-to-one to a
+  requested matrix root;
 * every run has a non-empty, writer-shaped ``result.json`` and
   ``manifest.json``; their release identity is validated by
   :mod:`src.benchmark_contract`, including the reviewed commit, clean-tree
@@ -13,18 +15,22 @@ the previous, never-pushed verifier. It re-checks, against the actual bytes:
   ``completed``, bind its own stored approval identity (the approval file is
   re-read and its raw-byte digest recomputed), carry timezone-aware
   ``started_at``/``completed_at``, bind the reviewed commit, the packaged
-  matrix directory name, and every recorded config/policy/uv.lock byte
+  invocation-root name, and every recorded config/policy/uv.lock byte
   digest recomputed against the repository;
-* the output directory name equals the receipt's ``output_dir``.
+* the output directory name and parent equal the receipt's canonical
+  ``output_dir``.
 
 Exit codes: 0 all checks pass, 2 any check fails (structured single lines),
 1 self-test failure. Read-only: this verifier never writes.
 
 Usage::
 
-    python scripts/verify_artifact_hashes.py --matrix <leg-dir> \\
-        --plan-file docs/release/run_plan.json --reviewed-commit <40-hex> \\
-        [--receipt <leg-dir>/receipts/d_audit.json ...]
+    python scripts/verify_artifact_hashes.py \\
+        --matrix <main-root> --receipt <main-root>/receipts/main.json \\
+        --matrix <audit-root> --receipt <audit-root>/receipts/d_audit.json \\
+        --plan primary --phase pooltou --reviewed-commit <40-hex> \\
+        --experiment-module experiments.run_experiment \\
+        [--plan-file docs/release/run_plan.json]
 
     python scripts/verify_artifact_hashes.py --self-test
 """
@@ -38,7 +44,7 @@ import sys
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Iterable, Optional
 
 try:
     from scripts import release_gate as rg
@@ -49,12 +55,8 @@ REPO = Path(__file__).resolve().parents[1]
 
 
 def _load_json(path: Path) -> tuple[Optional[object], Optional[str]]:
-    try:
-        return json.loads(path.read_text(encoding="utf-8")), None
-    except FileNotFoundError:
-        return None, f"{path} not found"
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return None, f"{path} unreadable/corrupt: {exc}"
+    payload, error = rg.load_json_checked(Path(path), f"JSON file {path}")
+    return payload, error
 
 
 def run_dirs(matrix: Path) -> list[Path]:
@@ -88,29 +90,96 @@ def receipt_errors(
     matrix: Path,
     reviewed_commit: str,
     plan_doc: dict,
+    plan_path: Path,
+    plan_sha256: str,
+    expected_plan: str,
+    expected_phase: str,
+    expected_experiment_module: str,
 ) -> list[str]:
     receipt, load_error = _load_json(receipt_path)
     if load_error:
         return [f"receipt {load_error}"]
     if not isinstance(receipt, dict):
         return [f"receipt {receipt_path} is not a JSON object"]
-    # Use shared contract stored_receipt_errors for full hardening
+    # Derive the inventory from authoritative CLI/plan identity, never from
+    # the receipt's self-declared plan, phase, or experiment module.
+    subset = receipt.get("subset")
+    if not isinstance(subset, str) or not subset:
+        return [f"receipt {receipt_path} has no subset"]
+    if receipt.get("plan") != expected_plan:
+        return [
+            f"receipt plan {receipt.get('plan')!r} != expected plan {expected_plan!r}"
+        ]
+    if receipt.get("phase") != expected_phase:
+        return [
+            f"receipt phase {receipt.get('phase')!r} != expected phase {expected_phase!r}"
+        ]
     cells, inventory_errors = rg.derive_inventory(
         plan_doc,
-        str(receipt.get("plan")),
-        str(receipt.get("phase")),
-        str(receipt.get("subset")),
+        expected_plan,
+        expected_phase,
+        subset,
     )
     errors: list[str] = list(inventory_errors)
-    # Policy paths not available in this verifier context
-    policy_paths: dict[str, Path] = {}
+    errors.extend(
+        rg.canonical_output_name_errors(
+            matrix,
+            expected_phase,
+            expected_plan,
+            reviewed_commit,
+            subset=subset,
+            approval_root=rg.resolve_approval_root(),
+        )
+    )
+
+    # Extract policy paths from receipt input_bindings for RL inventories
+    receipt_input_bindings = (
+        receipt.get("input_bindings") if isinstance(receipt, dict) else {}
+    )
+    if not isinstance(receipt_input_bindings, dict):
+        receipt_input_bindings = {}
+    policy_paths = rg.policy_paths_from_input_bindings(receipt_input_bindings, REPO)
+
+    input_bindings_map, binding_errors = rg.input_binding_map(
+        cells,
+        REPO,
+        policy_paths=policy_paths,
+        plan_doc=plan_doc,
+        plan_path=plan_path,
+        plan_sha256=plan_sha256,
+    )
+    errors.extend(binding_errors)
+    expected_approval = None
+    if not errors:
+        expected_approval = rg.expected_approval_identity(
+            plan=expected_plan,
+            phase=expected_phase,
+            subset=subset,
+            plan_id=plan_doc.get("plan_id", ""),
+            reviewed_commit=reviewed_commit,
+            inventory_sha256=rg.inventory_digest(cells),
+            output_dir=matrix,
+            environment_lock_sha256=plan_doc.get("environment_lock_sha256", ""),
+            max_steps=rg.REQUIRED_MAX_STEPS,
+            retries=rg.REQUIRED_RETRIES,
+            python_version=rg.REQUIRED_PYTHON_VERSION,
+            experiment_module=expected_experiment_module,
+            input_bindings=input_bindings_map,
+        )
     stored_errors, _ = rg.stored_receipt_errors(
         receipt_path,
         repo_root=REPO,
         output_dir=matrix,
         cells=cells,
-        bound_inputs=rg.bound_input_bindings(cells, REPO, policy_paths=policy_paths),
-        approval_root=rg.APPROVAL_ROOT,
+        expected_approval=expected_approval,
+        bound_inputs=rg.bound_input_bindings(
+            cells,
+            REPO,
+            policy_paths=policy_paths,
+            plan_doc=plan_doc,
+            plan_path=plan_path,
+        ),
+        approval_root=rg.resolve_approval_root(),
     )
     errors.extend(stored_errors)
     # Check output_dir matches matrix name
@@ -123,48 +192,166 @@ def receipt_errors(
 
 
 def verify(
-    matrix: Path,
+    matrix: Path | Iterable[Path],
     *,
     plan_file: Path,
     reviewed_commit: str,
     receipts: list[Path],
+    expected_plan: str,
+    expected_phase: str,
+    expected_experiment_module: str,
 ) -> list[str]:
     errors: list[str] = []
-    matrix = Path(matrix)
-    if not matrix.is_dir():
-        return [f"matrix directory not found: {matrix}"]
-    # (8) Require at least one receipt for release-matrix verification
-    if not receipts:
-        return [
-            "verify_artifact_hashes requires at least one --receipt for release-matrix verification"
-        ]
+    matrices = (
+        [Path(matrix)]
+        if isinstance(matrix, (str, Path))
+        else [Path(item) for item in matrix]
+    )
+    for matrix_dir in matrices:
+        if not matrix_dir.is_dir():
+            errors.append(f"matrix directory not found: {matrix_dir}")
+        errors.extend(
+            rg.canonical_output_name_errors(
+                matrix_dir,
+                expected_phase,
+                expected_plan,
+                reviewed_commit,
+                approval_root=rg.resolve_approval_root(),
+            )
+        )
     try:
-        plan_doc = rg.load_plan_file(plan_file)
+        required = rg.required_subsets_for_plan(expected_plan)
     except rg.GateError as exc:
-        return [str(exc)]
+        errors.append(str(exc))
+        required = ()
+    if not receipts:
+        errors.append(
+            "verify_artifact_hashes requires one --receipt for every required plan subset"
+        )
+    try:
+        plan_snapshot = rg.load_plan_snapshot(plan_file)
+    except rg.GateError as exc:
+        errors.append(str(exc))
+        return errors
+    plan_doc = plan_snapshot.doc
+    errors.extend(rg.git_gate_errors(REPO, reviewed_commit))
     if plan_doc.get("reviewed_commit") != reviewed_commit:
         errors.append(
             f"plan reviewed_commit {plan_doc.get('reviewed_commit')!r} != "
             f"--reviewed-commit {reviewed_commit!r}"
         )
     errors.extend(rg.env_binding_errors(plan_doc, REPO))
-    dirs = run_dirs(matrix)
-    if not dirs:
-        errors.append(f"no run directories with result.json under {matrix}")
-    for run_dir in dirs:
-        errors.extend(manifest_errors(run_dir, reviewed_commit))
+
+    if len(matrices) != len(receipts):
+        errors.append(
+            f"one-to-one mapping required: {len(matrices)} matrix(es) but "
+            f"{len(receipts)} receipt(s) provided"
+        )
+
+    matrix_keys = [
+        os.path.normcase(os.path.abspath(str(matrix_dir))) for matrix_dir in matrices
+    ]
+    if len(set(matrix_keys)) != len(matrix_keys):
+        errors.append("duplicate matrix directory was provided more than once")
+
+    receipt_docs: list[Optional[dict]] = []
+    present_subsets: set[str] = set()
     for receipt_path in receipts:
         if not os.path.lexists(receipt_path):
             errors.append(f"receipt {receipt_path} not found")
+            receipt_docs.append(None)
             continue
+        receipt, load_error = _load_json(receipt_path)
+        receipt_docs.append(receipt)
+        if load_error:
+            errors.append(f"receipt {receipt_path} {load_error}")
+            continue
+        if not isinstance(receipt, dict):
+            errors.append(f"receipt {receipt_path} is not a JSON object")
+            continue
+        plan = receipt.get("plan")
+        phase = receipt.get("phase")
+        subset = receipt.get("subset")
+        if not all(isinstance(value, str) and value for value in (plan, phase, subset)):
+            errors.append(f"receipt {receipt_path} has invalid plan/phase/subset")
+            continue
+        if plan != expected_plan or phase != expected_phase:
+            errors.append(
+                f"receipt {receipt_path} identity {plan}/{phase} does not match "
+                f"expected {expected_plan}/{expected_phase}"
+            )
+            continue
+        if subset not in required:
+            errors.append(
+                f"receipt {receipt_path} subset '{subset}' is not required for "
+                f"plan '{expected_plan}'"
+            )
+            continue
+        if subset in present_subsets:
+            errors.append(
+                f"duplicate receipt for plan/phase/subset {plan}/{phase}/{subset}"
+            )
+        present_subsets.add(subset)
+
+    missing = [subset for subset in required if subset not in present_subsets]
+    if missing:
+        errors.append(
+            f"plan/phase {expected_plan}/{expected_phase} is missing required "
+            f"receipt subset(s): {missing}"
+        )
+
+    matched_matrix_indexes: set[int] = set()
+    for receipt_path, receipt in zip(receipts, receipt_docs):
+        if not isinstance(receipt, dict):
+            continue
+        output_value = receipt.get("output_dir")
+        if not isinstance(output_value, str) or not output_value:
+            errors.append(f"receipt {receipt_path} has no output_dir")
+            continue
+        receipt_key = os.path.normcase(os.path.abspath(output_value))
+        matches = [
+            index
+            for index, matrix_key in enumerate(matrix_keys)
+            if matrix_key == receipt_key
+        ]
+        if len(matches) != 1:
+            errors.append(
+                f"receipt {receipt_path} matches {len(matches)} requested matrices; "
+                "exactly one is required"
+            )
+            continue
+        matrix_index = matches[0]
+        if matrix_index in matched_matrix_indexes:
+            errors.append(f"matrix {matrices[matrix_index]} matches multiple receipts")
+            continue
+        matched_matrix_indexes.add(matrix_index)
+        subset = receipt.get("subset")
+        expected_receipt_path = matrices[matrix_index] / "receipts" / f"{subset}.json"
+        if os.path.normcase(os.path.abspath(receipt_path)) != os.path.normcase(
+            os.path.abspath(expected_receipt_path)
+        ):
+            errors.append(
+                f"receipt {receipt_path} is not at its canonical matrix path "
+                f"{expected_receipt_path}"
+            )
         errors.extend(
             receipt_errors(
-                Path(receipt_path),
-                matrix=matrix,
+                receipt_path,
+                matrix=matrices[matrix_index],
                 reviewed_commit=reviewed_commit,
                 plan_doc=plan_doc,
+                plan_path=plan_snapshot.path,
+                plan_sha256=plan_snapshot.sha256,
+                expected_plan=expected_plan,
+                expected_phase=expected_phase,
+                expected_experiment_module=expected_experiment_module,
             )
         )
+
+    for index, matrix_dir in enumerate(matrices):
+        if index not in matched_matrix_indexes:
+            errors.append(f"matrix {matrix_dir} has no matching receipt")
+    errors.extend(rg.plan_snapshot_current_errors(plan_snapshot))
     return errors
 
 
@@ -213,7 +400,10 @@ def run_id_for_cell(cell: dict) -> str:
 
 
 def _write_plan(repo: Path, commit: str) -> Path:
-    plan = repo / "docs" / "release" / "run_plan.json"
+    # Keep the plan outside the checkout: committing it would change HEAD and
+    # make the plan's reviewed_commit self-referential. The fixture checkout
+    # remains clean at the commit that the plan actually reviews.
+    plan = repo.parent / "run_plan.json"
     plan.parent.mkdir(parents=True, exist_ok=True)
     lock_sha = rg.sha256_file(repo / "uv.lock")
     inventory_cells = [
@@ -233,21 +423,18 @@ def _write_plan(repo: Path, commit: str) -> Path:
                 "reviewed_commit": commit,
                 "environment_lock_sha256": lock_sha,
                 "subsets": {
-                    "primary": {"main": None, "d_audit": inventory_cells},
-                    "fallback": {"all": None},
+                    "primary": {"main": None, "d_audit": None},
+                    "fallback": {"all": inventory_cells},
                 },
             },
             indent=2,
         )
     )
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-qm", "plan")
     return plan
 
 
 def self_test() -> int:
     import os
-    from scripts import release_gate as rg
 
     failures: list[str] = []
     checks = 0
@@ -265,8 +452,13 @@ def self_test() -> int:
         root = Path(tmp)
         repo, commit = _fixture_repo(root)
         plan_path = _write_plan(repo, commit)
+        approval_root = root / "approval-root"
         matrix = (
-            root / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_primary"
+            approval_root
+            / "fallback"
+            / "pooltou"
+            / "all"
+            / f"baxis_rerun_pooltou_contract60_{commit[:7]}_2026-11-23_fallback"
         )
         run_dir = matrix / "scenario_d" / "scenario_d_rule_based_42"
 
@@ -593,7 +785,6 @@ def self_test() -> int:
         (run_dir / "manifest.json").write_text(json.dumps(manifest_data))
         (run_dir / "trajectories.jsonl").write_text(trajectories)
         (run_dir / "grid_diagnostics.jsonl").write_text(grid_diagnostics)
-        (run_dir / "fairness.jsonl").write_text('{"timestep": 0}\n')
         (run_dir / "market_results.jsonl").write_text(market_results)
         (run_dir / "settlement_result.json").write_text(settlement_result)
         (run_dir / "pandapower_network.json").write_text(pandapower_network)
@@ -603,7 +794,9 @@ def self_test() -> int:
         plots_dir = run_dir / "plots"
         plots_dir.mkdir(parents=True, exist_ok=True)
         # 1x1 transparent PNG (base64: iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)
-        png_1x1 = bytes.fromhex("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e2b3b50000000049454e44ae426082")
+        png_1x1 = bytes.fromhex(
+            "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c63600000020001e2b3b50000000049454e44ae426082"
+        )
         (plots_dir / "trajectories.png").write_bytes(png_1x1)
         (plots_dir / "kpis.png").write_bytes(png_1x1)
         (plots_dir / "grid_diagnostics.png").write_bytes(png_1x1)
@@ -611,8 +804,8 @@ def self_test() -> int:
 
         # Approval must be at canonical location
         approval_root = root / "approval-root"
-        approval_dir = approval_root / "primary" / "pooltou" / "d_audit"
-        approval_dir.mkdir(parents=True)
+        approval_dir = approval_root / "fallback" / "pooltou" / "all"
+        approval_dir.mkdir(parents=True, exist_ok=True)
         approval_path = approval_dir / "ap-001.json"
         cells = [
             {
@@ -623,7 +816,11 @@ def self_test() -> int:
             }
         ]
         # Build input_bindings for approval
-        input_bindings_map, _ = rg.input_binding_map(cells, repo)
+        input_bindings_map, _ = rg.input_binding_map(
+            cells,
+            repo,
+            plan_path=plan_path,
+        )
         approval_path.write_text(
             json.dumps(
                 {
@@ -631,9 +828,9 @@ def self_test() -> int:
                     "launch_approved": True,
                     "approval_id": "ap-001",
                     "reviewed_commit": commit,
-                    "plan": "primary",
+                    "plan": "fallback",
                     "phase": "pooltou",
-                    "subset": "d_audit",
+                    "subset": "all",
                     "plan_id": "plan-fixture",
                     "inventory_sha256": rg.inventory_digest(cells),
                     "output_dir": str(Path(os.path.abspath(matrix))),
@@ -643,14 +840,16 @@ def self_test() -> int:
                     "environment_lock_sha256": rg.sha256_file(repo / "uv.lock"),
                     "approver": "self-test",
                     "approved_at": datetime.now(timezone.utc).isoformat(),
-                    "fallback_approved": False,
+                    "fallback_approved": True,
                     "experiment_module": "experiments.run_experiment",
-                    "input_bindings": {k: dict(v) for k, v in input_bindings_map.items()},
+                    "input_bindings": {
+                        k: dict(v) for k, v in input_bindings_map.items()
+                    },
                 },
-                    indent=2,
-                )
+                indent=2,
             )
-        receipt_path = matrix / "receipts" / "d_audit.json"
+        )
+        receipt_path = matrix / "receipts" / "all.json"
         receipt_path.parent.mkdir(parents=True)
         cells = [
             {
@@ -663,13 +862,20 @@ def self_test() -> int:
         config_path, config_sha256 = rg.config_binding(cells, repo)
         policy_path, policy_sha256 = rg.policy_binding(cells, repo)
         artifact_hashes, _ = rg.artifact_set_from_disk(
-            matrix, cells, repo, bound_inputs=rg.bound_input_bindings(cells, repo)
+            matrix,
+            cells,
+            repo,
+            bound_inputs=rg.bound_input_bindings(
+                cells,
+                repo,
+                plan_path=plan_path,
+            ),
         )
         run_ids = [run_id_for_cell(c) for c in cells]
         payload = rg.receipt_payload(
-            plan="primary",
+            plan="fallback",
             phase="pooltou",
-            subset="d_audit",
+            subset="all",
             plan_id="plan-fixture",
             reviewed_commit=commit,
             output_dir=matrix,
@@ -687,20 +893,45 @@ def self_test() -> int:
             input_bindings=input_bindings_map,
             environment_lock_sha256=rg.sha256_file(repo / "uv.lock"),
         )
-        approval_rec = rg.load_approval(approval_path, repo, approval_root=approval_root)
-        rg.write_receipt(receipt_path, payload, approval=approval_rec.doc, approval_sha256=rg.sha256_file(approval_path), checkout_root=repo)
+        approval_rec = rg.load_approval(
+            approval_path, repo, approval_root=approval_root
+        )
+        rg.write_receipt(
+            receipt_path,
+            payload,
+            approval=approval_rec.doc,
+            approval_sha256=rg.sha256_file(approval_path),
+            checkout_root=repo,
+            cells=cells,
+            repo_root=repo,
+            approval_root=approval_root,
+        )
 
         original_repo = REPO
+        original_approval_root = rg.APPROVAL_ROOT
         approval_root = root / "approval-root"
         try:
             globals()["REPO"] = repo
-            globals()["APPROVAL_ROOT"] = approval_root
-            import scripts.release_gate as rg
-
             rg.APPROVAL_ROOT = approval_root
+
+            def verify_fixture(*args, **overrides):
+                values = {
+                    "matrix": matrix,
+                    "plan_file": plan_path,
+                    "reviewed_commit": commit,
+                    "receipts": [receipt_path],
+                    "expected_plan": "fallback",
+                    "expected_phase": "pooltou",
+                    "expected_experiment_module": rg.DEFAULT_EXPERIMENT_MODULE,
+                }
+                if args:
+                    values["matrix"] = args[0]
+                values.update(overrides)
+                return verify(**values)
+
             check(
                 "runtime-shaped matrix + hardened receipt passes",
-                verify(
+                verify_fixture(
                     matrix,
                     plan_file=plan_path,
                     reviewed_commit=commit,
@@ -708,7 +939,7 @@ def self_test() -> int:
                 )
                 == [],
                 str(
-                    verify(
+                    verify_fixture(
                         matrix,
                         plan_file=plan_path,
                         reviewed_commit=commit,
@@ -724,7 +955,7 @@ def self_test() -> int:
                 "dirty manifest rejected (artifact hash mismatch)",
                 any(
                     "digest does not match its receipt" in e or "artifact" in e
-                    for e in verify(
+                    for e in verify_fixture(
                         matrix,
                         plan_file=plan_path,
                         reviewed_commit=commit,
@@ -740,7 +971,7 @@ def self_test() -> int:
                 "config byte binding enforced",
                 any(
                     "digest does not match its receipt" in e
-                    for e in verify(
+                    for e in verify_fixture(
                         matrix,
                         plan_file=plan_path,
                         reviewed_commit=commit,
@@ -758,7 +989,7 @@ def self_test() -> int:
                 "tampered approval rejected",
                 any(
                     "receipt.approval_file_sha256 does not match" in e
-                    for e in verify(
+                    for e in verify_fixture(
                         matrix,
                         plan_file=plan_path,
                         reviewed_commit=commit,
@@ -773,7 +1004,7 @@ def self_test() -> int:
                 "missing result.json rejected (artifact missing)",
                 any(
                     "result.json" in e and ("missing" in e or "unreadable" in e)
-                    for e in verify(
+                    for e in verify_fixture(
                         matrix,
                         plan_file=plan_path,
                         reviewed_commit=commit,
@@ -783,6 +1014,7 @@ def self_test() -> int:
             )
         finally:
             globals()["REPO"] = original_repo
+            rg.APPROVAL_ROOT = original_approval_root
 
     if failures:
         print(
@@ -796,9 +1028,16 @@ def self_test() -> int:
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--matrix", default=None)
+    parser.add_argument("--matrix", action="append", default=[])
     parser.add_argument("--plan-file", default="docs/release/run_plan.json")
     parser.add_argument("--reviewed-commit", default=None)
+    parser.add_argument("--plan", choices=list(rg.PLANS), default=None)
+    parser.add_argument("--phase", choices=list(rg.PHASES), default=None)
+    parser.add_argument(
+        "--experiment-module",
+        default=None,
+        help="Authoritative experiment module bound by the reviewed approval",
+    )
     parser.add_argument("--receipt", action="append", default=[])
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
@@ -807,6 +1046,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.matrix or not args.reviewed_commit:
         print(
             "[artifact-hashes] REJECTED: --matrix and --reviewed-commit are " "required"
+        )
+        return 2
+    if not args.plan or not args.phase or not args.experiment_module:
+        print(
+            "[artifact-hashes] REJECTED: --plan, --phase and --experiment-module "
+            "are required authoritative release identities"
         )
         return 2
     if not args.receipt:
@@ -818,10 +1063,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not plan_path.is_absolute():
         plan_path = REPO / plan_path
     errors = verify(
-        Path(args.matrix),
+        [Path(m) if Path(m).is_absolute() else REPO / m for m in args.matrix],
         plan_file=plan_path,
         reviewed_commit=args.reviewed_commit,
         receipts=[Path(r) for r in args.receipt],
+        expected_plan=args.plan,
+        expected_phase=args.phase,
+        expected_experiment_module=args.experiment_module,
     )
     if errors:
         print(f"[artifact-hashes] {len(errors)} problem(s):")

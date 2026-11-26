@@ -64,7 +64,6 @@ Output layout::
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import subprocess
 import sys
@@ -267,10 +266,8 @@ def snapshot(
 
 def read_metrics(output_dir: Path, spec: RunSpec) -> dict:
     result_file = output_dir / spec.scenario_id / spec.run_id / "result.json"
-    try:
-        return json.loads(result_file.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
+    payload = rg.load_json(result_file)
+    return payload if payload is not None else {}
 
 
 def llm_preflight(model: str, backend: Optional[str] = None) -> Optional[str]:
@@ -301,13 +298,17 @@ def receipt_path_for(output_dir: Path, subset: str) -> Path:
 
 
 def _artifact_evidence(output_dir: Path, specs: list[RunSpec]) -> list[str]:
-    """Run ids that already have a cell directory (any partial artifact)."""
-    evidence: list[str] = []
-    for spec in specs:
-        run_dir = Path(output_dir) / spec.scenario_id / spec.run_id
-        if run_dir.exists():
-            evidence.append(spec.run_id)
-    return evidence
+    """Return any pre-existing root entries that make a fresh launch unsafe."""
+    del specs  # the protected output root must be empty, not merely cell-shaped
+    output_dir = Path(output_dir)
+    if not os.path.lexists(output_dir):
+        return []
+    if os.path.islink(output_dir) or not output_dir.is_dir():
+        return [output_dir.name or str(output_dir)]
+    try:
+        return sorted(entry.name for entry in os.scandir(output_dir))
+    except OSError:
+        return [output_dir.name or str(output_dir)]
 
 
 def validate_release_contract(
@@ -371,6 +372,21 @@ def validate_release_contract(
         errors.append("--commit must be the full 40-hex reviewed SHA")
     if not args.approval_file:
         errors.append("--approval-file is required in protected mode")
+    # Backend B's exact approval schema has no LLM backend/model fields.
+    # Protected LLM overrides therefore fail closed instead of inventing
+    # approval keys that the authoritative contract rejects.
+    llm_backend = getattr(args, "llm_backend", None)
+    llm_model = getattr(args, "llm_model", None)
+    if llm_backend:
+        errors.append(
+            "--llm-backend is not supported in protected mode: the authoritative "
+            "approval contract cannot bind an LLM backend"
+        )
+    if llm_model:
+        errors.append(
+            "--llm-model is not supported in protected mode: the authoritative "
+            "approval contract cannot bind an LLM model"
+        )
     if errors:
         return errors, None
 
@@ -378,10 +394,11 @@ def validate_release_contract(
     if not plan_path.is_absolute():
         plan_path = REPO / plan_path
     try:
-        plan_doc = rg.load_plan_file(plan_path)
+        plan_snapshot = rg.load_plan_snapshot(plan_path)
     except rg.GateError as exc:
         errors.append(str(exc))
         return errors, None
+    plan_doc = plan_snapshot.doc
     if plan_doc.get("reviewed_commit") != args.commit:
         errors.append(
             f"plan reviewed_commit {plan_doc.get('reviewed_commit')!r} != "
@@ -391,13 +408,20 @@ def validate_release_contract(
         plan_doc, args.plan, args.phase, args.subset
     )
     errors.extend(inventory_errors)
+    for cell in cells:
+        if str(cell.get("controller", "")).lower().startswith("llm"):
+            errors.append(
+                f"protected LLM cell {rg.run_id_for_cell(cell)} is not supported: "
+                "the authoritative approval contract cannot bind the effective "
+                "LLM backend/model"
+            )
 
     # Load and validate the approval using the shared contract.
     try:
         approval = rg.load_approval(
             Path(args.approval_file),
             REPO,
-            approval_root=rg.APPROVAL_ROOT,
+            approval_root=rg.resolve_approval_root(),
         )
     except rg.GateError as exc:
         errors.append(str(exc))
@@ -418,7 +442,12 @@ def validate_release_contract(
     # Canonical output name.
     errors.extend(
         rg.canonical_output_name_errors(
-            Path(args.output_dir), args.phase, args.plan, args.commit
+            Path(args.output_dir),
+            args.phase,
+            args.plan,
+            args.commit,
+            subset=args.subset,
+            approval_root=rg.resolve_approval_root(),
         )
     )
     # Git gate before any write or child process; includes untracked files.
@@ -430,30 +459,44 @@ def validate_release_contract(
 
     if cells and not errors:
         specs = specs_from_cells(cells)
-        # Zero child launch on missing policy: an rl cell without its policy
-        # file aborts the invocation before anything is launched.
+        # Zero child launch on a missing or unbound policy. In protected mode
+        # the approval's canonical ``rl_policy/<scenario_id>`` binding is the
+        # authoritative launch path; filenames are never parsed to infer a
+        # scenario or to select an unapproved policy.
+        approval_bindings = approval.doc.get("input_bindings")
+        if not isinstance(approval_bindings, dict):
+            approval_bindings = {}
+        approved_policy_paths = rg.policy_paths_from_input_bindings(
+            approval_bindings, REPO
+        )
         policy_paths: dict[str, Path] = {}
         for spec in specs:
             if spec.controller == "rl":
-                policy = rl_policy_path(
-                    args.rl_policy_dir, args.rl_policy_prefix, spec.scenario_id
-                )
+                policy = approved_policy_paths.get(spec.scenario_id)
                 if policy is None:
                     errors.append(
-                        f"rl cell {spec.run_id} has no policy at "
-                        f"{args.rl_policy_dir}/{args.rl_policy_prefix}"
-                        f"{spec.scenario_id}.json: protected mode launches nothing"
+                        f"rl cell {spec.run_id} has no approval-bound policy at "
+                        f"canonical key 'rl_policy/{spec.scenario_id}': protected "
+                        "mode launches nothing"
                     )
                 else:
                     policy_paths[spec.scenario_id] = Path(policy)
 
     # Build input_bindings for expected approval identity (after policy_paths is defined)
     if cells and not errors:
-        input_bindings_map, binding_errors = rg.input_binding_map(cells, REPO, policy_paths=policy_paths)
+        input_bindings_map, binding_errors = rg.input_binding_map(
+            cells,
+            REPO,
+            policy_paths=policy_paths,
+            plan_doc=plan_doc,
+            plan_path=plan_snapshot.path,
+            plan_sha256=plan_snapshot.sha256,
+        )
         if binding_errors:
             errors.extend(binding_errors)
         if not errors:
-            # Approval identity must match the invocation.
+            # Approval identity must match the invocation before any state
+            # transition, write, or child process.
             expected_identity = rg.expected_approval_identity(
                 plan=args.plan,
                 phase=args.phase,
@@ -469,10 +512,23 @@ def validate_release_contract(
                 experiment_module=args.experiment_module,
                 input_bindings=input_bindings_map,
             )
+            errors.extend(
+                rg.approval_identity_errors(
+                    approval.doc,
+                    expected_identity,
+                    approval_sha256=approval.sha256,
+                )
+            )
+            errors.extend(
+                rg.approval_input_binding_errors(approval.doc, input_bindings_map)
+            )
         else:
             expected_identity = None
     else:
+        input_bindings_map = {}
         expected_identity = None
+
+    errors.extend(rg.plan_snapshot_current_errors(plan_snapshot))
 
     if not errors:
         # Check the receipt/artifact state machine using the shared
@@ -490,9 +546,13 @@ def validate_release_contract(
                 cells=cells,
                 expected_approval=expected_identity,
                 bound_inputs=rg.bound_input_bindings(
-                    cells, REPO, policy_paths=policy_paths
+                    cells,
+                    REPO,
+                    policy_paths=policy_paths,
+                    plan_doc=plan_doc,
+                    plan_path=plan_path,
                 ),
-                approval_root=rg.APPROVAL_ROOT,
+                approval_root=rg.resolve_approval_root(),
             )
             if stored_errors:
                 errors.extend(stored_errors)
@@ -513,8 +573,11 @@ def validate_release_contract(
             return [], {
                 "idempotent_complete": True,
                 "specs": specs,
+                "cells": cells,
                 "approval": approval,
                 "plan_doc": plan_doc,
+                "plan_snapshot": plan_snapshot,
+                "plan_path": plan_snapshot.path,
                 "policy_paths": policy_paths,
                 "input_bindings_map": input_bindings_map,
             }
@@ -523,8 +586,11 @@ def validate_release_contract(
     return [], {
         "idempotent_complete": False,
         "specs": specs_from_cells(cells),
+        "cells": cells,
         "approval": approval,
         "plan_doc": plan_doc,
+        "plan_snapshot": plan_snapshot,
+        "plan_path": plan_snapshot.path,
         "policy_paths": policy_paths,
         "input_bindings_map": input_bindings_map,
     }
@@ -553,7 +619,11 @@ def run_matrix(args: argparse.Namespace) -> int:
     pending: list[RunSpec] = []
     for spec in plan:
         if spec.controller == "rl":
-            policy = rl_policy_path(rl_dir, rl_prefix, spec.scenario_id)
+            if ctx:
+                approved_policy = ctx.get("policy_paths", {}).get(spec.scenario_id)
+                policy = str(approved_policy) if approved_policy is not None else None
+            else:
+                policy = rl_policy_path(rl_dir, rl_prefix, spec.scenario_id)
             if policy is None:
                 states[spec.run_id].state = "skipped"
                 states[spec.run_id].error = (
@@ -583,6 +653,46 @@ def run_matrix(args: argparse.Namespace) -> int:
     else:
         status_file = output_dir / "status.json"
         summary_file = output_dir / "summary.json"
+
+    def protected_binding_errors() -> list[str]:
+        if not ctx:
+            return []
+        errors = rg.current_input_binding_errors(
+            ctx["input_bindings_map"],
+            ctx["cells"],
+            REPO,
+            policy_paths=ctx.get("policy_paths", {}),
+            plan_doc=ctx.get("plan_doc"),
+            plan_path=ctx.get("plan_path"),
+        )
+        approval: rg.ApprovalRecord = ctx.get("approval")
+        if approval is None:
+            errors.append("protected approval record is missing")
+        else:
+            errors.extend(
+                rg.approval_record_current_errors(
+                    approval,
+                    REPO,
+                    approval_root=rg.resolve_approval_root(),
+                )
+            )
+        plan_snapshot = ctx.get("plan_snapshot")
+        if not isinstance(plan_snapshot, rg.PlanSnapshot):
+            errors.append("protected plan snapshot is missing")
+        else:
+            errors.extend(rg.plan_snapshot_current_errors(plan_snapshot))
+        return errors
+
+    binding_errors = protected_binding_errors()
+    if binding_errors:
+        print("[supervisor] PROTECTED LAUNCH INPUTS CHANGED:")
+        for error in binding_errors:
+            print(f"  - {error}")
+        print(
+            "[supervisor] refusing to proceed: no write, no receipt, "
+            "no child process was started"
+        )
+        return 2
 
     # Dry-run never launches a child. Legacy dry-run keeps its historical
     # behaviour (status.json snapshot, no logs directory, no launch); the
@@ -624,6 +734,23 @@ def run_matrix(args: argparse.Namespace) -> int:
         log_path = logs_dir / f"{spec.run_id}.log"
         with lock:
             state.log = str(log_path)
+        launch_binding_errors = protected_binding_errors()
+        if launch_binding_errors:
+            with lock:
+                state.state = "failed"
+                state.error = (
+                    "protected launch inputs changed before child launch: "
+                    + "; ".join(launch_binding_errors)
+                )
+                failures += 1
+                write_json_atomic(
+                    status_file, snapshot(plan, states, output_dir, started_at)
+                )
+            print(
+                f"[supervisor] {spec.run_id}: launch inputs changed; "
+                "child process was not started"
+            )
+            return
         cmd = build_command(
             spec,
             output_dir,
@@ -690,14 +817,18 @@ def run_matrix(args: argparse.Namespace) -> int:
                 contract_errors: list[str] = []
                 if exit_code == 0:
                     if ctx:
-                        contract_errors = rg.release_artifact_errors(
-                            output_dir / spec.scenario_id / spec.run_id,
-                            expected_commit=args.commit,
-                            expected_pricing_regime=rg.PHASE_REGIMES[args.phase],
-                            expected_python_version=rg.REQUIRED_PYTHON_VERSION,
-                            expected_run_id=spec.run_id,
-                            expected_scenario_id=spec.scenario_id,
-                            expected_random_seed=spec.seed,
+                        run_dir = output_dir / spec.scenario_id / spec.run_id
+                        contract_errors = rg.run_artifact_errors(run_dir)
+                        contract_errors.extend(
+                            rg.release_artifact_errors(
+                                run_dir,
+                                expected_commit=args.commit,
+                                expected_pricing_regime=rg.PHASE_REGIMES[args.phase],
+                                expected_python_version=rg.REQUIRED_PYTHON_VERSION,
+                                expected_run_id=spec.run_id,
+                                expected_scenario_id=spec.scenario_id,
+                                expected_random_seed=spec.seed,
+                            )
                         )
                         complete = not contract_errors
                     else:
@@ -786,6 +917,13 @@ def run_matrix(args: argparse.Namespace) -> int:
             policy_paths: dict[str, Path] = ctx.get("policy_paths", {})
             input_bindings_map: dict = ctx.get("input_bindings_map", {})
             cells, _ = rg.derive_inventory(plan_doc, args.plan, args.phase, args.subset)
+            binding_errors = protected_binding_errors()
+            if binding_errors:
+                print(
+                    "[supervisor] RECEIPT SEALING REJECTED: protected launch "
+                    "inputs changed: " + "; ".join(binding_errors)
+                )
+                return 1
             release_errors: list[str] = []
             for cell in cells:
                 run_id = rg.run_id_for_cell(cell)
@@ -810,17 +948,21 @@ def run_matrix(args: argparse.Namespace) -> int:
                     "complete but contract-invalid and is never auto-sealed"
                 )
                 return 1
-            config_path, config_sha256 = rg.config_binding(cells, REPO)
+            config_path, config_sha256 = rg.config_binding(
+                cells, REPO, input_bindings=input_bindings_map
+            )
             policy_path, policy_sha256 = rg.policy_binding(
-                cells, REPO, policy_paths=policy_paths
+                cells,
+                REPO,
+                policy_paths=policy_paths,
+                input_bindings=input_bindings_map,
             )
             artifact_hashes, artifact_errors = rg.artifact_set_from_disk(
                 output_dir,
                 cells,
                 REPO,
-                bound_inputs=rg.bound_input_bindings(
-                    cells, REPO, policy_paths=policy_paths
-                ),
+                bound_inputs=rg.input_binding_paths(input_bindings_map),
+                invocation_subset=args.subset,
             )
             if artifact_errors:
                 print(
@@ -859,6 +1001,9 @@ def run_matrix(args: argparse.Namespace) -> int:
                     approval=approval.doc,
                     approval_sha256=approval.sha256,
                     checkout_root=REPO,
+                    cells=cells,
+                    repo_root=REPO,
+                    approval_root=rg.resolve_approval_root(),
                 )
                 print(f"[supervisor] receipt written: {receipt_path}")
             except rg.GateError as exc:
