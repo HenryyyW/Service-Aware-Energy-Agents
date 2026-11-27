@@ -28,6 +28,13 @@ Usage::
         --output-dir experiments/baxis_rerun_...
 
     python scripts/preflight_rerun.py --self-test
+
+``--max-steps`` is optional for the preflight probe: when omitted, the
+protected default (168) is applied to the dry-run probe so the documented
+invocation validates the same contract the supervisor enforces. The real
+supervisor invocation must still pass ``--max-steps 168`` explicitly;
+protected mode rejects omission. An explicit non-168 value fails closed
+exactly as the supervisor would reject it.
 """
 
 from __future__ import annotations
@@ -93,6 +100,12 @@ def run_preflight(args: argparse.Namespace) -> int:
     if missing:
         print("[preflight] REJECTED: missing required flags: " + ", ".join(missing))
         return 2
+    # Protected default: an omitted --max-steps validates the probe against
+    # the same contract the supervisor enforces (max_steps=168). The caller's
+    # namespace keeps None so "preflight omitted -> None" stays observable.
+    probe_max_steps = (
+        args.max_steps if args.max_steps is not None else rg.REQUIRED_MAX_STEPS
+    )
     probe_args = [
         "--plan",
         args.plan,
@@ -115,8 +128,7 @@ def run_preflight(args: argparse.Namespace) -> int:
         "--experiment-module",
         args.experiment_module,
     ]
-    if args.max_steps is not None:
-        probe_args.extend(["--max-steps", str(args.max_steps)])
+    probe_args.extend(["--max-steps", str(probe_max_steps)])
     if args.rl_policy_dir:
         probe_args.extend(["--rl-policy-dir", args.rl_policy_dir])
     probe_args.extend(["--rl-policy-prefix", args.rl_policy_prefix])
@@ -132,8 +144,16 @@ def run_preflight(args: argparse.Namespace) -> int:
     specs = (ctx or {}).get("specs") or []
     print(
         f"[preflight] contract OK: plan={args.plan} phase={args.phase} "
-        f"subset={args.subset} commit={args.commit[:7]} cells={len(specs)}"
+        f"subset={args.subset} commit={args.commit[:7]} cells={len(specs)} "
+        f"max_steps={probe_max_steps}"
     )
+    if args.max_steps is None:
+        print(
+            f"[preflight] --max-steps omitted -> protected default "
+            f"{rg.REQUIRED_MAX_STEPS} applied to the dry-run probe; the real "
+            f"supervisor invocation must pass --max-steps "
+            f"{rg.REQUIRED_MAX_STEPS} explicitly"
+        )
     for spec in specs:
         print(f"[preflight]   cell {spec.run_id} ({spec.config})")
     print("[preflight] preflight performed zero writes and launched nothing")
