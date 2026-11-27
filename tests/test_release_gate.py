@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,7 +25,7 @@ from scripts import release_gate as rg
 COMMIT = "a" * 40
 INV_DIGEST = "b" * 64
 LOCK_DIGEST = "c" * 64
-OUT_DIR = "C:/tmp/out"
+OUT_DIR = str(Path(tempfile.gettempdir()) / "saea-release-out")
 
 
 def _approval(**overrides) -> dict:
