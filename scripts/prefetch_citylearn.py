@@ -60,22 +60,46 @@ BACKOFF_SECONDS = (5, 15, 45)  # exponential-ish backoff between attempts
 def _datasets_cache_dir() -> Path:
     """CityLearn's cache datasets dir, derived from the installed package.
 
-    CityLearn 3.8 renamed ``DataSet.DEFAULT_CACHE_DIRECTORY`` to
-    ``DataSet.CONTENT_CACHE_DIRECTORY``. Prefer the old attribute, fall back
-    to the renamed one, and finally to the home-cache path so the script
-    works on both the uv.lock-pinned 3.0.2 and any newer install.
+    - citylearn <= 3.0.2 (the pinned profile) exposes the absolute cache
+      root as ``DataSet.DEFAULT_CACHE_DIRECTORY``; that path is used
+      unchanged.
+    - citylearn >= 3.8 removed the class attribute; the version-derived
+      root moved to the instance property ``DataSet().cache_directory``
+      (e.g. ``~/.cache/citylearn/v3.8.1``). ``CONTENT_CACHE_DIRECTORY`` is
+      a content-keyed subfolder *name* (``datasets_by_content``), not a
+      cache root, and is deliberately never used here.
+    - Without a usable citylearn install (e.g. lint runners) the fallback
+      is the home-cache path of the installed version, or the pinned
+      default profile when no version is discoverable.
     """
     try:
         from citylearn.data import DataSet
     except ImportError:
-        # Fallback for python3 without citylearn installed (e.g. lint runners)
-        return Path.home() / ".cache" / "citylearn" / "v3.0.2" / "datasets"
-    cache_root = getattr(DataSet, "DEFAULT_CACHE_DIRECTORY", None)
-    if cache_root is None:
-        cache_root = getattr(DataSet, "CONTENT_CACHE_DIRECTORY", None)
-    if cache_root is None:
-        return Path.home() / ".cache" / "citylearn" / "v3.0.2" / "datasets"
-    return Path(cache_root) / "datasets"
+        return _home_datasets_cache_dir(_installed_version_tag())
+    default_cache = getattr(DataSet, "DEFAULT_CACHE_DIRECTORY", None)
+    if default_cache:
+        # 3.0.2 behavior: completely unchanged.
+        return Path(default_cache) / "datasets"
+    try:
+        # 3.8+ behavior: instance-derived, version-tagged cache root.
+        return Path(DataSet().cache_directory) / "datasets"
+    except Exception:  # noqa: BLE001 - any failure falls back to home cache
+        return _home_datasets_cache_dir(_installed_version_tag())
+
+
+def _home_datasets_cache_dir(version_tag: str) -> Path:
+    """Home-cache datasets dir for one citylearn version tag (e.g. v3.0.2)."""
+    return Path.home() / ".cache" / "citylearn" / version_tag / "datasets"
+
+
+def _installed_version_tag() -> str:
+    """``v<version>`` of the installed citylearn, else the pinned default."""
+    try:
+        from importlib.metadata import version as _metadata_version
+
+        return f"v{_metadata_version('citylearn')}"
+    except Exception:  # noqa: BLE001 - no discoverable install: pinned default
+        return "v3.0.2"
 
 
 def dataset_sha256(dataset_dir: Path) -> str:
