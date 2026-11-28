@@ -83,6 +83,85 @@ def _sanitize_for_json(obj: Any) -> Any:
         return obj
 
 
+def _citylearn_version(value: Any, field: str) -> int:
+    """Return a current CityLearn version as an integer, never a float."""
+    if isinstance(value, bool) or isinstance(value, float):
+        raise ValueError(f"{field} must be integer 2, got {value!r}")
+    if isinstance(value, str):
+        normalized = value.removeprefix("v")
+        if not normalized.isdigit():
+            raise ValueError(f"{field} must be integer 2, got {value!r}")
+        value = int(normalized)
+    if not isinstance(value, (int, np.integer)) or int(value) != 2:
+        raise ValueError(f"{field} must be integer 2, got {value!r}")
+    return int(value)
+
+
+def _citylearn_manifest_metadata(adapter: Any) -> Dict[str, Any]:
+    """Extract the version and storage contract from CityLearn's live metadata."""
+    env = getattr(adapter, "env", None)
+    if env is None:
+        raise ValueError("CityLearn environment is unavailable for manifest provenance")
+    metadata = env.get_metadata()
+    reward = getattr(env, "reward_function", None)
+    reward_version = getattr(reward, "version", None)
+    if reward_version is None:
+        members = getattr(reward, "reward_functions", None) or {}
+        member_versions = {
+            getattr(member, "version", None) for member in members.values()
+        }
+        if len(member_versions) == 1:
+            reward_version = member_versions.pop()
+
+    versions = {
+        "physics_version": _citylearn_version(
+            metadata.get("physics_version"), "physics_version"
+        ),
+        "baseline_version": _citylearn_version(
+            metadata.get("baseline_version"), "baseline_version"
+        ),
+        "random_stream_version": _citylearn_version(
+            metadata.get("random_stream_version"), "random_stream_version"
+        ),
+        "reward_version": _citylearn_version(reward_version, "reward_version"),
+        "settlement_version": _citylearn_version(
+            (metadata.get("community_market") or {}).get("settlement_version"),
+            "settlement_version",
+        ),
+    }
+
+    device_metadata: Dict[str, Any] = {}
+    for building in metadata.get("buildings") or []:
+        storage_metadata = {}
+        for storage_name in (
+            "electrical_storage",
+            "cooling_storage",
+            "heating_storage",
+            "dhw_storage",
+        ):
+            storage = building.get(storage_name) or {}
+            storage_metadata[storage_name] = {
+                key: storage.get(key)
+                for key in (
+                    "one_way_efficiency",
+                    "loss_coefficient",
+                    "step_loss_fraction",
+                )
+            }
+        device_metadata[str(building.get("name"))] = storage_metadata
+
+    temporal = metadata.get("temporal_reproducibility") or {}
+    return {
+        **versions,
+        "reward_function": metadata.get("reward_function"),
+        "storage_loss_units": {
+            "loss_coefficient": temporal.get("storage_loss_coefficient"),
+            "step_loss_fraction": temporal.get("storage_step_loss_fraction"),
+        },
+        "device_metadata": device_metadata,
+    }
+
+
 REGIME_COST_BASIS = {
     "tou_solo": "tariff",  # no community pool, static TOU
     "pool_tou": "tariff",  # pool clearing at TOU
@@ -965,6 +1044,7 @@ class ExperimentRunner:
             "git_dirty": release_provenance["git_dirty"],
             "python": platform.python_version(),
             "packages": versions,
+            "citylearn": _citylearn_manifest_metadata(self.coupler.citylearn),
             "timestep_minutes": self.scenario_config.timestep_minutes,
             "history_steps": len(self.history),
         }
