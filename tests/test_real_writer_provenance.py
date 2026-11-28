@@ -219,28 +219,32 @@ def test_real_writer_matching_provenance_root_fields(tmp_path, scenario):
     assert result_data["git_dirty"] == manifest_data["git_dirty"]
     assert result_data["git_dirty"] is False
 
-    # CityLearn 3.8.1 settings are serialized as integer 2, and storage
-    # metadata uses hourly loss plus the derived per-step loss explicitly.
-    citylearn = manifest_data["citylearn"]
-    for key in (
-        "physics_version",
-        "baseline_version",
-        "random_stream_version",
-        "reward_version",
-        "settlement_version",
-    ):
-        assert citylearn[key] == 2
-        assert type(citylearn[key]) is int
-    assert citylearn["storage_loss_units"] == {
-        "loss_coefficient": "fraction_per_hour",
-        "step_loss_fraction": "fraction_per_control_step",
-    }
-    for building in citylearn["device_metadata"].values():
-        for storage in building.values():
-            assert "round_trip_efficiency" not in storage
-            assert type(storage["one_way_efficiency"]) is float
-            assert type(storage["loss_coefficient"]) is float
-            assert type(storage["step_loss_fraction"]) is float
+    if manifest_data["packages"]["citylearn"] == "3.0.2":
+        # This release has no extended version/storage metadata contract.
+        assert "citylearn" not in manifest_data
+    else:
+        # CityLearn 3.8.1 settings are serialized as integer 2, and storage
+        # metadata uses hourly loss plus the derived per-step loss explicitly.
+        citylearn = manifest_data["citylearn"]
+        for key in (
+            "physics_version",
+            "baseline_version",
+            "random_stream_version",
+            "reward_version",
+            "settlement_version",
+        ):
+            assert citylearn[key] == 2
+            assert type(citylearn[key]) is int
+        assert citylearn["storage_loss_units"] == {
+            "loss_coefficient": "fraction_per_hour",
+            "step_loss_fraction": "fraction_per_control_step",
+        }
+        for building in citylearn["device_metadata"].values():
+            for storage in building.values():
+                assert "round_trip_efficiency" not in storage
+                assert type(storage["one_way_efficiency"]) is float
+                assert type(storage["loss_coefficient"]) is float
+                assert type(storage["step_loss_fraction"]) is float
 
     # git_commit is a valid 40-hex SHA
     assert len(result_data["git_commit"]) == 40

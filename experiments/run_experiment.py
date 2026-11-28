@@ -1044,10 +1044,14 @@ class ExperimentRunner:
             "git_dirty": release_provenance["git_dirty"],
             "python": platform.python_version(),
             "packages": versions,
-            "citylearn": _citylearn_manifest_metadata(self.coupler.citylearn),
             "timestep_minutes": self.scenario_config.timestep_minutes,
             "history_steps": len(self.history),
         }
+        if versions["citylearn"] != "3.0.2":
+            # The extended version/storage contract was introduced after 3.0.2.
+            # Keep legacy runs writable without inventing unsupported version 2
+            # metadata; current releases retain Writer B's strict validation.
+            manifest["citylearn"] = _citylearn_manifest_metadata(self.coupler.citylearn)
         # Pricing regime bookkeeping (phase 2 M1): recorded whenever a regime
         # is applied; phase 1 runs (no --regime) keep their manifest shape.
         if self.pricing_regime is not None:
