@@ -173,7 +173,11 @@ def test_device_metadata_reports_live_ratings():
         time_step=0,
         electric_vehicle_chargers=[charger],
         electrical_storage=SimpleNamespace(
-            capacity=6.4, nominal_power=5.0, efficiency=0.9
+            capacity=6.4,
+            nominal_power=5.0,
+            efficiency=0.9,
+            loss_coefficient=0.01,
+            step_loss_fraction=0.005,
         ),
         deferrable_appliances=[SimpleNamespace(nominal_power=2.0)],
         pv=SimpleNamespace(nominal_power=8.0),
@@ -188,6 +192,8 @@ def test_device_metadata_reports_live_ratings():
 
     assert metadata["b0"]["battery"]["capacity_kwh"] == 6.4
     assert metadata["b0"]["battery"]["power_kw"] == 5.0
+    assert metadata["b0"]["battery"]["loss_coefficient"] == 0.01
+    assert metadata["b0"]["battery"]["step_loss_fraction"] == 0.005
     assert metadata["b0"]["chargers"][0]["max_charge_kw"] == 11.0
     assert metadata["b0"]["deferrable"][0]["power_kw"] == 2.0
     assert metadata["b0"]["hours_per_step"] == 1.0

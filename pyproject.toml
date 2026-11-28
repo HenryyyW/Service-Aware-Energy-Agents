@@ -5,7 +5,7 @@ description = "Service-Aware Multi-Agent Energy Communities with Physics-Grounde
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "citylearn>=3.0.0",
+    "citylearn==3.8.1",
     "pandapower>=3.0.0",
     "pandas>=2.0.0",
     "numpy>=1.24.0",

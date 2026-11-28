@@ -157,9 +157,9 @@ def train(
         )
         observations = adapter.reset(seed)
         total_reward = 0.0
-        terminated = False
+        done = False
         step = 0
-        while not terminated:
+        while not done:
             state = encode(observations, building_ids)
             values = q_table.setdefault(state, [0.0] * N_ACTIONS)
             if random.random() < epsilon:
@@ -176,11 +176,11 @@ def train(
 
             next_state = encode(next_observations, building_ids)
             next_values = q_table.setdefault(next_state, [0.0] * N_ACTIONS)
-            target = reward + (0.0 if result.terminated else gamma * max(next_values))
+            done = bool(result.terminated or result.truncated)
+            target = reward + (0.0 if done else gamma * max(next_values))
             values[action_index] += alpha * (target - values[action_index])
 
             observations = next_observations
-            terminated = bool(result.terminated)
             step += 1
 
         episode_returns.append(total_reward)

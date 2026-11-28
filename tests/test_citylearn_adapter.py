@@ -5,6 +5,8 @@ import os
 import tempfile
 import shutil
 import json
+from types import SimpleNamespace
+
 import pandas as pd
 import numpy as np
 
@@ -184,7 +186,26 @@ class TestStepConventionRegression:
     2. CSV data length matches episode_time_steps exactly
     3. Both int (3600) and float (3600.0) seconds_per_time_step work correctly
     4. No non-integer slice indexing errors occur
+    5. Sub-hourly control steps retain legacy compression, not resampling
     """
+
+    @staticmethod
+    def _assert_compress_semantics(adapter, schema, seconds_per_timestep):
+        """Assert the legacy one-row-per-step clock and energy scaling contract."""
+        seconds = int(seconds_per_timestep)
+        assert schema["time_step_ratio_mode"] == "compress"
+        assert schema["episode_time_steps"] == 7 * (24 * 3600 // seconds) + 1
+        assert adapter.env.seconds_per_time_step == seconds
+        assert adapter.env.time_step_ratio == pytest.approx(seconds / 3600.0)
+        if seconds != 3600:
+            temporal = adapter.env.get_metadata().get("temporal_reproducibility")
+            if temporal is not None:  # CityLearn 3.8+ exposes this metadata.
+                assert temporal["time_step_ratio_mode"] == "compress"
+                assert temporal["resampling"] == "none_runtime_energy_scaling_only"
+                assert temporal["control_seconds_per_time_step"] == seconds
+                assert set(temporal["inferred_dataset_seconds_by_member"].values()) == {
+                    3600.0
+                }
 
     @pytest.mark.parametrize(
         "seconds_per_timestep", [3600, 3600.0, 1800, 1800.0, 900, 900.0]
@@ -218,6 +239,8 @@ class TestStepConventionRegression:
 
             with open(schema_path, "r") as f:
                 schema = json.load(f)
+
+            self._assert_compress_semantics(adapter, schema, seconds_per_timestep)
 
             # These fields MUST be integers (not floats)
             time_step_fields = [
@@ -277,6 +300,7 @@ class TestStepConventionRegression:
             with open(schema_path, "r") as f:
                 schema = json.load(f)
 
+            self._assert_compress_semantics(adapter, schema, seconds_per_timestep)
             expected_rows = schema["episode_time_steps"]
 
             # Check each building's energy CSV
@@ -319,6 +343,11 @@ class TestStepConventionRegression:
             adapter = create_citylearn_adapter(minimal_scenario, data_dir=temp_data_dir)
             observations = adapter.reset(random_seed=42)
             assert observations is not None
+            schema_dir = os.path.join(temp_data_dir, "schemas", "test_run_predictable")
+            with open(os.path.join(schema_dir, "schema.json"), encoding="utf-8") as f:
+                schema = json.load(f)
+            self._assert_compress_semantics(adapter, schema, seconds_per_timestep)
+            initial_hour = int(observations["test_building_0_hour"])
 
             # Do a few steps to ensure no slicing errors during simulation
             from src.schemas.action import RequestedActions, Action, ActionType
@@ -350,6 +379,11 @@ class TestStepConventionRegression:
                 observations, step_result = adapter.step(requested)
                 assert step_result is not None
                 assert step_result.timestep == step
+                # Compression advances one dataset row per control step. It must
+                # not interpolate/resample the hourly calendar into substeps.
+                assert int(observations["test_building_0_hour"]) == (
+                    (initial_hour - 1 + step + 1) % 24 + 1
+                )
 
             adapter.close()
         finally:
@@ -434,7 +468,7 @@ class TestMultiStepSimulation:
     ):
         """Run a full episode simulation to verify no off-by-one errors."""
         adapter = create_citylearn_adapter(minimal_scenario, data_dir=temp_data_dir)
-        adapter.reset(random_seed=42)
+        observations = adapter.reset(random_seed=42)
 
         from src.schemas.action import RequestedActions, Action, ActionType
 
@@ -464,15 +498,21 @@ class TestMultiStepSimulation:
                     ),
                 ],
             )
+            previous_observations = observations
             observations, step_result = adapter.step(requested)
 
-            if step_result.terminated:
-                # Episode ended correctly
+            if step_result.terminated or step_result.truncated:
+                # Episode ended correctly. Legacy CityLearn repeats the last
+                # complete agent-facing observation at the terminal transition.
                 assert step_result.timestep == step
+                assert observations == previous_observations
                 break
         else:
             pytest.fail(f"Episode did not terminate within {max_steps} steps")
 
+        # 3.8.1 reports a time-limit truncation; 3.0.2 reports termination.
+        # Both releases must preserve the distinction rather than setting both.
+        assert step_result.terminated != step_result.truncated
         adapter.close()
 
 
@@ -556,6 +596,36 @@ def test_synthesized_chargers_reference_registered_ev_definitions(
         with open(os.path.join(schema_dir, "schema.json"), encoding="utf-8") as handle:
             schema = json.load(handle)
 
+        charger_ids = [
+            charger_id
+            for building in schema["buildings"].values()
+            for charger_id in (building.get("chargers") or {})
+        ]
+        assert set(charger_ids) == {
+            "test_building_0_charger_0",
+            "test_building_1_charger_0",
+        }
+        assert len(charger_ids) == len(set(charger_ids))
+
+        # The schema-global IDs must reach CityLearn's expanded observation and
+        # action names; stable SAEA aliases are checked separately below.
+        raw_action_names = {
+            name for names in adapter.env.action_names for name in names
+        }
+        raw_observation_names = {
+            name for names in adapter.env.observation_names for name in names
+        }
+        for charger_id in charger_ids:
+            assert f"electric_vehicle_storage_{charger_id}" in raw_action_names
+            assert any(
+                f"at_charger_{charger_id}_" in name for name in raw_observation_names
+            )
+            owner = charger_id.rsplit("_charger_", 1)[0]
+            assert (
+                adapter.device_metadata[owner]["chargers"][0]["charger_id"]
+                == charger_id
+            )
+
         ev_defs = schema.get("electric_vehicles_def") or {}
         labels = []
         for building in schema["buildings"].values():
@@ -579,5 +649,71 @@ def test_synthesized_chargers_reference_registered_ev_definitions(
         assert len(labels) == len(
             set(labels)
         ), f"EV labels reused across chargers: {labels}"
+
+        # Controller-facing IDs remain positional and building-scoped even
+        # though CityLearn's raw action prefix now contains the global ID.
+        from src.schemas.action import Action, ActionType, RequestedActions
+
+        requested = RequestedActions(
+            timestep=0,
+            actions=[
+                Action(
+                    asset_id="test_building_0_ev_0",
+                    action_type=ActionType.EV_CHARGE,
+                    value_kw=3.5,
+                    timestep=0,
+                ),
+                Action(
+                    asset_id="test_building_1_ev_0",
+                    action_type=ActionType.EV_CHARGE,
+                    value_kw=7.0,
+                    timestep=0,
+                ),
+            ],
+        )
+        normalized = adapter._actions_to_citylearn(requested)
+        for building_index, expected in enumerate((0.5, 1.0)):
+            bid = f"test_building_{building_index}"
+            ev_index = adapter.building_actions[bid].index(
+                ("electric_vehicle_storage", 0)
+            )
+            assert normalized[building_index][ev_index] == pytest.approx(expected)
     finally:
         adapter.close()
+
+
+def test_legacy_ev_drift_uses_shared_seed_and_previous_soc():
+    class Battery:
+        def __init__(self, soc):
+            self.soc = np.asarray(soc, dtype=float)
+            self.forced = []
+
+        def force_set_soc(self, value):
+            self.forced.append(value)
+
+    batteries = [Battery([0.5, 0.4, 0.3]), Battery([0.8, 0.7, 0.6])]
+    env = SimpleNamespace(
+        random_seed=42,
+        time_step=1,
+        seconds_per_time_step=3600,
+        episode_tracker=SimpleNamespace(episode=0, episode_time_steps=4),
+        buildings=[],
+        electric_vehicles=[
+            SimpleNamespace(name="ev_0", battery=batteries[0]),
+            SimpleNamespace(name="ev_1", battery=batteries[1]),
+        ],
+    )
+    runtime = SimpleNamespace(
+        env=env,
+        _ev_unconnected_drift_std=lambda seconds: 0.2,
+    )
+
+    CityLearnAdapter._legacy_simulate_unconnected_ev_soc(runtime)
+
+    random_state = np.random.RandomState(42)
+    expected = [
+        np.clip(previous * np.clip(random_state.normal(1.0, 0.2), 0.6, 1.4), 0.0, 1.0)
+        for previous in (0.5, 0.8)
+    ]
+    assert batteries[0].forced == [pytest.approx(expected[0])]
+    assert batteries[1].forced == [pytest.approx(expected[1])]

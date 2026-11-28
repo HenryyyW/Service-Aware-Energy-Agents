@@ -17,7 +17,7 @@ class PVConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    capacity_kw: float = Field(gt=0)
+    capacity_kw: float = Field(ge=0)
     azimuth: float = 180.0  # degrees, 180 = south
     tilt: float = 30.0  # degrees
     efficiency: float = 0.20

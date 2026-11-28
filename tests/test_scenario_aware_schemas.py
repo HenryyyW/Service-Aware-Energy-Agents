@@ -9,9 +9,11 @@ import json
 import os
 import shutil
 import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from src.schemas.scenario import (
     BatteryConfig,
@@ -113,10 +115,33 @@ def _read_schema(data_dir, scenario_id):
         return json.load(handle)
 
 
+@pytest.mark.parametrize("scenario_name", ["a", "b", "c", "d", "e"])
+def test_shipped_scenario_configs_validate(scenario_name):
+    """Every published config must satisfy the current Pydantic schema."""
+    config_path = (
+        Path(__file__).resolve().parents[1]
+        / "configs"
+        / f"scenario_{scenario_name}.yaml"
+    )
+    config = ScenarioConfig(**yaml.safe_load(config_path.read_text(encoding="utf-8")))
+
+    assert config.scenario_id == f"scenario_{scenario_name}"
+    if scenario_name == "b":
+        assert config.buildings[4].pv.capacity_kw == 0.0
+
+
 def test_device_overrides_reach_the_schema(mixed_scenario, temp_data_dir):
     adapter = create_citylearn_adapter(mixed_scenario, data_dir=temp_data_dir)
     try:
         saved = _read_schema(temp_data_dir, mixed_scenario.scenario_id)
+        assert saved["physics_version"] == 2
+        assert saved["baseline_version"] == 2
+        assert saved["random_stream_version"] == 2
+        reward_attributes = saved["reward_function"]["attributes"]
+        if "version" in reward_attributes:  # Supported by the 3.8.1 reward.
+            assert reward_attributes["version"] == 2
+        assert saved["community_market"]["settlement_version"] == 2
+        assert isinstance(saved["community_market"]["settlement_version"], int)
         first = saved["buildings"]["mix_building_0"]
         second = saved["buildings"]["mix_building_1"]
 
@@ -130,7 +155,10 @@ def test_device_overrides_reach_the_schema(mixed_scenario, temp_data_dir):
         assert "pv" not in second
 
         # One charger per configured EV, none when the scenario has no EVs
-        assert sorted(first.get("chargers", {})) == ["charger_0", "charger_1"]
+        assert sorted(first.get("chargers", {})) == [
+            "mix_building_0_charger_0",
+            "mix_building_0_charger_1",
+        ]
         assert "chargers" not in second
 
         # Flexible load synthesized
@@ -163,6 +191,17 @@ def test_synthesized_charger_schedule_matches_yaml(mixed_scenario, temp_data_dir
         # Away steps carry the arrival countdown and initial SOC (0.2 -> 20).
         away = frame[frame["electric_vehicle_charger_state"] == 0]
         assert (away["electric_vehicle_estimated_soc_arrival"] == 20.0).all()
+        arrivals = (frame["electric_vehicle_charger_state"] == 1) & (
+            frame["electric_vehicle_charger_state"].shift(fill_value=0) != 1
+        )
+        assert arrivals.any()
+        for index in frame.index[arrivals]:
+            if index > 0:
+                assert frame.loc[index - 1, "electric_vehicle_charger_state"] == 0
+                assert (
+                    frame.loc[index, "electric_vehicle_session_id"]
+                    != frame.loc[index - 1, "electric_vehicle_session_id"]
+                )
     finally:
         adapter.close()
 

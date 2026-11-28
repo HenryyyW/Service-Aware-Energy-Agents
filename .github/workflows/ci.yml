@@ -34,10 +34,8 @@ jobs:
       - name: Install package
         run: |
           python -m pip install --upgrade pip
-          # citylearn 3.7/3.8 shipped breaking changes (charger-id
-          # uniqueness, action-set renames, time_step_ratio resample
-          # rejection); pin 3.0.2 to match uv.lock. Do not remove casually.
-          pip install -e ".[api]" "citylearn==3.0.2"
+          # Keep the migrated adapter on the same CityLearn version as uv.lock.
+          pip install -e ".[api]" "citylearn==3.8.1"
 
       - name: Run test suite
         run: pytest -q tests --junitxml=reports/pytest.xml
@@ -100,10 +98,8 @@ jobs:
       - name: Install package
         run: |
           python -m pip install --upgrade pip
-          # citylearn 3.7/3.8 shipped breaking changes (charger-id
-          # uniqueness, action-set renames, time_step_ratio resample
-          # rejection); pin 3.0.2 to match uv.lock. Do not remove casually.
-          pip install -e . "citylearn==3.0.2"
+          # Keep the migrated adapter on the same CityLearn version as uv.lock.
+          pip install -e . "citylearn==3.8.1"
 
       # Warm the vendored cache so the reproducibility run never hits the
       # CityLearn GitHub API from a rate-limited shared runner IP (the 403

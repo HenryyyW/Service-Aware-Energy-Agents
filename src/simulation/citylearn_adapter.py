@@ -4,12 +4,15 @@ import os
 import json
 import random
 import shutil
+import hashlib
+from types import MethodType
 from typing import Optional, List, Dict, Any, Tuple
 from pathlib import Path
 import numpy as np
 import pandas as pd
 from citylearn.data import DataSet
 from citylearn.citylearn import CityLearnEnv
+from citylearn.energy_model import Battery
 
 from src.schemas.scenario import ScenarioConfig
 from src.schemas.action import (
@@ -169,6 +172,7 @@ class CityLearnAdapter:
 
         # Initialize environment
         self.env = CityLearnEnv(schema=str(schema_path))
+        self._install_legacy_ev_drift()
 
         # Get building IDs from schema (only included buildings)
         self.building_ids = [
@@ -193,6 +197,109 @@ class CityLearnAdapter:
         print(f"Observations: {len(self.observation_names)}")
 
         self.device_metadata = self.get_device_metadata()
+
+    def _install_legacy_ev_drift(self) -> None:
+        """Retain CityLearn 3.0.2's seeded away-from-charger SOC process.
+
+        CityLearn 3.8.1 replaced the single seeded ``RandomState`` with
+        independent persistent streams and changed the drift's previous-SOC
+        index. There is no schema compatibility switch. Override only the new
+        runtime service in memory; CityLearn 3.0.2 keeps its native method.
+        """
+        runtime = getattr(self.env, "_runtime_service", None)
+        if runtime is None or not hasattr(runtime, "ev_drift_generator"):
+            return
+        runtime.simulate_unconnected_ev_soc = MethodType(
+            self._legacy_simulate_unconnected_ev_soc, runtime
+        )
+        self.env._saea_legacy_ev_drift = True
+
+    @staticmethod
+    def _legacy_simulate_unconnected_ev_soc(
+        runtime, *, continuing_evs=None, suspended_evs=()
+    ) -> None:
+        """CityLearn 3.0.2 ``simulate_unconnected_ev_soc`` implementation."""
+        del continuing_evs, suspended_evs  # static SAEA topology has neither
+        env = runtime.env
+        random_state = getattr(env, "_ev_drift_random_state", None)
+        if random_state is None:
+            episode_index = int(
+                getattr(getattr(env, "episode_tracker", None), "episode", 0)
+            )
+            random_state = np.random.RandomState(int(env.random_seed) + episode_index)
+            env._ev_drift_random_state = random_state
+
+        t = env.time_step
+        if t + 1 >= env.episode_tracker.episode_time_steps:
+            return
+
+        charger_event_by_ev_id = {}
+        for building in env.buildings:
+            for charger in building.electric_vehicle_chargers or []:
+                sim = charger.charger_simulation
+                curr_id = (
+                    sim.electric_vehicle_id[t]
+                    if t < len(sim.electric_vehicle_id)
+                    else ""
+                )
+                next_id = (
+                    sim.electric_vehicle_id[t + 1]
+                    if t + 1 < len(sim.electric_vehicle_id)
+                    else ""
+                )
+                curr_state = (
+                    sim.electric_vehicle_charger_state[t]
+                    if t < len(sim.electric_vehicle_charger_state)
+                    else np.nan
+                )
+                next_state = (
+                    sim.electric_vehicle_charger_state[t + 1]
+                    if t + 1 < len(sim.electric_vehicle_charger_state)
+                    else np.nan
+                )
+                if isinstance(curr_id, str) and curr_id == next_id and curr_state == 1:
+                    charger_event_by_ev_id.setdefault(curr_id, ("connected", None))
+                    continue
+                if isinstance(curr_id, str) and curr_state == 1:
+                    charger_event_by_ev_id.setdefault(curr_id, ("connected", None))
+
+                is_connecting = (
+                    isinstance(next_id, str)
+                    and next_id.strip() not in {"", "nan"}
+                    and next_state == 1
+                    and curr_state != 1
+                )
+                if not is_connecting:
+                    continue
+                is_incoming = (
+                    isinstance(curr_id, str) and curr_id == next_id and curr_state == 2
+                )
+                soc_index = t if is_incoming else t + 1
+                soc = (
+                    sim.electric_vehicle_estimated_soc_arrival[soc_index]
+                    if soc_index < len(sim.electric_vehicle_estimated_soc_arrival)
+                    else np.nan
+                )
+                charger_event_by_ev_id.setdefault(next_id, ("connecting", soc))
+
+        for ev in env.electric_vehicles:
+            event = charger_event_by_ev_id.get(ev.name)
+            if event is not None:
+                event_type, soc = event
+                try:
+                    soc_value = float(soc)
+                except (TypeError, ValueError):
+                    soc_value = np.nan
+                if event_type == "connecting" and 0 <= soc_value <= 1:
+                    ev.battery.force_set_soc(soc_value)
+                continue
+            if t > 0:
+                last_soc = ev.battery.soc[t - 1]
+                drift_std = runtime._ev_unconnected_drift_std(env.seconds_per_time_step)
+                variability = np.clip(random_state.normal(1.0, drift_std), 0.6, 1.4)
+                ev.battery.force_set_soc(
+                    float(np.clip(last_soc * variability, 0.0, 1.0))
+                )
 
     def _build_per_building_actions(self, schema: Dict[str, Any]):
         """Build action list for each building based on its devices."""
@@ -244,9 +351,26 @@ class CityLearnAdapter:
         """Customize schema for our scenario."""
         # Update simulation parameters
         schema["random_seed"] = self.scenario_config.random_seed
-        # Ensure seconds_per_time_step is stored as integer in schema
+        # Ensure seconds_per_time_step is stored as integer in schema. CityLearn
+        # 3.7+ rejects a control step that differs from the dataset cadence unless
+        # compress mode explicitly retains the legacy one-row-per-control-step
+        # behaviour (including calendar, prices, EV schedules and energy scaling).
         schema["seconds_per_time_step"] = int(self.dataset_seconds_per_step)
+        schema["time_step_ratio_mode"] = "compress"
         schema["central_agent"] = False
+        # CityLearn 3.8.1 accepts integer 2 or string "2" (random streams
+        # normalize either to "v2"). Write all five versions explicitly so
+        # downstream manifests do not depend on library defaults.
+        schema["physics_version"] = 2
+        schema["baseline_version"] = 2
+        schema["random_stream_version"] = 2
+        reward_function = schema.setdefault("reward_function", {})
+        reward_function["attributes"] = dict(reward_function.get("attributes") or {})
+        if "version" in reward_function["attributes"]:
+            reward_function["attributes"]["version"] = 2
+        community_market = schema.get("community_market") or {}
+        community_market["settlement_version"] = 2
+        schema["community_market"] = community_market
 
         # Ensure critical observations are active for metrics
         critical_observations = [
@@ -337,6 +461,66 @@ class CityLearnAdapter:
     # Scenario-aware device customization
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _legacy_device_seed(
+        building_name: str,
+        building_type: str,
+        device_name: str,
+        device_type: str,
+        random_seed: int,
+    ) -> int:
+        """Reproduce CityLearn 3.0.2's per-building device seed."""
+        md5 = hashlib.md5()
+        device_seed = 0
+        for value in (building_name, building_type, device_name, device_type):
+            md5.update(value.encode())
+            device_seed += int(md5.hexdigest(), 16)
+        return int(str(device_seed * (random_seed + 1))[:9])
+
+    @staticmethod
+    def _pin_legacy_battery_parameters(
+        attributes: Dict[str, Any], random_seed: int, *, electric_vehicle: bool = False
+    ) -> None:
+        """Pin Battery's formerly random parameters to their 3.0.2 values.
+
+        CityLearn 3.0.2 returned a fresh ``RandomState(seed)`` for every draw;
+        3.8.1 intentionally uses persistent, independently keyed generators.
+        Explicit parameters keep SAEA's seeded physics stable across both. The
+        old model also used ``capacity_power_curve`` for discharging, whereas
+        3.8.1 defaults to a separate flat discharge curve.
+        """
+        seed = int(attributes.get("random_seed", random_seed))
+        attributes["random_seed"] = seed
+        uniform = float(np.random.RandomState(seed).uniform())
+        attributes.setdefault("efficiency", 0.90 + 0.08 * uniform)
+        attributes.setdefault("capacity_loss_coefficient", 1e-5 + 9e-5 * uniform)
+        attributes.setdefault(
+            "loss_coefficient", 0.0 if electric_vehicle else 0.001 + 0.008 * uniform
+        )
+        efficiency = float(attributes["efficiency"])
+        attributes.setdefault(
+            "power_efficiency_curve",
+            [
+                [0.0, efficiency * (0.85 + 0.05 * uniform)],
+                [0.25 + 0.10 * uniform, efficiency * (0.90 + 0.05 * uniform)],
+                [0.65 + 0.10 * uniform, efficiency * (0.98 + 0.02 * uniform)],
+                [0.75 + 0.10 * uniform, efficiency],
+                [1.0, efficiency * (0.95 + 0.03 * uniform)],
+            ],
+        )
+        attributes.setdefault(
+            "capacity_power_curve",
+            [
+                [0.0, 0.95 + 0.05 * uniform],
+                [0.75 + 0.10 * uniform, 0.90 + 0.05 * uniform],
+                [1.0, 0.20 + 0.10 * uniform],
+            ],
+        )
+        if hasattr(Battery, "discharge_power_curve"):
+            attributes.setdefault(
+                "discharge_power_curve", attributes["capacity_power_curve"]
+            )
+
     def _apply_device_overrides(
         self, building_name: str, building_schema: Dict[str, Any], building_config
     ) -> None:
@@ -366,6 +550,18 @@ class CityLearnAdapter:
             # Set initial SOC from scenario config (default 0.5 if not specified)
             attrs["initial_soc"] = float(building_config.battery.initial_soc or 0.5)
 
+        if "electrical_storage" in building_schema:
+            storage = building_schema["electrical_storage"]
+            attrs = storage.setdefault("attributes", {})
+            seed = self._legacy_device_seed(
+                building_name,
+                building_schema.get("type", "citylearn.citylearn.Building"),
+                "electrical_storage",
+                storage.get("type", "citylearn.energy_model.Battery"),
+                self.scenario_config.random_seed,
+            )
+            self._pin_legacy_battery_parameters(attrs, seed)
+
         # PV
         if building_config.pv is not None and building_config.pv.capacity_kw > 0:
             pv = building_schema.get("pv") or {
@@ -387,7 +583,7 @@ class CityLearnAdapter:
             for index, ev in enumerate(building_config.evs or []):
                 filename = f"{building_name}_charger_{index}.csv"
                 ev_label = self._ev_label(building_name, index)
-                chargers[f"charger_{index}"] = {
+                chargers[f"{building_name}_charger_{index}"] = {
                     "type": "citylearn.electric_vehicle_charger.Charger",
                     "charger_simulation": filename,
                     "autosize": False,
@@ -416,6 +612,11 @@ class CityLearnAdapter:
                         },
                     },
                 }
+                self._pin_legacy_battery_parameters(
+                    self._pending_ev_defs[ev_label]["battery"]["attributes"],
+                    self.scenario_config.random_seed,
+                    electric_vehicle=True,
+                )
             building_schema["chargers"] = chargers
         elif building_config.evs == [] and "chargers" in building_schema:
             # Explicit empty list: the scenario has no EVs on this building.
@@ -470,11 +671,18 @@ class CityLearnAdapter:
         connected_days = set(ev.connected_days) or set(range(7))
 
         state_rows: List[Dict[str, Any]] = []
+        session_index = 0
+        was_connected = False
         for t in range(steps):
             minute_of_day = (t * step_minutes) % (24 * 60)
             day_index = (start_weekday + t // steps_per_day) % 7
             in_window = self._in_daily_window(minute_of_day, arrival, departure)
             connected = in_window and day_index in connected_days
+            if connected and not was_connected and t > 0:
+                session_index += 1
+            # Explicit session identities keep exports and arrival-SOC lookup
+            # aligned across CityLearn versions.
+            session_id = f"{ev_label}_session_{session_index}"
             if connected:
                 departure_step = self._next_window_end(
                     t, steps, arrival, departure, step_minutes
@@ -483,6 +691,7 @@ class CityLearnAdapter:
                     {
                         "electric_vehicle_charger_state": 1,
                         "electric_vehicle_id": ev_label,
+                        "electric_vehicle_session_id": session_id,
                         "electric_vehicle_departure_time": float(departure_step - t),
                         "electric_vehicle_required_soc_departure": float(
                             ev.target_soc * 100.0
@@ -499,6 +708,7 @@ class CityLearnAdapter:
                     {
                         "electric_vehicle_charger_state": 0,
                         "electric_vehicle_id": ev_label,
+                        "electric_vehicle_session_id": session_id,
                         "electric_vehicle_departure_time": None,
                         "electric_vehicle_required_soc_departure": None,
                         "electric_vehicle_estimated_arrival_time": float(
@@ -509,6 +719,7 @@ class CityLearnAdapter:
                         ),
                     }
                 )
+            was_connected = connected
         return pd.DataFrame(state_rows)
 
     @staticmethod
@@ -640,24 +851,18 @@ class CityLearnAdapter:
 
         Resolution order:
         1. Schema's root_directory (from CityLearn's get_schema)
-        2. Standard CityLearn 3.0.2 cache path (~/.cache/citylearn/v3.0.2/datasets/{dataset_name})
+        2. Installed CityLearn's cache path (<cache_directory>/datasets/{dataset_name})
         3. Docker-friendly path: /app/citylearn_datasets/{dataset_name} (baked at build time)
-        4. Docker-friendly path: /root/.cache/citylearn/v3.0.2/datasets/{dataset_name} (root cache)
+        4. Docker-friendly root-user cache path (root cache)
         5. Hard failure
         """
         # Try schema's root_directory first (set by CityLearn's get_schema)
         if schema_root_dir.exists():
             return schema_root_dir
 
-        # Fallback to standard CityLearn 3.0.2 cache location (current user)
-        cache_path = (
-            Path.home()
-            / ".cache"
-            / "citylearn"
-            / "v3.0.2"
-            / "datasets"
-            / self.dataset_name
-        )
+        # Fallback to the installed release's standard cache location. In 3.8,
+        # CONTENT_CACHE_DIRECTORY is a relative folder name, not this root.
+        cache_path = Path(DataSet().cache_directory) / "datasets" / self.dataset_name
         if cache_path.exists():
             print(
                 f"[INFO] Schema root_directory not found, using CityLearn cache: {cache_path}"
@@ -675,7 +880,7 @@ class CityLearnAdapter:
             Path("/root")
             / ".cache"
             / "citylearn"
-            / "v3.0.2"
+            / "v3.8.1"
             / "datasets"
             / self.dataset_name
         )
@@ -945,6 +1150,13 @@ class CityLearnAdapter:
         np.random.seed(seed)
         assert self.env is not None
         result = self.env.reset(seed=seed)
+        if getattr(self.env, "_saea_legacy_ev_drift", False):
+            episode_index = int(
+                getattr(getattr(self.env, "episode_tracker", None), "episode", 0)
+            )
+            self.env._ev_drift_random_state = np.random.RandomState(
+                int(seed) + episode_index
+            )
         # CityLearn v3 reset returns (observations, info)
         observations = result[0] if isinstance(result, tuple) else result
         # Convert list to dict if needed
@@ -989,12 +1201,25 @@ class CityLearnAdapter:
         elif not isinstance(rewards, dict):
             rewards = {b: rewards for b in self.building_ids}
 
-        # Check if episode is done (all buildings terminated/truncated)
-        done = False
+        # Preserve Gymnasium's distinct episode-ending signals. CityLearn ends a
+        # time-limited episode with terminated=False and truncated=True; callers
+        # must stop on either signal rather than conflating both with termination.
         if isinstance(terminated, dict):
-            done = bool(all(terminated.values())) or bool(all(truncated.values()))
-        elif isinstance(terminated, (bool, np.bool_)):
-            done = bool(terminated or truncated)
+            is_terminated = bool(all(terminated.values()))
+            is_truncated = bool(all(truncated.values()))
+        else:
+            is_terminated = bool(terminated)
+            is_truncated = bool(truncated)
+
+        if is_truncated and any(
+            getattr(building, "_terminal_observation_time_step", None) is not None
+            for building in self.env.buildings
+        ):
+            # CityLearn 3.8.1 exposes next-row exogenous data and the latest
+            # endogenous state in its terminal observation. CityLearn 3.0.2
+            # repeated the preceding complete observation; preserve that legacy
+            # agent-facing convention without altering the settled physics.
+            observations = dict(self.observation_history[-1])
 
         # L4: Post-execution check - compare applied actions against device ratings and grid limits
         self._check_applied_violations(applied_actions, observations)
@@ -1011,8 +1236,8 @@ class CityLearnAdapter:
             constraint_violations=self._check_constraints(
                 requested_actions, limited_actions, applied_actions
             ),
-            terminated=done,
-            truncated=False,
+            terminated=is_terminated,
+            truncated=is_truncated,
         )
 
         self.observation_history.append(observations)
@@ -1393,10 +1618,29 @@ class CityLearnAdapter:
             battery = getattr(building, "electrical_storage", None)
             battery_meta = None
             if battery is not None:
+                one_way_efficiency = getattr(battery, "one_way_efficiency", None)
+                if one_way_efficiency is None:
+                    # CityLearn <=3.8.0 exposed this same one-way value under
+                    # the misleading round_trip_efficiency property name.
+                    one_way_efficiency = getattr(battery, "round_trip_efficiency", None)
+                loss_coefficient = float(
+                    getattr(battery, "loss_coefficient", 0.0) or 0.0
+                )
+                step_loss_fraction = getattr(battery, "step_loss_fraction", None)
+                if step_loss_fraction is None:
+                    # CityLearn 3.0.2 exposed only the already-scaled per-step
+                    # value under loss_coefficient. Keep both units distinct.
+                    step_loss_fraction = loss_coefficient
+                    loss_coefficient = (
+                        loss_coefficient / hours_per_step if hours_per_step else 0.0
+                    )
                 battery_meta = {
                     "capacity_kwh": float(getattr(battery, "capacity", 0.0) or 0.0),
                     "power_kw": float(getattr(battery, "nominal_power", 0.0) or 0.0),
                     "efficiency": float(getattr(battery, "efficiency", 1.0) or 1.0),
+                    "one_way_efficiency": float(one_way_efficiency or 1.0),
+                    "loss_coefficient": loss_coefficient,
+                    "step_loss_fraction": float(step_loss_fraction),
                 }
             chargers = []
             for charger in getattr(building, "electric_vehicle_chargers", None) or []:

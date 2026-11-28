@@ -243,7 +243,9 @@ class MPCController(BaseController):
             battery = meta.get("battery") or {}
             capacity = float(battery.get("capacity_kwh") or 0.0)
             power = float(battery.get("power_kw") or 0.0)
-            efficiency = float(battery.get("efficiency") or 0.9)
+            efficiency = float(
+                battery.get("one_way_efficiency") or battery.get("efficiency") or 0.9
+            )
             soc0 = float(observations.get(f"{building_id}_electrical_storage_soc", 0.0))
             soc0 = min(max(soc0, 0.0), 1.0)
             forecast = self._forecast(observations, building_id, start_hour)
