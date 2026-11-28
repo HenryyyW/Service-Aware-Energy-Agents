@@ -88,7 +88,7 @@ jobs:
           pip install -e ".[api]"
 
       - name: Run test suite
-        run: pytest -q tests --junitxml=reports/pytest-381.xml
+        run: python -m pytest -q tests --junitxml=reports/pytest-381.xml
 
       - name: Upload test report
         if: always()
