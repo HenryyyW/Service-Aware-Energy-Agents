@@ -58,14 +58,24 @@ BACKOFF_SECONDS = (5, 15, 45)  # exponential-ish backoff between attempts
 
 
 def _datasets_cache_dir() -> Path:
-    """CityLearn's cache datasets dir, derived from the installed package."""
+    """CityLearn's cache datasets dir, derived from the installed package.
+
+    CityLearn 3.8 renamed ``DataSet.DEFAULT_CACHE_DIRECTORY`` to
+    ``DataSet.CONTENT_CACHE_DIRECTORY``. Prefer the old attribute, fall back
+    to the renamed one, and finally to the home-cache path so the script
+    works on both the uv.lock-pinned 3.0.2 and any newer install.
+    """
     try:
         from citylearn.data import DataSet
-
-        return Path(DataSet.DEFAULT_CACHE_DIRECTORY) / "datasets"
     except ImportError:
         # Fallback for python3 without citylearn installed (e.g. lint runners)
         return Path.home() / ".cache" / "citylearn" / "v3.0.2" / "datasets"
+    cache_root = getattr(DataSet, "DEFAULT_CACHE_DIRECTORY", None)
+    if cache_root is None:
+        cache_root = getattr(DataSet, "CONTENT_CACHE_DIRECTORY", None)
+    if cache_root is None:
+        return Path.home() / ".cache" / "citylearn" / "v3.0.2" / "datasets"
+    return Path(cache_root) / "datasets"
 
 
 def dataset_sha256(dataset_dir: Path) -> str:
