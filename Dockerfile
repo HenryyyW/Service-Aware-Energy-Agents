@@ -37,6 +37,8 @@ COPY backend/ ./backend/
 # Bake the CityLearn dataset into the appuser cache so the adapter's
 # fallback chain (~/.cache/citylearn/v3.0.2/datasets/<name>) resolves without
 # a network download (containers fail fast on missing data by design).
+# NOTE: correct for the pinned 3.0.2 profile only — a citylearn 3.8.1 flip
+# must update this path to the version-derived root (~/.cache/citylearn/v3.8.1).
 COPY --chown=appuser:appuser experiments/reference/citylearn_challenge_2020_climate_zone_1 /home/appuser/.cache/citylearn/v3.0.2/datasets/citylearn_challenge_2020_climate_zone_1
 
 # Also bake the with_evs dataset (no curated fixture; download at build time)
