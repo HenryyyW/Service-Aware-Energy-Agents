@@ -11,7 +11,7 @@ import { useState, useEffect } from 'react'
 import './Layout.css'
 
 const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+  { name: 'Run Center', href: '/', icon: LayoutDashboard },
   { name: 'Scenarios', href: '/scenarios', icon: FileText },
   { name: 'Generate', href: '/scenarios/generate', icon: Zap },
   { name: 'Studio', href: '/studio', icon: SlidersHorizontal },
@@ -24,7 +24,7 @@ const navigation = [
 /** Map a route pathname to a human-readable page name (no raw paths in chrome). */
 export function routeTitle(pathname: string): string {
   const titles: Record<string, string> = {
-    '/': 'Dashboard',
+    '/': 'Run Center',
     '/scenarios': 'Scenarios',
     '/scenarios/generate': 'Generate',
     '/studio': 'Scenario Studio',
