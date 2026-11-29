@@ -29,7 +29,22 @@ vi.mock('../api/client', () => ({
     downloadReport: vi.fn(),
     compareRuns: vi.fn(),
   },
-  wsManager: {},
+  wsManager: {
+    connect: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn(),
+    reconnect: vi.fn(),
+    onConnectionStateChange: vi.fn(() => () => {}),
+    getConnectionState: vi.fn(() => ({
+      isConnected: false,
+      isReconnecting: false,
+      lastMessageTime: null,
+      stale: false,
+      reconnectAttempts: 0,
+      hasConnected: false,
+    })),
+  },
+  STALE_BANNER_MS: 120_000,
+  STALE_WARNING_MS: 60_000,
 }))
 
 const mockApi = vi.mocked(api)

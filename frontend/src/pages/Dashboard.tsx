@@ -1,9 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import type { SimulationRun } from '../api/types';
 import { KpiCard, type KpiDelta } from '../components/ui/KpiCard';
 import { Button } from '../components/ui/Button';
+import {
+  AsyncRegion,
+  CardSkeleton,
+  TableSkeleton,
+  type ErrorCopy,
+} from '../components/ui/AsyncStates';
+import { StaleDataBanner } from '../components/ui/StaleDataBanner';
+import { ToastProvider } from '../components/ui/Toast';
+import { useToast } from '../hooks';
+import { useAsyncRegion } from '../hooks/useAsyncRegion';
 import {
   NO_RECORD,
   formatCarbon,
@@ -26,9 +36,15 @@ import {
  * hard-coded sample data: a missing metric reads `no record`, an empty
  * backend reads as the canonical empty state, and a failed request reads as
  * the canonical error state (Product Design Lead, Stage 1 content spec §1–§2).
+ *
+ * The page owns two independent data regions (Stage 1 content spec §1.1):
+ *  - `summary` — the KPI strip and the grid-status card;
+ *  - `queue`   — the run table and its operator filters.
+ * Each region loads on its own, so a failure in one of them never blanks the
+ * other one. The canonical Run Center error sentence is shown once: the queue
+ * owns the page-level error state, the summary shows a compact notice when it
+ * fails on its own.
  */
-
-type LoadState = 'loading' | 'slow' | 'success' | 'empty' | 'error';
 
 const STRATEGY_LABEL: Record<string, string> = {
   rule_based: 'Rule-based',
@@ -38,7 +54,15 @@ const STRATEGY_LABEL: Record<string, string> = {
   llm_agent: 'LLM agent',
 };
 
-const SLOW_AFTER_MS = 10_000;
+const RUN_CENTER_ERROR: ErrorCopy = {
+  title: 'Could not load runs. The API is unreachable.',
+  nextStep: 'Check that the simulation API is reachable, then retry.',
+};
+
+const RUN_CENTER_EMPTY = {
+  title: 'No runs yet. Describe your energy community in natural language to create the first one.',
+  description: 'Every run, cost and grid metric on this page comes from the simulation API.',
+};
 
 function strategyLabel(controllerType?: string): string {
   if (!controllerType) return NO_RECORD;
@@ -131,46 +155,52 @@ const STATUS_FILTERS: Array<{ value: string; label: string }> = [
 ];
 
 export default function Dashboard() {
-  const [runs, setRuns] = useState<SimulationRun[]>([]);
-  const [state, setState] = useState<LoadState>('loading');
-  const [reloadToken, setReloadToken] = useState(0);
+  return (
+    <ToastProvider>
+      <RunCenter />
+    </ToastProvider>
+  );
+}
+
+function RunCenter() {
+  const { addToast } = useToast();
+
   // Operator-console filters (Stage 1 content spec §2.1).
   const [statusFilter, setStatusFilter] = useState('all');
   const [strategyFilter, setStrategyFilter] = useState('all');
   const [scenarioFilter, setScenarioFilter] = useState('all');
 
-  const loadToken = reloadToken;
+  const onError = (copy: ErrorCopy) =>
+    addToast({ type: 'error', title: copy.title, duration: 6000 });
 
-  useEffect(() => {
-    let cancelled = false;
-    setState('loading');
-    const slowTimer = setTimeout(
-      () => setState((current) => (current === 'loading' ? 'slow' : current)),
-      SLOW_AFTER_MS,
-    );
-    api
-      .getRuns()
-      .then((list) => {
-        if (cancelled) return;
-        const safeList = Array.isArray(list) ? list : [];
-        setRuns(safeList);
-        setState(safeList.length > 0 ? 'success' : 'empty');
-      })
-      .catch(() => {
-        if (!cancelled) setState('error');
-      })
-      .finally(() => clearTimeout(slowTimer));
-    return () => {
-      cancelled = true;
-      clearTimeout(slowTimer);
-    };
-  }, [loadToken]);
+  // Two independent regions, two independent requests: the summary must keep
+  // working when the queue request fails, and the other way round.
+  const summaryRegion = useAsyncRegion<SimulationRun[]>(() => api.getRuns(), {
+    regionKey: 'run-center-summary',
+    errorCopy: RUN_CENTER_ERROR,
+    // The empty state belongs to the queue region, which owns the page-level
+    // message; an empty list here simply means "no metrics to show".
+    isEmpty: () => false,
+    onError,
+  });
+
+  const queueRegion = useAsyncRegion<SimulationRun[]>(() => api.getRuns(), {
+    regionKey: 'run-center-queue',
+    errorCopy: RUN_CENTER_ERROR,
+    isEmpty: (list) => list.length === 0,
+    onError,
+  });
 
   const sortedRuns = useMemo(
-    () => [...runs].sort((a, b) => runTimestamp(b) - runTimestamp(a)),
-    [runs],
+    () => [...(queueRegion.data ?? [])].sort((a, b) => runTimestamp(b) - runTimestamp(a)),
+    [queueRegion.data],
   );
-  const completedRuns = useMemo(() => sortedRuns.filter(isComplete), [sortedRuns]);
+  const summaryRuns = useMemo(
+    () => [...(summaryRegion.data ?? [])].sort((a, b) => runTimestamp(b) - runTimestamp(a)),
+    [summaryRegion.data],
+  );
+
+  const completedRuns = useMemo(() => summaryRuns.filter(isComplete), [summaryRuns]);
   const latest = completedRuns[0];
   const previous = completedRuns[1];
 
@@ -256,15 +286,33 @@ export default function Dashboard() {
 
   const grid = latest?.grid_metrics;
 
+  /** The live feed follows the most recent run that is still running. */
+  const liveRunId = useMemo(() => {
+    const running = sortedRuns.find((run) => run.status === 'running');
+    return running?.run_id;
+  }, [sortedRuns]);
+
+  const reloadAll = () => {
+    summaryRegion.reload();
+    queueRegion.reload();
+  };
+
+  // The page-level empty and error states belong to the queue region, so the
+  // canonical sentence appears exactly once on the page.
+  const pageState = queueRegion.status;
+  const showPageState = pageState === 'empty' || pageState === 'error';
+
   return (
     <div className="page flex flex-col gap-6">
+      <StaleDataBanner runId={liveRunId} enabled={Boolean(liveRunId)} />
+
       <div className="page-header">
         <div>
           <h1>Run Center</h1>
           <p>Live runs, cost and grid status from the simulation API</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setReloadToken((n) => n + 1)}>
+          <Button variant="secondary" size="sm" onClick={reloadAll}>
             Refresh
           </Button>
           <Link to="/scenarios/generate" className="btn btn-primary px-4 py-2 text-body-sm">
@@ -273,121 +321,121 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {(state === 'loading' || state === 'slow') && (
-        <div className="glass-card p-6 flex items-center gap-3" role="status" aria-live="polite">
-          <span className="w-2 h-2 rounded-full bg-sun animate-pulse" aria-hidden="true" />
-          <p className="text-body">
-            {state === 'slow'
-              ? 'Still loading — this is taking longer than expected.'
-              : 'Loading runs…'}
-          </p>
-          {state === 'slow' && (
-            <Button variant="secondary" size="sm" onClick={() => setReloadToken((n) => n + 1)}>
-              Retry
-            </Button>
-          )}
-        </div>
-      )}
-
-      {state === 'error' && (
-        <div className="glass-card p-6 flex flex-col gap-3" role="alert">
-          <p className="text-body text-text">Could not load runs. The API is unreachable.</p>
-          <div>
-            <Button variant="primary" size="sm" onClick={() => setReloadToken((n) => n + 1)}>
-              Retry
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {state === 'empty' && (
+      {pageState === 'empty' && (
         <div className="glass-card p-8 flex flex-col items-center gap-3 text-center">
-          <p className="text-body text-text max-w-md">
-            No runs yet. Describe your energy community in natural language to create the first one.
-          </p>
+          <p className="text-body text-text max-w-md">{RUN_CENTER_EMPTY.title}</p>
+          <p className="text-caption text-text-muted max-w-md">{RUN_CENTER_EMPTY.description}</p>
           <Link to="/scenarios/generate" className="btn btn-primary px-4 py-2 text-body-sm">
             Generate a scenario
           </Link>
         </div>
       )}
 
-      {state === 'success' && (
+      {pageState === 'error' && (
+        <div className="glass-card p-6 flex flex-col gap-3">
+          <p className="text-body text-text">{RUN_CENTER_ERROR.title}</p>
+          <p className="text-caption text-text-muted">{RUN_CENTER_ERROR.nextStep}</p>
+          <div>
+            <Button variant="primary" size="sm" onClick={reloadAll}>
+              Retry
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!showPageState && (
         <>
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Key metrics">
-            <KpiCard
-              label="Total cost"
-              value={formatCost(latestEnergy?.total_cost)}
-              delta={costDelta}
-              href={latest ? `/runs/${latest.run_id}/report` : undefined}
-            />
-            <KpiCard
-              label="Energy traded"
-              value={formatMwh(energyTraded(latestEnergy))}
-              delta={energyDelta}
-              href={latest ? `/runs/${latest.run_id}/report` : undefined}
-            />
-            <KpiCard
-              label="Carbon"
-              value={formatCarbon(latestEnergy?.carbon_emissions_kg)}
-              delta={carbonDelta}
-              href={latest ? `/runs/${latest.run_id}/report` : undefined}
-            />
-            <KpiCard
-              label="Grid violations"
-              value={
-                latest?.grid_metrics
-                  ? `${formatCount(latest.grid_metrics.voltage_violations_count)} · max ${formatPu(
-                      latest.grid_metrics.max_voltage_pu,
-                    )}`
-                  : NO_RECORD
-              }
-              delta={violationDelta}
-              href="/network"
-            />
-          </section>
+          {/* Region 1 — KPI strip and grid status. */}
+          <AsyncRegion
+            status={summaryRegion.status === 'slow' && pageState !== 'slow' ? 'slow' : summaryRegion.status}
+            loadingLabel="Loading runs…"
+            loading={<CardSkeleton count={4} />}
+            error={RUN_CENTER_ERROR}
+            compactError
+            onRetry={summaryRegion.reload}
+            className="flex flex-col gap-6"
+          >
+            <>
+                <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Key metrics">
+                  <KpiCard
+                    label="Total cost"
+                    value={formatCost(latestEnergy?.total_cost)}
+                    delta={costDelta}
+                    href={latest ? `/runs/${latest.run_id}/report` : undefined}
+                  />
+                  <KpiCard
+                    label="Energy traded"
+                    value={formatMwh(energyTraded(latestEnergy))}
+                    delta={energyDelta}
+                    href={latest ? `/runs/${latest.run_id}/report` : undefined}
+                  />
+                  <KpiCard
+                    label="Carbon"
+                    value={formatCarbon(latestEnergy?.carbon_emissions_kg)}
+                    delta={carbonDelta}
+                    href={latest ? `/runs/${latest.run_id}/report` : undefined}
+                  />
+                  <KpiCard
+                    label="Grid violations"
+                    value={
+                      latest?.grid_metrics
+                        ? `${formatCount(latest.grid_metrics.voltage_violations_count)} · max ${formatPu(
+                            latest.grid_metrics.max_voltage_pu,
+                          )}`
+                        : NO_RECORD
+                    }
+                    delta={violationDelta}
+                    href="/network"
+                  />
+                </section>
 
-          <section className="glass-card p-4" aria-label="Grid status">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-body-lg font-display text-text">Grid status</h2>
-              <span className="text-caption text-text-muted">
-                {latest ? `Latest completed run · ${latest.run_id}` : NO_RECORD}
-              </span>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {[
-                {
-                  label: 'Voltage',
-                  value: formatPu(grid?.max_voltage_pu),
-                  ratio:
-                    grid?.max_voltage_pu !== undefined
-                      ? Math.min(100, (grid.max_voltage_pu / 1.1) * 100)
-                      : undefined,
-                },
-                {
-                  label: 'Line loading',
-                  value: formatPercent(grid?.max_line_loading_pct),
-                  ratio: grid?.max_line_loading_pct,
-                },
-                {
-                  label: 'Transformer',
-                  value: formatPercent(grid?.max_transformer_loading_pct),
-                  ratio: grid?.max_transformer_loading_pct,
-                },
-              ].map((item) => (
-                <div key={item.label} className="flex flex-col gap-1">
-                  <span className="text-caption text-text-muted">{item.label}</span>
-                  <span className="font-display text-display-m text-text">{item.value}</span>
-                  <div className="h-1.5 rounded bg-surface-2 overflow-hidden" aria-hidden="true">
-                    <div
-                      className="h-full bg-sun"
-                      style={{ width: `${item.ratio !== undefined ? Math.max(0, Math.min(100, item.ratio)) : 0}%` }}
-                    />
+                <section className="glass-card p-4" aria-label="Grid status">
+                  <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-body-lg font-display text-text">Grid status</h2>
+                    <span className="text-caption text-text-muted">
+                      {latest ? `Latest completed run · ${latest.run_id}` : NO_RECORD}
+                    </span>
                   </div>
-                </div>
-              ))}
-            </div>
-          </section>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    {[
+                      {
+                        label: 'Voltage',
+                        value: formatPu(grid?.max_voltage_pu),
+                        ratio:
+                          grid?.max_voltage_pu !== undefined
+                            ? Math.min(100, (grid.max_voltage_pu / 1.1) * 100)
+                            : undefined,
+                      },
+                      {
+                        label: 'Line loading',
+                        value: formatPercent(grid?.max_line_loading_pct),
+                        ratio: grid?.max_line_loading_pct,
+                      },
+                      {
+                        label: 'Transformer',
+                        value: formatPercent(grid?.max_transformer_loading_pct),
+                        ratio: grid?.max_transformer_loading_pct,
+                      },
+                    ].map((item) => (
+                      <div key={item.label} className="flex flex-col gap-1">
+                        <span className="text-caption text-text-muted">{item.label}</span>
+                        <span className="font-display text-display-m text-text">{item.value}</span>
+                        <div className="h-1.5 rounded bg-surface-2 overflow-hidden" aria-hidden="true">
+                          <div
+                            className="h-full bg-sun"
+                            style={{
+                              width: `${item.ratio !== undefined ? Math.max(0, Math.min(100, item.ratio)) : 0}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </>
+          </AsyncRegion>
 
+          {/* Region 2 — the run queue with its operator filters. */}
           <section className="glass-card p-4" aria-label="Run queue">
             <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <h2 className="text-body-lg font-display text-text">Runs</h2>
@@ -396,179 +444,189 @@ export default function Dashboard() {
               </Link>
             </div>
 
-            {/* Operator console: filter the queue by status, strategy and scenario. */}
-            <div className="flex flex-wrap items-end gap-3 mb-4">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="filter-status" className="text-caption text-text-muted">
-                  Status
-                </label>
-                <select
-                  id="filter-status"
-                  value={statusFilter}
-                  onChange={(event) => setStatusFilter(event.target.value)}
-                  className="input w-auto py-1.5 text-body-sm"
-                >
-                  {STATUS_FILTERS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="filter-strategy" className="text-caption text-text-muted">
-                  Strategy
-                </label>
-                <select
-                  id="filter-strategy"
-                  value={strategyFilter}
-                  onChange={(event) => setStrategyFilter(event.target.value)}
-                  className="input w-auto py-1.5 text-body-sm"
-                >
-                  <option value="all">All strategies</option>
-                  {strategyOptions.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex flex-col gap-1">
-                <label htmlFor="filter-scenario" className="text-caption text-text-muted">
-                  Scenario
-                </label>
-                <select
-                  id="filter-scenario"
-                  value={scenarioFilter}
-                  onChange={(event) => setScenarioFilter(event.target.value)}
-                  className="input w-auto py-1.5 text-body-sm"
-                >
-                  <option value="all">All scenarios</option>
-                  {scenarioOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {filtersActive ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setStatusFilter('all');
-                    setStrategyFilter('all');
-                    setScenarioFilter('all');
-                  }}
-                >
-                  Clear filters
-                </Button>
-              ) : null}
-              <p className="text-caption text-text-muted ml-auto" aria-live="polite">
-                Showing {filteredRuns.length} of {sortedRuns.length} runs
-              </p>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <caption className="sr-only">
-                  Simulation runs, newest first, with status, progress and recorded metrics
-                </caption>
-                <thead>
-                  <tr className="text-caption text-text-muted">
-                    <th scope="col" className="py-2 pr-4">Run ID</th>
-                    <th scope="col" className="py-2 pr-4">Scenario</th>
-                    <th scope="col" className="py-2 pr-4">Strategy</th>
-                    <th scope="col" className="py-2 pr-4">Status</th>
-                    <th scope="col" className="py-2 pr-4">Progress</th>
-                    <th scope="col" className="py-2 pr-4">Started</th>
-                    <th scope="col" className="py-2 pr-4">Duration</th>
-                    <th scope="col" className="py-2 pr-4 text-right">Cost</th>
-                    <th scope="col" className="py-2 text-right">Violations</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredRuns.map((run) => {
-                    const progress = progressPercent(run);
-                    const violations = run.grid_metrics?.voltage_violations_count;
-                    return (
-                      <tr key={run.run_id} className="border-t border-border-subtle text-body-sm">
-                        <td className="py-2 pr-4">
-                          <Link to={`/runs/${run.run_id}/report`} className="font-mono text-sun hover:underline">
-                            {run.run_id}
-                          </Link>
-                        </td>
-                        <td className="py-2 pr-4">
-                          <Link to={`/scenarios/${run.scenario_id}`} className="hover:underline">
-                            {run.scenario_id}
-                          </Link>
-                        </td>
-                        <td className="py-2 pr-4">
-                          <Link
-                            to={`/comparison/strategy/${run.scenario_id}`}
-                            className="badge badge-info hover:underline"
-                          >
-                            {strategyLabel(run.controller_type)}
-                          </Link>
-                        </td>
-                        <td className="py-2 pr-4">
-                          <span className={`badge ${statusTone(run.status)}`}>{statusLabel(run.status)}</span>
-                        </td>
-                        <td className="py-2 pr-4">
-                          {progress === undefined ? (
-                            <span className="text-text-muted">{NO_RECORD}</span>
-                          ) : (
-                            <span className="flex items-center gap-2">
-                              <span className="font-mono">{Math.round(progress)}%</span>
-                              <span
-                                role="progressbar"
-                                aria-valuenow={Math.round(progress)}
-                                aria-valuemin={0}
-                                aria-valuemax={100}
-                                aria-label={`Progress of run ${run.run_id}`}
-                                className="h-1.5 w-16 rounded bg-surface-2 overflow-hidden"
-                              >
-                                <span
-                                  className="block h-full bg-sun"
-                                  style={{ width: `${progress}%` }}
-                                />
-                              </span>
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 pr-4" title={formatClockTime(run.start_time)}>
-                          {formatRelativeTime(run.start_time)}
-                        </td>
-                        <td className="py-2 pr-4 font-mono">
-                          {formatDuration(run.start_time, run.end_time)}
-                        </td>
-                        <td className="py-2 pr-4 text-right font-mono">
-                          {run.energy_metrics ? formatCost(run.energy_metrics.total_cost) : NO_RECORD}
-                        </td>
-                        <td className="py-2 text-right font-mono">
-                          {violations === undefined ? (
-                            NO_RECORD
-                          ) : violations > 0 ? (
-                            <span className="text-violation">↯ {formatCount(violations)}</span>
-                          ) : (
-                            formatCount(violations)
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {filteredRuns.length === 0 ? (
-                    <tr>
-                      <td colSpan={9} className="py-6 text-center text-text-muted">
-                        {filtersActive
-                          ? 'No runs match the current filters.'
-                          : 'No runs yet.'}
-                      </td>
-                    </tr>
+            <AsyncRegion
+              status={queueRegion.status}
+              loadingLabel="Loading runs…"
+              loading={<TableSkeleton rows={5} cols={9} />}
+              error={RUN_CENTER_ERROR}
+              onRetry={queueRegion.reload}
+            >
+              <>
+                {/* Operator console: filter the queue by status, strategy and scenario. */}
+                <div className="flex flex-wrap items-end gap-3 mb-4">
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="filter-status" className="text-caption text-text-muted">
+                      Status
+                    </label>
+                    <select
+                      id="filter-status"
+                      value={statusFilter}
+                      onChange={(event) => setStatusFilter(event.target.value)}
+                      className="input w-auto py-1.5 text-body-sm"
+                    >
+                      {STATUS_FILTERS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="filter-strategy" className="text-caption text-text-muted">
+                      Strategy
+                    </label>
+                    <select
+                      id="filter-strategy"
+                      value={strategyFilter}
+                      onChange={(event) => setStrategyFilter(event.target.value)}
+                      className="input w-auto py-1.5 text-body-sm"
+                    >
+                      <option value="all">All strategies</option>
+                      {strategyOptions.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="filter-scenario" className="text-caption text-text-muted">
+                      Scenario
+                    </label>
+                    <select
+                      id="filter-scenario"
+                      value={scenarioFilter}
+                      onChange={(event) => setScenarioFilter(event.target.value)}
+                      className="input w-auto py-1.5 text-body-sm"
+                    >
+                      <option value="all">All scenarios</option>
+                      {scenarioOptions.map((value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  {filtersActive ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setStatusFilter('all');
+                        setStrategyFilter('all');
+                        setScenarioFilter('all');
+                      }}
+                    >
+                      Clear filters
+                    </Button>
                   ) : null}
-                </tbody>
-              </table>
-            </div>
+                  <p className="text-caption text-text-muted ml-auto" aria-live="polite">
+                    Showing {filteredRuns.length} of {sortedRuns.length} runs
+                  </p>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <caption className="sr-only">
+                      Simulation runs, newest first, with status, progress and recorded metrics
+                    </caption>
+                    <thead>
+                      <tr className="text-caption text-text-muted">
+                        <th scope="col" className="py-2 pr-4">Run ID</th>
+                        <th scope="col" className="py-2 pr-4">Scenario</th>
+                        <th scope="col" className="py-2 pr-4">Strategy</th>
+                        <th scope="col" className="py-2 pr-4">Status</th>
+                        <th scope="col" className="py-2 pr-4">Progress</th>
+                        <th scope="col" className="py-2 pr-4">Started</th>
+                        <th scope="col" className="py-2 pr-4">Duration</th>
+                        <th scope="col" className="py-2 pr-4 text-right">Cost</th>
+                        <th scope="col" className="py-2 text-right">Violations</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredRuns.map((run) => {
+                        const progress = progressPercent(run);
+                        const violations = run.grid_metrics?.voltage_violations_count;
+                        return (
+                          <tr key={run.run_id} className="border-t border-border-subtle text-body-sm">
+                            <td className="py-2 pr-4">
+                              <Link to={`/runs/${run.run_id}/report`} className="font-mono text-sun hover:underline">
+                                {run.run_id}
+                              </Link>
+                            </td>
+                            <td className="py-2 pr-4">
+                              <Link to={`/scenarios/${run.scenario_id}`} className="hover:underline">
+                                {run.scenario_id}
+                              </Link>
+                            </td>
+                            <td className="py-2 pr-4">
+                              <Link
+                                to={`/comparison/strategy/${run.scenario_id}`}
+                                className="badge badge-info hover:underline"
+                              >
+                                {strategyLabel(run.controller_type)}
+                              </Link>
+                            </td>
+                            <td className="py-2 pr-4">
+                              <span className={`badge ${statusTone(run.status)}`}>
+                                {statusLabel(run.status)}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-4">
+                              {progress === undefined ? (
+                                <span className="text-text-muted">{NO_RECORD}</span>
+                              ) : (
+                                <span className="flex items-center gap-2">
+                                  <span className="font-mono">{Math.round(progress)}%</span>
+                                  <span
+                                    role="progressbar"
+                                    aria-valuenow={Math.round(progress)}
+                                    aria-valuemin={0}
+                                    aria-valuemax={100}
+                                    aria-label={`Progress of run ${run.run_id}`}
+                                    className="h-1.5 w-16 rounded bg-surface-2 overflow-hidden"
+                                  >
+                                    <span
+                                      className="block h-full bg-sun"
+                                      style={{ width: `${progress}%` }}
+                                    />
+                                  </span>
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 pr-4" title={formatClockTime(run.start_time)}>
+                              {formatRelativeTime(run.start_time)}
+                            </td>
+                            <td className="py-2 pr-4 font-mono">
+                              {formatDuration(run.start_time, run.end_time)}
+                            </td>
+                            <td className="py-2 pr-4 text-right font-mono">
+                              {run.energy_metrics ? formatCost(run.energy_metrics.total_cost) : NO_RECORD}
+                            </td>
+                            <td className="py-2 text-right font-mono">
+                              {violations === undefined ? (
+                                NO_RECORD
+                              ) : violations > 0 ? (
+                                <span className="text-violation">↯ {formatCount(violations)}</span>
+                              ) : (
+                                formatCount(violations)
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {filteredRuns.length === 0 ? (
+                        <tr>
+                          <td colSpan={9} className="py-6 text-center text-text-muted">
+                            {filtersActive ? 'No runs match the current filters.' : 'No runs yet.'}
+                          </td>
+                        </tr>
+                      ) : null}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            </AsyncRegion>
           </section>
         </>
       )}

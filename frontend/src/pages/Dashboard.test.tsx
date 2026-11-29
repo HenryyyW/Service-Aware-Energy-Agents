@@ -9,6 +9,22 @@ vi.mock('../api/client', () => ({
   api: {
     getRuns: vi.fn(),
   },
+  wsManager: {
+    connect: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn(),
+    reconnect: vi.fn(),
+    onConnectionStateChange: vi.fn(() => () => {}),
+    getConnectionState: vi.fn(() => ({
+      isConnected: false,
+      isReconnecting: false,
+      lastMessageTime: null,
+      stale: false,
+      reconnectAttempts: 0,
+      hasConnected: false,
+    })),
+  },
+  STALE_BANNER_MS: 120_000,
+  STALE_WARNING_MS: 60_000,
 }))
 
 const mockApi = vi.mocked(api)
@@ -53,9 +69,14 @@ describe('Dashboard (Run Center)', () => {
       </MemoryRouter>,
     )
     await waitFor(() => {
-      expect(screen.getByText('Could not load runs. The API is unreachable.')).toBeInTheDocument()
+      // The canonical sentence appears in the error state and in the single
+      // toast that announces it — never as a raw API message.
+      expect(
+        screen.getAllByText('Could not load runs. The API is unreachable.').length,
+      ).toBeGreaterThan(0)
     })
     expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument()
+    expect(screen.queryByText(/boom/)).toBeNull()
   })
 
   it('renders KPIs from the API response, not from fixtures', async () => {

@@ -8,7 +8,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { useToast } from '../hooks';
 import { Button } from '../components/ui/Button';
 import { Tabs, TabList, Tab, TabPanel } from '../components/ui/Tabs';
-import { Download, ChevronLeft, RotateCcw, FileText, AlertCircle } from 'lucide-react';
+import { Download, ChevronLeft, RotateCcw, FileText } from 'lucide-react';
 import { Table, TableHeaderCell, TableCell } from '../components/ui/Table';
 import type { ReportResponse } from '../api/types';
 import {
@@ -19,6 +19,14 @@ import {
   type ReportLayer,
 } from '../components/report';
 import { Provenance } from '../components/ui/Provenance';
+import {
+  AsyncRegion,
+  ErrorState,
+  Skeleton,
+  type ErrorCopy,
+} from '../components/ui/AsyncStates';
+import { StaleDataBanner } from '../components/ui/StaleDataBanner';
+import { useAsyncRegion } from '../hooks/useAsyncRegion';
 import { NO_RECORD, formatClockTime, formatRelativeTime } from '../utils/format';
 
 /** Canonical copy — Product Design Lead, Stage 1 content spec §1.2. */
@@ -31,9 +39,13 @@ const COPY = {
   retry: 'Retry',
 };
 
-const DASH = '—';
+const REPORT_ERROR: ErrorCopy = {
+  title: COPY.error,
+  reason: 'The report service did not answer for this run.',
+  nextStep: 'Retry the request, or open the run itself to see its recorded metrics.',
+};
 
-type LoadState = 'loading' | 'success' | 'error' | 'empty';
+const DASH = '—';
 
 /** Per-member settlement record (backend `building_settlements`). */
 interface SettlementMember {
@@ -271,11 +283,6 @@ function ReportPageContent() {
   const { runs, currentRun } = useSimulationStore();
   const { currentTask } = useAgentStore();
   const { addToast } = useToast();
-  const [report, setReport] = useState<ReportResponse | null>(null);
-  const [runDetail, setRunDetail] = useState<any>(null);
-  const [status, setStatus] = useState<LoadState>('loading');
-  const [slow, setSlow] = useState(false);
-  const [loadNonce, setLoadNonce] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const [format, setFormat] = useState<'markdown' | 'json'>('markdown');
   const [selectedAsset, setSelectedAsset] = useState<string>('');
@@ -306,12 +313,14 @@ function ReportPageContent() {
     [setSearchParams],
   );
 
-  const loadReport = useCallback(async () => {
-    setStatus('loading');
-    setSlow(false);
-    setReport(null);
-    let fetched: ReportResponse;
-    try {
+  /**
+   * The report is one data region with its own state machine: loading → slow
+   * (10 s) → success / empty / error. The error toast is raised once per
+   * distinct failure, never on every retry of the same failure.
+   */
+  const reportRegion = useAsyncRegion<{ report: ReportResponse; runDetail: any }>(
+    async () => {
+      let fetched: ReportResponse;
       if (currentTask?.report) {
         fetched = {
           markdown: currentTask.report,
@@ -327,42 +336,34 @@ function ReportPageContent() {
           end_time: undefined,
         } as ReportResponse;
       } else {
-        fetched = await api.getReport(runId!);
+        fetched = await api.getReport(runId as string);
       }
+      let runDetail: any = null;
       try {
-        const runDetailData = await api.getSimulationRun(runId!);
-        setRunDetail(runDetailData);
+        runDetail = await api.getSimulationRun(runId as string);
       } catch {
         /* the run detail is best-effort: the report can stand on its own */
       }
-    } catch (error) {
-      console.error('Failed to load report:', error);
-      setReport(null);
-      setStatus('error');
-      addToast({ type: 'error', title: COPY.error, duration: 6000 });
-      return;
-    }
-    setReport(fetched);
-    // The empty state is decided by the record itself: no content at all means
-    // the run has no report yet (it may still be running).
-    const hasContent =
-      Boolean(fetched.markdown?.trim()) ||
-      Object.keys(fetched.kpi_blocks || {}).length > 0 ||
-      Object.keys(fetched.detail_sections || {}).length > 0;
-    setStatus(hasContent ? 'success' : 'empty');
-  }, [runId, currentTask?.report, addToast]);
+      return { report: fetched, runDetail };
+    },
+    {
+      regionKey: 'report',
+      errorCopy: REPORT_ERROR,
+      // The empty state is decided by the record itself: no content at all
+      // means the run has no report yet (it may still be running).
+      isEmpty: (result) =>
+        !(
+          Boolean(result.report.markdown?.trim()) ||
+          Object.keys(result.report.kpi_blocks || {}).length > 0 ||
+          Object.keys(result.report.detail_sections || {}).length > 0
+        ),
+      deps: [runId, currentTask?.report],
+      onError: (copy) => addToast({ type: 'error', title: copy.title, duration: 6000 }),
+    },
+  );
 
-  useEffect(() => {
-    if (!runId) return;
-    loadReport();
-  }, [runId, loadReport, loadNonce]);
-
-  // Slow state after 10 s — never an automatic retry.
-  useEffect(() => {
-    if (status !== 'loading') return;
-    const timer = setTimeout(() => setSlow(true), 10000);
-    return () => clearTimeout(timer);
-  }, [status, loadNonce]);
+  const report = reportRegion.data?.report ?? null;
+  const runDetail = reportRegion.data?.runDetail ?? null;
 
   // Focus moves to the new page heading after a route change (§4.1).
   useEffect(() => {
@@ -455,6 +456,11 @@ function ReportPageContent() {
 
   const header = (
     <div className="p-4 border-b border-border/30 bg-surface/50">
+      {/* The live feed only matters while the run is still running. */}
+      <StaleDataBanner
+        runId={runId ?? undefined}
+        enabled={runDetail?.status === 'running' || runDetail?.status === 'pending'}
+      />
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3 min-w-0">
           <Link to="/" className="btn-ghost p-2" aria-label="Back to Run Center">
@@ -493,7 +499,7 @@ function ReportPageContent() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => setLoadNonce((n) => n + 1)}
+            onClick={() => reportRegion.reload()}
             aria-label="Refresh report"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
@@ -520,55 +526,48 @@ function ReportPageContent() {
     </div>
   );
 
-  if (status === 'loading') {
+  if (reportRegion.status === 'loading' || reportRegion.status === 'slow') {
     return (
       <div className="h-full flex flex-col">
         {header}
         <div className="flex-1 overflow-auto p-4">
-          <div className="max-w-4xl mx-auto space-y-4" role="status" aria-live="polite">
-            <p className="text-body text-text-muted">
-              {slow ? COPY.slow : COPY.loading}
-            </p>
-            {slow ? (
-              <Button variant="primary" size="sm" onClick={() => setLoadNonce((n) => n + 1)}>
-                {COPY.retry}
-              </Button>
-            ) : null}
-            <div className="glass-card p-4 space-y-3" aria-hidden="true">
-              {[70, 90, 60, 80].map((width) => (
-                <div
-                  key={width}
-                  className="h-4 bg-surface/50 rounded animate-pulse"
-                  style={{ width: `${width}%` }}
-                />
-              ))}
-            </div>
+          <div className="max-w-4xl mx-auto space-y-4">
+            <AsyncRegion
+              status={reportRegion.status}
+              loadingLabel={COPY.loading}
+              loading={
+                <div className="glass-card p-4 space-y-3">
+                  <Skeleton rows={4} />
+                </div>
+              }
+              onRetry={reportRegion.reload}
+            >
+              <span />
+            </AsyncRegion>
           </div>
         </div>
       </div>
     );
   }
 
-  if (status === 'error') {
+  if (reportRegion.status === 'error') {
     return (
       <div className="h-full flex flex-col">
         {header}
         <div className="flex-1 overflow-auto p-4">
           <div
             className="max-w-4xl mx-auto glass-card p-8 text-center"
-            role="alert"
             tabIndex={-1}
           >
-            <AlertCircle className="w-16 h-16 mx-auto mb-4 text-violation" aria-hidden="true" />
-            <h2 className="font-body font-medium text-body text-text mb-2">{COPY.error}</h2>
-            <p className="text-caption text-text-muted max-w-sm mx-auto mb-6">
-              The report service did not answer for this run. Retry the request, or open the run
-              itself to see its recorded metrics.
-            </p>
-            <div className="flex items-center justify-center gap-2">
-              <Button variant="primary" size="sm" onClick={() => setLoadNonce((n) => n + 1)}>
-                {COPY.retry}
-              </Button>
+            <ErrorState
+              title={REPORT_ERROR.title}
+              reason={REPORT_ERROR.reason}
+              nextStep={REPORT_ERROR.nextStep}
+              onRetry={reportRegion.reload}
+              retryLabel={COPY.retry}
+              className="p-0"
+            />
+            <div className="flex items-center justify-center gap-2 mt-4">
               <Link to={`/runs/${runId}`} className="btn-secondary text-body-sm">
                 {COPY.viewRun}
               </Link>
@@ -579,13 +578,13 @@ function ReportPageContent() {
     );
   }
 
-  if (status === 'empty') {
+  if (reportRegion.status === 'empty') {
     return (
       <div className="h-full flex flex-col">
         {header}
         <div className="flex-1 overflow-auto p-4">
           <div className="max-w-4xl mx-auto glass-card p-8 text-center">
-            <FileText className="w-16 h-16 mx-auto mb-4 text-text-muted/30" aria-hidden="true" />
+            <FileText className="w-12 h-12 mx-auto mb-4 text-text-muted" aria-hidden="true" />
             <h2 className="font-body font-medium text-body text-text mb-2">{COPY.empty}</h2>
             <Link to={`/runs/${runId}`} className="btn-secondary text-body-sm mt-4 inline-flex">
               {COPY.viewRun}
