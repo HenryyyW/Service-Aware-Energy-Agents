@@ -16,14 +16,25 @@ describe('Layout', () => {
     vi.clearAllMocks()
   })
 
-  it('renders the page title and the mobile hamburger button', () => {
+  it('renders the page title (h1) and the mobile hamburger button', () => {
     render(
       <MemoryRouter initialEntries={['/scenarios/generate']}>
         <Layout />
       </MemoryRouter>,
     )
-    expect(screen.getByText(/Generate/)).toBeInTheDocument()
+    // Page name appears both in the sidebar nav AND the h1 heading — expected.
+    const heading = screen.getByRole('heading', { level: 1, name: 'Generate' })
+    expect(heading).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /toggle menu/i })).toBeInTheDocument()
+  })
+
+  it('does not render the removed /settings dead nav link', () => {
+    render(
+      <MemoryRouter initialEntries={['/scenarios/generate']}>
+        <Layout />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('link', { name: /settings/i })).not.toBeInTheDocument()
   })
 
   it('toggles the sidebar open/closed on hamburger click', () => {
