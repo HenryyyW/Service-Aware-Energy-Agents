@@ -109,10 +109,35 @@ function deltaAgainstPrevious(
   };
 }
 
+/** Progress as a percentage, or undefined when the record does not say. */
+function progressPercent(run: SimulationRun): number | undefined {
+  if (typeof run.progress === 'number' && Number.isFinite(run.progress)) {
+    // The backend stores a 0..1 fraction; tolerate a 0..100 value too.
+    const percent = run.progress <= 1 ? run.progress * 100 : run.progress;
+    return Math.max(0, Math.min(100, percent));
+  }
+  if (run.total_steps && typeof run.current_step === 'number') {
+    return Math.max(0, Math.min(100, (run.current_step / run.total_steps) * 100));
+  }
+  return undefined;
+}
+
+const STATUS_FILTERS: Array<{ value: string; label: string }> = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'running', label: 'Running' },
+  { value: 'failed', label: 'Failed' },
+  { value: 'pending', label: 'Queued' },
+];
+
 export default function Dashboard() {
   const [runs, setRuns] = useState<SimulationRun[]>([]);
   const [state, setState] = useState<LoadState>('loading');
   const [reloadToken, setReloadToken] = useState(0);
+  // Operator-console filters (Stage 1 content spec §2.1).
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [strategyFilter, setStrategyFilter] = useState('all');
+  const [scenarioFilter, setScenarioFilter] = useState('all');
 
   const loadToken = reloadToken;
 
@@ -148,6 +173,43 @@ export default function Dashboard() {
   const completedRuns = useMemo(() => sortedRuns.filter(isComplete), [sortedRuns]);
   const latest = completedRuns[0];
   const previous = completedRuns[1];
+
+  /** The strategy and scenario options come from the records themselves. */
+  const strategyOptions = useMemo(() => {
+    const values = new Map<string, string>();
+    for (const run of sortedRuns) {
+      if (run.controller_type && !values.has(run.controller_type)) {
+        values.set(run.controller_type, strategyLabel(run.controller_type));
+      }
+    }
+    return [...values.entries()];
+  }, [sortedRuns]);
+
+  const scenarioOptions = useMemo(() => {
+    const values = new Set<string>();
+    for (const run of sortedRuns) {
+      if (run.scenario_id) values.add(run.scenario_id);
+    }
+    return [...values].sort();
+  }, [sortedRuns]);
+
+  const filteredRuns = useMemo(
+    () =>
+      sortedRuns.filter((run) => {
+        if (statusFilter === 'pending') {
+          if (run.status !== 'pending' && run.status !== 'running') return false;
+        } else if (statusFilter !== 'all' && run.status !== statusFilter) {
+          return false;
+        }
+        if (strategyFilter !== 'all' && run.controller_type !== strategyFilter) return false;
+        if (scenarioFilter !== 'all' && run.scenario_id !== scenarioFilter) return false;
+        return true;
+      }),
+    [sortedRuns, statusFilter, strategyFilter, scenarioFilter],
+  );
+
+  const filtersActive =
+    statusFilter !== 'all' || strategyFilter !== 'all' || scenarioFilter !== 'all';
 
   const latestEnergy = latest?.energy_metrics;
   const previousEnergy = previous?.energy_metrics;
@@ -327,20 +389,98 @@ export default function Dashboard() {
           </section>
 
           <section className="glass-card p-4" aria-label="Run queue">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-4 flex-wrap gap-3">
               <h2 className="text-body-lg font-display text-text">Runs</h2>
               <Link to="/experiments" className="text-caption text-sun hover:underline">
                 View all
               </Link>
             </div>
+
+            {/* Operator console: filter the queue by status, strategy and scenario. */}
+            <div className="flex flex-wrap items-end gap-3 mb-4">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="filter-status" className="text-caption text-text-muted">
+                  Status
+                </label>
+                <select
+                  id="filter-status"
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  className="input w-auto py-1.5 text-body-sm"
+                >
+                  {STATUS_FILTERS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="filter-strategy" className="text-caption text-text-muted">
+                  Strategy
+                </label>
+                <select
+                  id="filter-strategy"
+                  value={strategyFilter}
+                  onChange={(event) => setStrategyFilter(event.target.value)}
+                  className="input w-auto py-1.5 text-body-sm"
+                >
+                  <option value="all">All strategies</option>
+                  {strategyOptions.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="filter-scenario" className="text-caption text-text-muted">
+                  Scenario
+                </label>
+                <select
+                  id="filter-scenario"
+                  value={scenarioFilter}
+                  onChange={(event) => setScenarioFilter(event.target.value)}
+                  className="input w-auto py-1.5 text-body-sm"
+                >
+                  <option value="all">All scenarios</option>
+                  {scenarioOptions.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {filtersActive ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setStatusFilter('all');
+                    setStrategyFilter('all');
+                    setScenarioFilter('all');
+                  }}
+                >
+                  Clear filters
+                </Button>
+              ) : null}
+              <p className="text-caption text-text-muted ml-auto" aria-live="polite">
+                Showing {filteredRuns.length} of {sortedRuns.length} runs
+              </p>
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left">
+                <caption className="sr-only">
+                  Simulation runs, newest first, with status, progress and recorded metrics
+                </caption>
                 <thead>
                   <tr className="text-caption text-text-muted">
                     <th scope="col" className="py-2 pr-4">Run ID</th>
                     <th scope="col" className="py-2 pr-4">Scenario</th>
                     <th scope="col" className="py-2 pr-4">Strategy</th>
                     <th scope="col" className="py-2 pr-4">Status</th>
+                    <th scope="col" className="py-2 pr-4">Progress</th>
                     <th scope="col" className="py-2 pr-4">Started</th>
                     <th scope="col" className="py-2 pr-4">Duration</th>
                     <th scope="col" className="py-2 pr-4 text-right">Cost</th>
@@ -348,38 +488,84 @@ export default function Dashboard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedRuns.map((run) => (
-                    <tr key={run.run_id} className="border-t border-border-subtle text-body-sm">
-                      <td className="py-2 pr-4">
-                        <Link to={`/runs/${run.run_id}/report`} className="font-mono text-sun hover:underline">
-                          {run.run_id}
-                        </Link>
-                      </td>
-                      <td className="py-2 pr-4">
-                        <Link to={`/scenarios/${run.scenario_id}`} className="hover:underline">
-                          {run.scenario_id}
-                        </Link>
-                      </td>
-                      <td className="py-2 pr-4">{strategyLabel(run.controller_type)}</td>
-                      <td className="py-2 pr-4">
-                        <span className={`badge ${statusTone(run.status)}`}>{statusLabel(run.status)}</span>
-                      </td>
-                      <td className="py-2 pr-4" title={formatClockTime(run.start_time)}>
-                        {formatRelativeTime(run.start_time)}
-                      </td>
-                      <td className="py-2 pr-4 font-mono">
-                        {formatDuration(run.start_time, run.end_time)}
-                      </td>
-                      <td className="py-2 pr-4 text-right font-mono">
-                        {run.energy_metrics ? formatCost(run.energy_metrics.total_cost) : NO_RECORD}
-                      </td>
-                      <td className="py-2 text-right font-mono">
-                        {run.grid_metrics
-                          ? formatCount(run.grid_metrics.voltage_violations_count)
-                          : NO_RECORD}
+                  {filteredRuns.map((run) => {
+                    const progress = progressPercent(run);
+                    const violations = run.grid_metrics?.voltage_violations_count;
+                    return (
+                      <tr key={run.run_id} className="border-t border-border-subtle text-body-sm">
+                        <td className="py-2 pr-4">
+                          <Link to={`/runs/${run.run_id}/report`} className="font-mono text-sun hover:underline">
+                            {run.run_id}
+                          </Link>
+                        </td>
+                        <td className="py-2 pr-4">
+                          <Link to={`/scenarios/${run.scenario_id}`} className="hover:underline">
+                            {run.scenario_id}
+                          </Link>
+                        </td>
+                        <td className="py-2 pr-4">
+                          <Link
+                            to={`/comparison/strategy/${run.scenario_id}`}
+                            className="badge badge-info hover:underline"
+                          >
+                            {strategyLabel(run.controller_type)}
+                          </Link>
+                        </td>
+                        <td className="py-2 pr-4">
+                          <span className={`badge ${statusTone(run.status)}`}>{statusLabel(run.status)}</span>
+                        </td>
+                        <td className="py-2 pr-4">
+                          {progress === undefined ? (
+                            <span className="text-text-muted">{NO_RECORD}</span>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              <span className="font-mono">{Math.round(progress)}%</span>
+                              <span
+                                role="progressbar"
+                                aria-valuenow={Math.round(progress)}
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-label={`Progress of run ${run.run_id}`}
+                                className="h-1.5 w-16 rounded bg-surface-2 overflow-hidden"
+                              >
+                                <span
+                                  className="block h-full bg-sun"
+                                  style={{ width: `${progress}%` }}
+                                />
+                              </span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 pr-4" title={formatClockTime(run.start_time)}>
+                          {formatRelativeTime(run.start_time)}
+                        </td>
+                        <td className="py-2 pr-4 font-mono">
+                          {formatDuration(run.start_time, run.end_time)}
+                        </td>
+                        <td className="py-2 pr-4 text-right font-mono">
+                          {run.energy_metrics ? formatCost(run.energy_metrics.total_cost) : NO_RECORD}
+                        </td>
+                        <td className="py-2 text-right font-mono">
+                          {violations === undefined ? (
+                            NO_RECORD
+                          ) : violations > 0 ? (
+                            <span className="text-violation">↯ {formatCount(violations)}</span>
+                          ) : (
+                            formatCount(violations)
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {filteredRuns.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="py-6 text-center text-text-muted">
+                        {filtersActive
+                          ? 'No runs match the current filters.'
+                          : 'No runs yet.'}
                       </td>
                     </tr>
-                  ))}
+                  ) : null}
                 </tbody>
               </table>
             </div>

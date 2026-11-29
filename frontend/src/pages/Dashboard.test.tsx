@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Dashboard from './Dashboard'
 import { api } from '../api/client'
@@ -133,3 +133,120 @@ describe('Dashboard (Run Center)', () => {
     expect(arrow?.textContent).toBe('▼')
   })
 })
+
+describe('Run Center operator console', () => {
+  const runs = [
+    run({ run_id: 'completed_rule', controller_type: 'rule_based', scenario_id: 'scenario_a' }),
+    run({
+      run_id: 'failed_mpc',
+      controller_type: 'mpc',
+      scenario_id: 'scenario_b',
+      status: 'failed',
+      end_time: undefined,
+    }),
+    run({
+      run_id: 'running_rl',
+      controller_type: 'multi_agent',
+      scenario_id: 'scenario_a',
+      status: 'running',
+      progress: 0.42,
+      end_time: undefined,
+    }),
+  ]
+
+  beforeEach(() => {
+    mockApi.getRuns.mockResolvedValue(runs)
+  })
+
+  it('filters the queue by status', async () => {
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    )
+    const queue = await screen.findByLabelText('Run queue')
+    await waitFor(() => {
+      expect(within(queue).getByText('completed_rule')).toBeInTheDocument()
+    })
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'failed' } })
+    await waitFor(() => {
+      expect(within(queue).queryByText('completed_rule')).toBeNull()
+      expect(within(queue).getByText('failed_mpc')).toBeInTheDocument()
+    })
+  })
+
+  it('filters the queue by strategy and scenario', async () => {
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    )
+    const queue = await screen.findByLabelText('Run queue')
+    await waitFor(() => {
+      expect(within(queue).getByText('running_rl')).toBeInTheDocument()
+    })
+    fireEvent.change(screen.getByLabelText('Strategy'), { target: { value: 'mpc' } })
+    await waitFor(() => {
+      expect(within(queue).queryByText('running_rl')).toBeNull()
+      expect(within(queue).getByText('failed_mpc')).toBeInTheDocument()
+    })
+    fireEvent.change(screen.getByLabelText('Scenario'), { target: { value: 'scenario_b' } })
+    await waitFor(() => {
+      expect(within(queue).getByText('failed_mpc')).toBeInTheDocument()
+    })
+  })
+
+  it('announces how many runs are shown and offers a way back', async () => {
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    )
+    await screen.findByLabelText('Run queue')
+    expect(screen.getByText('Showing 3 of 3 runs')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'failed' } })
+    await waitFor(() => {
+      expect(screen.getByText('Showing 1 of 3 runs')).toBeInTheDocument()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await waitFor(() => {
+      expect(screen.getByText('Showing 3 of 3 runs')).toBeInTheDocument()
+    })
+  })
+
+  it('shows progress with a progressbar and reads a missing value as no record', async () => {
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    )
+    const queue = await screen.findByLabelText('Run queue')
+    await waitFor(() => {
+      expect(within(queue).getByText('running_rl')).toBeInTheDocument()
+    })
+    const bar = within(queue).getByRole('progressbar', { name: /Progress of run running_rl/ })
+    expect(bar).toHaveAttribute('aria-valuenow', '42')
+    expect(within(queue).getByText('42%')).toBeInTheDocument()
+    // the completed run has no progress record
+    const completedRow = within(queue).getByText('completed_rule').closest('tr')
+    expect(within(completedRow as HTMLElement).getAllByText('no record').length).toBeGreaterThan(0)
+    expect(
+      within(completedRow as HTMLElement).queryByRole('progressbar'),
+    ).toBeNull()
+  })
+
+  it('links every strategy chip to the comparison of its scenario', async () => {
+    render(
+      <MemoryRouter>
+        <Dashboard />
+      </MemoryRouter>,
+    )
+    const queue = await screen.findByLabelText('Run queue')
+    await waitFor(() => {
+      expect(within(queue).getByText('completed_rule')).toBeInTheDocument()
+    })
+    const chip = within(queue).getByRole('link', { name: 'Rule-based' })
+    expect(chip).toHaveAttribute('href', '/comparison/strategy/scenario_a')
+  })
+})
+
