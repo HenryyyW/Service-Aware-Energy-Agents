@@ -22,6 +22,7 @@ const OUT = process.argv[3] ||
 const ROUTES = [
   '/', '/scenarios', '/scenarios/generate', '/studio', '/workspace',
   '/experiments', '/network', '/canvas', '/report', '/comparison',
+  '/comparison/strategy/scenario_a',
   '/runs/sample-run/report', '/settings',
 ];
 const THEMES = ['ge', 'schneider', 'dark'];

@@ -1,8 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { StrategyComparison } from '../components/comparison/StrategyComparison';
+import { ComparisonMatrix, type ComparisonRow } from '../components/comparison/ComparisonMatrix';
+import { Provenance } from '../components/ui/Provenance';
 import { api } from '../api/client';
 import type { ScenarioConfig } from '../api/types';
+
+/** The four strategies of record (backend `STRATEGY_CONTROLLERS`). */
+const STRATEGY_KEYS = ['rule_based', 'mpc', 'single_agent_rl', 'multi_agent_rl'] as const;
+const STRATEGY_NAMES: Record<string, string> = {
+  rule_based: 'Rule-based',
+  mpc: 'MPC',
+  single_agent_rl: 'Single-agent RL',
+  multi_agent_rl: 'Multi-agent RL',
+};
 
 /**
  * Strategy Comparison Page
@@ -88,6 +99,7 @@ export function StrategyComparisonPage() {
               carbon_emissions_kg: energy.carbon_emissions_kg,
               grid_import_kwh: energy.grid_import_kwh,
               grid_export_kwh: energy.grid_export_kwh,
+              peak_demand_kw: energy.peak_demand_kw,
               import_limit_kw: scenario.community_import_limit_kw,
               export_limit_kw: scenario.community_export_limit_kw,
               voltage_violations_count: grid.voltage_violations_count,
@@ -95,6 +107,10 @@ export function StrategyComparisonPage() {
               power_flow_converged:
                 (grid.power_flow_convergence_rate ?? 0) >= 1.0 ? true : grid.power_flow_convergence_rate != null ? false : undefined,
               run_id: run.run_id,
+              config_hash: run.config_hash,
+              random_seed: run.random_seed,
+              scenario_id: run.scenario_id,
+              end_time: run.end_time,
               status:
                 run.status === 'completed'
                   ? 'completed'
@@ -126,8 +142,10 @@ export function StrategyComparisonPage() {
           await new Promise((r) => setTimeout(r, 2000));
         }
       } catch (error: any) {
+        // Canonical error copy (Stage 1 content spec §1.2): what happened, why,
+        // and the next step. The raw API message stays in the console.
         console.error('Failed to load strategy comparison data:', error);
-        if (active) setRunError(error.response?.data?.detail || error.message || 'Comparison failed');
+        if (active) setRunError('Could not load this scenario. The scenario service is unreachable.');
       }
     };
 
@@ -135,11 +153,54 @@ export function StrategyComparisonPage() {
     return () => { active = false; };
   }, [scenarioId]);
 
+  const comparisonRows = useMemo<ComparisonRow[]>(
+    () =>
+      STRATEGY_KEYS.map((key) => {
+        const data = strategyData[key];
+        return {
+          key,
+          name: STRATEGY_NAMES[key] ?? key,
+          status: (data?.status ?? 'pending') as ComparisonRow['status'],
+          total_cost: data?.total_cost,
+          carbon_emissions_kg: data?.carbon_emissions_kg,
+          grid_import_kwh: data?.grid_import_kwh,
+          grid_export_kwh: data?.grid_export_kwh,
+          peak_demand_kw: data?.peak_demand_kw,
+          import_limit_kw: data?.import_limit_kw,
+          export_limit_kw: data?.export_limit_kw,
+          voltage_violations_count: data?.voltage_violations_count,
+          max_voltage_pu: data?.max_voltage_pu,
+          run_id: data?.run_id,
+          failure_reason: data?.fallback_reason,
+        };
+      }),
+    [strategyData],
+  );
+
+  /** Every strategy runs the same scenario config and seed; the per-strategy
+   *  config_hash differs by design (it includes controller_type). */
+  const sharedConfig = useMemo(() => {
+    const seeds = new Set(
+      STRATEGY_KEYS.map((key) => strategyData[key]?.random_seed).filter((seed) => seed !== undefined),
+    );
+    const scenarios = new Set(
+      STRATEGY_KEYS.map((key) => strategyData[key]?.scenario_id).filter(Boolean),
+    );
+    const hashes = new Set(
+      STRATEGY_KEYS.map((key) => strategyData[key]?.config_hash).filter(Boolean),
+    );
+    return {
+      sameSeed: seeds.size <= 1,
+      sameScenario: scenarios.size <= 1,
+      hashCount: hashes.size,
+    };
+  }, [strategyData]);
+
   if (!config) {
     return (
       <div className="h-full flex flex-col p-4">
         <h1 className="font-display font-semibold text-heading-1 text-text">Strategy Comparison</h1>
-        <p className="text-caption text-text-muted mt-2">Loading scenario configuration...</p>
+        <p className="text-caption text-text-muted mt-2">Loading scenario configuration…</p>
       </div>
     );
   }
@@ -161,15 +222,24 @@ export function StrategyComparisonPage() {
               <p className="text-caption text-text-muted">
                 Same community config, four strategies side by side
               </p>
-              {runError && (
+              {effectiveTimestepMinutes !== undefined &&
+              effectiveTimestepMinutes !== (config.timestep_minutes ?? 15) ? (
                 <p className="text-caption text-violation mt-1">
-                  {runError} — retry the page; the runs are deduplicated by config and seed.
+                  Dataset resolution {effectiveTimestepMinutes} min{' '}
+                  {config.timestep_minutes !== undefined &&
+                    config.timestep_minutes !== effectiveTimestepMinutes &&
+                    `(configured ${config.timestep_minutes} min)`}
+                </p>
+              ) : null}
+              {runError && (
+                <p className="text-caption text-violation mt-1" role="alert">
+                  {runError} Retry the page — the runs are deduplicated by config and seed.
                 </p>
               )}
               {Object.keys(runStatus).length > 0 && (
                 <p className="text-caption text-text-muted mt-1">
                   {Object.entries(runStatus)
-                    .map(([c, st]) => `${c}: ${st}`)
+                    .map(([c, st]) => `${STRATEGY_NAMES[c] ?? c}: ${st}`)
                     .join(' · ')}
                 </p>
               )}
@@ -178,7 +248,45 @@ export function StrategyComparisonPage() {
         </div>
       </div>
 
-      <div className="flex-1 overflow-auto p-4">
+      <div className="flex-1 overflow-auto p-4 flex flex-col gap-4">
+        <ComparisonMatrix rows={comparisonRows} />
+
+        <Provenance
+          fields={[
+            {
+              label: 'scenario_id',
+              value: scenarioId,
+              copyable: true,
+              href: scenarioId ? `/scenarios/${scenarioId}` : undefined,
+            },
+            { label: 'seed', value: strategyData[STRATEGY_KEYS[0]]?.random_seed },
+            {
+              label: 'controller / strategy',
+              value: STRATEGY_KEYS.map((key) => STRATEGY_NAMES[key] ?? key).join(', '),
+            },
+            {
+              label: 'config_hash',
+              value:
+                sharedConfig.hashCount > 0
+                  ? `${sharedConfig.hashCount} hashes (one per strategy, includes controller)`
+                  : undefined,
+            },
+            { label: 'CityLearn version', value: undefined },
+            { label: 'provider · model', value: undefined },
+            { label: 'weather / dataset', value: undefined },
+            { label: 'grid model', value: undefined },
+            { label: 'generated_at', value: strategyData[STRATEGY_KEYS[0]]?.end_time },
+            { label: 'app version · commit', value: undefined },
+          ]}
+        />
+
+        {sharedConfig.sameScenario && sharedConfig.sameSeed ? (
+          <p className="text-caption text-text-muted">
+            All four strategies ran on the same scenario config and seed. The per-strategy
+            config_hash differs by design because it includes the controller type.
+          </p>
+        ) : null}
+
         <StrategyComparison
           config={config}
           strategyData={strategyData}
