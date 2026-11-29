@@ -23,6 +23,7 @@ can be written with ``--report`` so CI can archive it.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import platform
@@ -73,10 +74,55 @@ def _sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _sha256_file(path: Path) -> Optional[str]:
-    if not path.exists():
+def _artifact_path(path: Path) -> Optional[Path]:
+    """Return the file to read: the artefact itself, or its gzip sibling.
+
+    Large trajectory files are stored gzip-compressed so the machine stays
+    inside its disk budget (the compression is lossless). A compressed run and
+    an uncompressed run must still compare equal, so every hash and size below
+    is taken over the DECOMPRESSED bytes.
+    """
+    if path.exists():
+        return path
+    gz = path.with_name(path.name + ".gz")
+    if gz.exists():
+        return gz
+    return None
+
+
+def _open_artifact(path: Path):
+    """Open an artefact for reading, transparently handling a .gz sibling."""
+    resolved = _artifact_path(path)
+    if resolved is None:
         return None
-    return _sha256_bytes(path.read_bytes())
+    if resolved.suffix == ".gz":
+        return gzip.open(resolved, "rb")
+    return resolved.open("rb")
+
+
+def _sha256_file(path: Path) -> Optional[str]:
+    handle = _open_artifact(path)
+    if handle is None:
+        return None
+    with handle:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _artifact_size(path: Path) -> int:
+    """Size of the artefact in its uncompressed form."""
+    resolved = _artifact_path(path)
+    if resolved is None:
+        return 0
+    if resolved.suffix == ".gz":
+        total = 0
+        with gzip.open(resolved, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                total += len(chunk)
+        return total
+    return resolved.stat().st_size
 
 
 def _sha256_json(value: Any) -> str:
@@ -143,9 +189,7 @@ def run_once(
         "result": result,
         "result_hash": _sha256_json(_normalize(result)),
         "trajectory_hash": _sha256_file(trajectory_path),
-        "trajectory_bytes": (
-            trajectory_path.stat().st_size if trajectory_path.exists() else 0
-        ),
+        "trajectory_bytes": _artifact_size(trajectory_path),
         "metrics": {block: _normalize(result.get(block)) for block in COMPARED_BLOCKS},
     }
 
