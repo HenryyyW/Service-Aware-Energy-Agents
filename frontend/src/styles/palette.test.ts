@@ -42,8 +42,9 @@ function cssVar(key: string): string {
 }
 
 function tokenValue(blockCss: string, key: string): string | null {
-  const m = blockCss.match(new RegExp(`${cssVar(key)}:\\s*([^;]+);`))
-  return m ? m[1].trim() : null
+  // Last declaration wins inside a rule, exactly like the CSS cascade.
+  const matches = [...blockCss.matchAll(new RegExp(`${cssVar(key)}:\\s*([^;]+);`, 'g'))]
+  return matches.length ? matches[matches.length - 1][1].trim() : null
 }
 
 /** Resolve a scalar token's CSS value for a theme: theme override → shared light → dark. */
@@ -165,6 +166,95 @@ const BG_BY_THEME: Record<'dark' | 'ge' | 'schneider', string> = {
   ge: '#FFFFFF',
   schneider: '#FFFFFF',
 }
+
+/** Look up a raw custom-property declaration for one theme (theme → shared light → dark). */
+function rawVar(varName: string, themeId: ThemeId): string | null {
+  const re = new RegExp(`${varName}\\s*:\\s*([^;]+);`, 'g')
+  const blocks =
+    themeId === 'dark' ? [darkTheme] : [themeId === 'ge' ? geTheme : schneiderTheme, lightShared, darkTheme]
+  for (const block of blocks) {
+    // Last declaration wins inside a rule, exactly like the CSS cascade.
+    const matches = [...block.matchAll(re)]
+    if (matches.length) return matches[matches.length - 1][1].trim()
+  }
+  return null
+}
+
+/**
+ * Resolve a custom property to its literal value for one theme, expanding
+ * `var()` chains. Throws when the chain is circular — a CSS custom-property
+ * cycle makes every property in it invalid at computed-value time, which is
+ * how `--color-primary: var(--color-sun)` + `--color-sun: var(--color-primary)`
+ * left the dark theme with a transparent `.btn-primary` (1.03:1 label).
+ */
+function resolveVar(key: string, themeId: ThemeId): string {
+  const start = `--color-${key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()}`
+  const seen: string[] = []
+  let current = start
+  for (let hop = 0; hop < 20; hop++) {
+    if (seen.includes(current)) {
+      throw new Error(
+        `circular custom property reference in ${themeId}: ${[...seen, current].join(' -> ')}`,
+      )
+    }
+    seen.push(current)
+    const raw = rawVar(current, themeId)
+    if (raw === null) return ''
+    const ref = raw.match(/var\((--[a-z0-9-]+)/)
+    if (!ref) return raw
+    current = ref[1]
+  }
+  throw new Error(`custom property chain too deep for ${themeId}:${key}`)
+}
+
+/** Every custom property declared anywhere in index.css. */
+const ALL_CSS_VARS = [
+  ...new Set([...css.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1])),
+]
+
+describe('derived colour pairs (label on filled surface)', () => {
+  it('primary fill is an opaque literal in every theme (never an empty/cyclic value)', () => {
+    for (const themeId of ['dark', 'ge', 'schneider'] as const) {
+      const fill = resolveVar('primary', themeId)
+      expect(fill, `${themeId} primary fill`).toMatch(/^#[0-9a-f]{3,8}$/i)
+    }
+  })
+
+  it('on-primary label reaches ≥ 4.5:1 on the primary fill of every theme', () => {
+    for (const themeId of ['dark', 'ge', 'schneider'] as const) {
+      const label = resolveVar('on-primary', themeId)
+      const fill = resolveVar('primary', themeId)
+      expect(contrast(label, fill), `${themeId} on-primary`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it('accent text tokens (sun, energy) reach ≥ 4.5:1 on the theme background', () => {
+    for (const themeId of ['dark', 'ge', 'schneider'] as const) {
+      const bg = resolveVar('bg', themeId)
+      for (const key of ['sun', 'energy']) {
+        const ratio = contrast(resolveVar(key, themeId), bg)
+        expect(ratio, `${themeId} ${key}`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('body text reaches ≥ 4.5:1 on the theme background (badge / table rows)', () => {
+    for (const themeId of ['dark', 'ge', 'schneider'] as const) {
+      const ratio = contrast(resolveVar('text', themeId), resolveVar('bg', themeId))
+      expect(ratio, `${themeId} text`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+})
+
+describe('custom property graph (regression guard)', () => {
+  it('no custom property is circular in any theme', () => {
+    for (const themeId of ['dark', 'ge', 'schneider'] as const) {
+      for (const varName of ALL_CSS_VARS) {
+        expect(() => resolveVar(varName.replace(/^--color-/, ''), themeId), `${themeId} ${varName}`).not.toThrow()
+      }
+    }
+  })
+})
 
 describe('WCAG contrast (palette.test.ts)', () => {
   it('text tokens reach ≥ 4.5:1 on every theme background', () => {
