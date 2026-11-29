@@ -26,6 +26,17 @@ from typing import List, Optional
 RETRYABLE_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
 DEFAULT_BASE_URL = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
 DEFAULT_API_MODEL = "kimi-k2.7-code"
+DEFAULT_TIMEOUT_S = 240.0
+DEFAULT_RATE_LIMIT_BACKOFF_S = (5.0, 15.0, 45.0)
+
+
+def _timeout_from_env() -> float:
+    """Resolve the hosted-API timeout, retaining the legacy env override."""
+    return float(
+        os.getenv("LLM_TIMEOUT_S")
+        or os.getenv("SAEA_LLM_TIMEOUT_S")
+        or DEFAULT_TIMEOUT_S
+    )
 
 
 class ApiPromptCallable:
@@ -43,18 +54,23 @@ class ApiPromptCallable:
 
     Behaviour:
 
-    - one logical call = up to ``1 + max_retries`` HTTP attempts; retries
-      apply only to 429/5xx with a short linear backoff (``retry_backoff_s``
-      x attempt). Timeouts and other network errors fail immediately.
-    - a hard per-call socket timeout (``timeout_s``) bounds every attempt.
+    - 5xx responses use up to ``max_retries`` short linear backoffs
+      (``retry_backoff_s`` x attempt). Rate-limited 429 responses have a
+      separate three-retry budget and 5/15/45 s exponential backoff to span
+      the NIM free-tier rate-limit window; a numeric ``Retry-After`` header
+      takes precedence. Timeouts and other network errors fail immediately.
+    - a hard per-attempt socket timeout (``timeout_s``) defaults to 240 s
+      because hosted NIM reasoning models have measured 100--120 s calls;
+      explicit values override ``LLM_TIMEOUT_S`` (or the legacy
+      ``SAEA_LLM_TIMEOUT_S``), which in turn override the default.
     - ``usage.prompt_tokens`` / ``usage.completion_tokens`` are captured for
       the real token counts, and the returned model id is stored in
       ``model_digest`` (the manifest field the Ollama path used for the
       sha256 digest).
-    - NIM/glm-5.3-flash quirks (live-verified by the PM, 31 Oct 2026): the
-      transport speaks HTTP/1.1 unconditionally (``urllib`` does; HTTP/2
-      POSTs get a bogus 404 through the egress proxy), and reasoning models
-      may return ``content: null`` with the answer inside
+    - NIM transport quirks: the transport speaks HTTP/1.1 unconditionally
+      (``urllib`` does). HTTP/2 POSTs hang behind the egress proxy, so do not
+      replace this with a requests2/HTTP/2 client. Reasoning models may return
+      ``content: null`` with the answer inside
       ``message.reasoning_content`` — that text is then used as the raw
       output so ``parse_llm_actions`` classifies it (a fenced JSON inside
       reasoning still counts and is recorded as a formatting violation).
@@ -69,10 +85,11 @@ class ApiPromptCallable:
         api_key: Optional[str] = None,
         temperature: float = 0.0,
         seed: int = 42,
-        timeout_s: float = 120.0,
+        timeout_s: Optional[float] = None,
         max_tokens: int = 512,
         max_retries: int = 2,
         retry_backoff_s: float = 0.5,
+        rate_limit_backoff_s: Optional[List[float]] = None,
     ):
         self.model = model
         self.base_url = (
@@ -83,16 +100,24 @@ class ApiPromptCallable:
         self.api_key = api_key
         self.temperature = temperature
         self.seed = seed
-        self.timeout_s = timeout_s
+        self.timeout_s = (
+            float(timeout_s) if timeout_s is not None else _timeout_from_env()
+        )
         self.max_tokens = max_tokens
         self.max_retries = max_retries
         self.retry_backoff_s = retry_backoff_s
+        self.rate_limit_backoff_s = tuple(
+            DEFAULT_RATE_LIMIT_BACKOFF_S
+            if rate_limit_backoff_s is None
+            else rate_limit_backoff_s
+        )
         # Cumulative per-call telemetry (deltas are taken by the caller).
         self.call_count = 0
         self.latency_samples_ms: List[float] = []
         self.prompt_tokens = 0
         self.completion_tokens = 0
         self.last_error: Optional[str] = None
+        self.last_error_kind: Optional[str] = None
         # The API's own model id (e.g. "gpt-4o-mini-2024-07-18") from the
         # first successful response; None until then.
         self.model_digest: Optional[str] = None
@@ -134,23 +159,37 @@ class ApiPromptCallable:
 
     def __call__(self, prompt: str) -> str:
         self.call_count += 1
+        self.last_error_kind = None
         start = time.perf_counter()
         try:
             return self._call_with_retries(prompt)
         except Exception as exc:
             self.last_error = str(exc)
+            if self.last_error_kind is None:
+                self.last_error_kind = type(exc).__name__
             raise
         finally:
             self.latency_samples_ms.append((time.perf_counter() - start) * 1000.0)
+
+    @staticmethod
+    def _retry_after_seconds(exc: urllib.error.HTTPError) -> Optional[float]:
+        """Return a numeric Retry-After delay when the server supplies one."""
+        headers = getattr(exc, "headers", None)
+        value = headers.get("Retry-After") if headers is not None else None
+        if value is None:
+            return None
+        try:
+            return max(0.0, float(value))
+        except (TypeError, ValueError):
+            return None
 
     def _call_with_retries(self, prompt: str) -> str:
         # Built (and the key resolved) before any HTTP attempt so a missing
         # LLM_API_KEY fails fast with a clear error and never hits the wire.
         request = self._request(prompt)
-        last_error: Optional[Exception] = None
-        for attempt in range(self.max_retries + 1):
-            if attempt:
-                time.sleep(self.retry_backoff_s * attempt)
+        rate_limit_retries = 0
+        server_error_retries = 0
+        while True:
             try:
                 with urllib.request.urlopen(
                     request, timeout=self.timeout_s
@@ -162,18 +201,37 @@ class ApiPromptCallable:
                     detail = exc.read().decode("utf-8", "replace")[:200]
                 except Exception:
                     pass
+                self.last_error_kind = str(exc.code)
                 last_error = RuntimeError(
                     f"LLM API error {exc.code}: {detail or exc.reason}"
                 )
-                if exc.code not in RETRYABLE_HTTP_STATUSES:
+                if exc.code == 429:
+                    if rate_limit_retries >= len(self.rate_limit_backoff_s):
+                        raise last_error
+                    retry_after = self._retry_after_seconds(exc)
+                    delay = (
+                        retry_after
+                        if retry_after is not None
+                        else self.rate_limit_backoff_s[rate_limit_retries]
+                    )
+                    rate_limit_retries += 1
+                elif exc.code in RETRYABLE_HTTP_STATUSES:
+                    if server_error_retries >= self.max_retries:
+                        raise last_error
+                    server_error_retries += 1
+                    delay = self.retry_backoff_s * (
+                        rate_limit_retries + server_error_retries
+                    )
+                else:
                     raise last_error
+                time.sleep(delay)
                 continue
             except Exception as exc:
                 # Network failure or timeout: retrying a dead endpoint or an
                 # over-long generation only stalls the simulation step.
+                self.last_error_kind = type(exc).__name__
                 raise RuntimeError(f"LLM API request failed: {exc}") from exc
             return self._extract_and_record(body)
-        raise last_error or RuntimeError("LLM API call failed after retries")
 
     def _extract_and_record(self, body: dict) -> str:
         usage = body.get("usage") or {}
@@ -210,10 +268,11 @@ def api_prompt_callable(
     api_key: Optional[str] = None,
     temperature: float = 0.0,
     seed: int = 42,
-    timeout_s: float = 120.0,
+    timeout_s: Optional[float] = None,
     max_tokens: int = 512,
     max_retries: int = 2,
     retry_backoff_s: float = 0.5,
+    rate_limit_backoff_s: Optional[List[float]] = None,
 ) -> ApiPromptCallable:
     """Build the synchronous prompt -> text adapter the controllers consume."""
     return ApiPromptCallable(
@@ -226,4 +285,5 @@ def api_prompt_callable(
         max_tokens=max_tokens,
         max_retries=max_retries,
         retry_backoff_s=retry_backoff_s,
+        rate_limit_backoff_s=rate_limit_backoff_s,
     )
