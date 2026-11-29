@@ -40,17 +40,31 @@ const browser = await puppeteer.launch({
 
 const results = [];
 
+// The app owns `data-theme` (src/config/theme.ts reads localStorage `saea.theme`
+// and re-applies it on mount). Setting the attribute after load therefore races
+// with the app, which produced different violation counts between runs.
+// Persist the theme in localStorage BEFORE each navigation, then wait until the
+// app has actually applied it, and record what was measured.
+async function applyTheme(page, theme) {
+  await page.evaluate((t) => window.localStorage.setItem('saea.theme', t), theme);
+}
+
 for (const theme of THEMES) {
   for (const route of ROUTES) {
     const page = await browser.newPage();
     await page.setViewport({ width: 1180, height: 900 });
     let entry = { theme, route, contrastViolations: 0, nodes: [], error: null };
     try {
+      await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 30000 });
+      await applyTheme(page, theme);
       await page.goto(`${BASE}${route}`, { waitUntil: 'networkidle2', timeout: 30000 });
-      await page.evaluate((t) => {
-        document.documentElement.setAttribute('data-theme', t);
-      }, theme);
+      await page.waitForFunction(
+        (t) => document.documentElement.dataset.theme === t,
+        { timeout: 10000 },
+        theme,
+      );
       await new Promise((r) => setTimeout(r, 400));
+      entry.appliedTheme = await page.evaluate(() => document.documentElement.dataset.theme);
       await page.evaluate(AXE_SOURCE);
       const axeResult = await page.evaluate(async () => {
         const res = await window.axe.run(document, {
@@ -93,6 +107,7 @@ for (const theme of THEMES) {
     results.push(entry);
     console.log(
       `${theme.padEnd(10)} ${route.padEnd(26)} contrast=${String(entry.contrastViolations).padStart(3)}` +
+      `${entry.appliedTheme && entry.appliedTheme !== theme ? `  THEME=${entry.appliedTheme}` : ''}` +
       `${entry.error ? '  ERROR ' + entry.error : ''}`);
     await page.close();
   }
