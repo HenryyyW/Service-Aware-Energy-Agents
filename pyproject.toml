@@ -5,12 +5,14 @@ description = "Service-Aware Multi-Agent Energy Communities with Physics-Grounde
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    # Exact pin matches uv.lock and CI. citylearn 3.7/3.8 shipped breaking
-    # changes (charger-id uniqueness, action-set renames, time_step_ratio
-    # resample rejection), so local installs must not silently drift to
-    # 3.8.x. Relax to >=3.8.1,<3.9 only after the 3.8.1 migration parity
-    # suite is green.
-    "citylearn==3.0.2",
+    # Default profile: exact pin matches uv.lock and CI (citylearn 3.8.1,
+    # torch-free dependency set). citylearn 3.7/3.8 shipped breaking changes
+    # (charger-id uniqueness, action-set renames, time_step_ratio resample
+    # rejection); the 3.0.2 paper baseline lives on as the CI legacy-profile
+    # job, and locally via an ephemeral pin swap to the 3.0.2 exact pin
+    # followed by a plain editable install (the swap guards must keep
+    # counting exactly one citylearn exact-pin line in this file).
+    "citylearn==3.8.1",
     "pandapower>=3.0.0",
     "pandas>=2.0.0",
     "numpy>=1.24.0",

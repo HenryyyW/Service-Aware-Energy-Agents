@@ -35,11 +35,18 @@ COPY tests/ ./tests/
 COPY backend/ ./backend/
 
 # Bake the CityLearn dataset into the appuser cache so the adapter's
-# fallback chain (~/.cache/citylearn/v3.0.2/datasets/<name>) resolves without
+# fallback chain (<citylearn cache root>/datasets/<name>) resolves without
 # a network download (containers fail fast on missing data by design).
-# NOTE: correct for the pinned 3.0.2 profile only — a citylearn 3.8.1 flip
-# must update this path to the version-derived root (~/.cache/citylearn/v3.8.1).
-COPY --chown=appuser:appuser experiments/reference/citylearn_challenge_2020_climate_zone_1 /home/appuser/.cache/citylearn/v3.0.2/datasets/citylearn_challenge_2020_climate_zone_1
+# The cache root is version-derived from the INSTALLED citylearn (3.8.1
+# resolves to ~/.cache/citylearn/v3.8.1, 3.0.2 to .../v3.0.2), so the two
+# profiles can never pollute each other's cache. COPY cannot compute it,
+# so the bake runs as a RUN step and chowns to appuser.
+RUN citylearn_version_tag="$(python3 -c 'import citylearn; print(f"v{citylearn.__version__}")')" && \
+    mkdir -p "/home/appuser/.cache/citylearn/${citylearn_version_tag}/datasets" && \
+    cp -r experiments/reference/citylearn_challenge_2020_climate_zone_1 \
+      "/home/appuser/.cache/citylearn/${citylearn_version_tag}/datasets/" && \
+    chown -R appuser:appuser "/home/appuser/.cache/citylearn/${citylearn_version_tag}" && \
+    echo "[bake] citylearn ${citylearn_version_tag} dataset vendored"
 
 # Also bake the with_evs dataset (no curated fixture; download at build time)
 # Run as root so it lands in /root/.cache AND copy to /app/citylearn_datasets for the adapter's fallback chain.
