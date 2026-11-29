@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { ToastContext } from './ToastContext';
@@ -19,12 +19,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // it, which silently re-runs the effects of any page that calls it from a
   // `useCallback` dependency list (that is what made the report page reload
   // itself in a loop after an error toast).
+  //
+  // The ref is updated **eagerly** (inside add/remove), not in an effect: two
+  // regions that fail in the same tick call `addToast` before React has
+  // re-rendered, so an effect-synced ref would still be empty and both
+  // identical toasts would be stacked.
   const toastsRef = useRef<Toast[]>([]);
-  useEffect(() => {
-    toastsRef.current = toasts;
-  }, [toasts]);
 
   const removeToast = useCallback((id: string) => {
+    toastsRef.current = toastsRef.current.filter((toast) => toast.id !== id);
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
@@ -39,7 +42,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
     const id = Math.random().toString(36).substr(2, 9);
     const newToast = { ...toast, id };
-    setToasts((prev) => [...prev, newToast]);
+    toastsRef.current = [...toastsRef.current, newToast];
+    setToasts((prev) => (prev.some((item) => item.id === id) ? prev : [...prev, newToast]));
 
     if (toast.duration !== 0) {
       setTimeout(() => removeToast(id), toast.duration || 5000);
