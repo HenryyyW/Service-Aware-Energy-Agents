@@ -114,6 +114,6 @@ describe('frontend routes', () => {
       start_time: new Date().toISOString(),
     })
     renderApp('/runs/run_123/report')
-    expect(await screen.findByText('Simulation Report')).toBeInTheDocument()
+    expect(await screen.findByText('Simulation report')).toBeInTheDocument()
   })
 })

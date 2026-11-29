@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { ToastContext } from './ToastContext';
@@ -14,6 +14,15 @@ interface Toast {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // The current list is kept in a ref so that `addToast` can stay referentially
+  // stable. An unstable `addToast` re-creates every callback that depends on
+  // it, which silently re-runs the effects of any page that calls it from a
+  // `useCallback` dependency list (that is what made the report page reload
+  // itself in a loop after an error toast).
+  const toastsRef = useRef<Toast[]>([]);
+  useEffect(() => {
+    toastsRef.current = toasts;
+  }, [toasts]);
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
@@ -21,7 +30,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const addToast = useCallback((toast: Omit<Toast, 'id'>) => {
     // Dedupe: don't stack identical error toasts (same type + title) already on screen.
-    const existing = toasts.find(
+    const existing = toastsRef.current.find(
       (t) => t.type === toast.type && t.title === toast.title
     );
     if (existing) {
@@ -37,7 +46,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
 
     return id;
-  }, [removeToast, toasts]);
+  }, [removeToast]);
 
   return (
     <ToastContext.Provider value={{ toasts, addToast, removeToast }}>
