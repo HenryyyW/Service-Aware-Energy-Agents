@@ -201,6 +201,9 @@ def verify(
         )
         if require_trajectories:
             traj = run_dir / "trajectories.jsonl"
+            if not traj.is_file():
+                # The trajectory may be stored gzip-compressed (lossless).
+                traj = run_dir / "trajectories.jsonl.gz"
             if not traj.is_file() or traj.stat().st_size == 0:
                 errors.append(f"{run_id}: trajectories.jsonl missing or empty")
         errors.extend(market_errors(run_dir, result))

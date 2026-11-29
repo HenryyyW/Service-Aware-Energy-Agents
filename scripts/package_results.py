@@ -155,8 +155,13 @@ def main() -> int:
             for name in INCLUDED_FILES:
                 path = run_dir / name
                 if not path.is_file():
-                    continue
-                arcname = f"{arc_root}/{name}"
+                    # Large artefacts may be stored gzip-compressed (lossless);
+                    # the bundle then carries the .gz file under its own name.
+                    gz = path.with_name(path.name + ".gz")
+                    if not gz.is_file():
+                        continue
+                    path = gz
+                arcname = f"{arc_root}/{path.name}"
                 archive.write(path, arcname)
                 checksums.append((arcname, sha256_file(path)))
 
@@ -164,8 +169,11 @@ def main() -> int:
                 for name in RUN_OPTIONAL_FILES:
                     path = run_dir / name
                     if not path.is_file():
-                        continue
-                    arcname = f"{arc_root}/{name}"
+                        gz = path.with_name(path.name + ".gz")
+                        if not gz.is_file():
+                            continue
+                        path = gz
+                    arcname = f"{arc_root}/{path.name}"
                     archive.write(path, arcname)
                     checksums.append((arcname, sha256_file(path)))
 

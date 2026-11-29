@@ -37,6 +37,7 @@ malformed input without a traceback.
 from __future__ import annotations
 
 import hashlib
+import gzip
 import json
 import os
 import platform
@@ -171,6 +172,21 @@ def _is_int(value: object) -> bool:
 def sha256_bytes(data: bytes) -> str:
     """SHA-256 of raw bytes (delegated to the shared contract)."""
     return bc.sha256_bytes(data)
+
+
+def sha256_gzip_file(path: Path) -> str:
+    """Hash the DECOMPRESSED bytes of a gzip artefact.
+
+    Large artefacts (the trajectory file) may be stored gzip-compressed so the
+    machine stays inside its disk budget. The compression is lossless, so the
+    digest has to be taken over the original bytes: a receipt written before
+    the compression must still bind to the same artefact.
+    """
+    digest = hashlib.sha256()
+    with gzip.open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def sha256_file(path: Path) -> str:
@@ -1435,6 +1451,21 @@ def _enumerate_run_artifacts(run_dir: Path) -> tuple[dict[str, str], list[str]]:
             )
             continue
         if entry.name not in root_files:
+            # A compressed artefact stands in for its plain twin: the digest
+            # is taken over the decompressed bytes, so the receipt binding is
+            # unchanged. Both forms at once is an error, never a silent pick.
+            if entry.name.endswith(".gz") and entry.name[:-3] in root_files:
+                logical = entry.name[:-3]
+                if logical in hashes:
+                    errors.append(
+                        f"artifact {logical} is present both plain and compressed"
+                    )
+                    continue
+                try:
+                    hashes[logical] = sha256_gzip_file(path)
+                except OSError as exc:
+                    errors.append(f"artifact is unreadable: {path}: {exc}")
+                continue
             errors.append(f"unexpected artifact file: {entry.name}")
             continue
         try:
