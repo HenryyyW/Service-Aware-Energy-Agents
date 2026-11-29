@@ -57,6 +57,10 @@
   --color-focus-ring: #00C0EF;
   --color-primary: #00C0EF;
 
+  /* Surface — Dark (translucent dark over #0A0F1A) */
+  --color-surface-1: rgba(17, 24, 39, 0.6);
+  --color-surface-2: rgba(17, 24, 39, 0.8);
+
   /* Data ramps (theme-independent) — Dark */
   --color-ramp-voltage-0: #1E40AF;
   --color-ramp-voltage-1: #10B981;
@@ -89,7 +93,6 @@
   --color-state-disabled: rgba(255,255,255,0.04);
   
   /* Semantic aliases for components */
-  --color-primary: var(--color-sun);
   --color-primary-hover: #0099C7;
   --color-primary-active: #0080A8;
   --color-danger: var(--color-violation);
@@ -415,6 +418,9 @@
   border-radius: 9999px;
   font-size: var(--text-caption);
   font-weight: 500;
+  /* High-contrast badge text: dark on light themes, light on dark themes.
+     Per-badge background/border still carry the category colour. */
+  color: var(--color-text);
 }
 
 @utility layer-item-base {
@@ -434,16 +440,16 @@
 }
 
 @utility glass-card-base {
-  background-color: rgba(17, 24, 39, 0.6);
+  background-color: var(--color-surface-1);
   backdrop-filter: blur(var(--blur-panel));
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--color-border);
   border-radius: 0.75rem;
   box-shadow: var(--shadow-panel);
   transition: all var(--duration-fast) var(--ease-spring);
 }
 
 @utility glass-card-hover {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: var(--color-border-strong);
   box-shadow: var(--shadow-panel-hover);
 }
 
@@ -452,7 +458,7 @@
 }
 
 @utility panel-base {
-  background-color: rgba(17, 24, 39, 0.8);
+  background-color: var(--color-surface-2);
   backdrop-filter: blur(var(--blur-panel));
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
@@ -730,14 +736,14 @@
     @apply badge-base;
   }
 
-  .badge-sun { @apply badge-base; background-color: color-mix(in srgb, var(--color-sun) 15%, transparent); color: var(--color-sun); border: 1px solid color-mix(in srgb, var(--color-sun) 30%, transparent); }
-  .badge-energy { @apply badge-base; background-color: color-mix(in srgb, var(--color-energy) 15%, transparent); color: var(--color-energy); border: 1px solid color-mix(in srgb, var(--color-energy) 30%, transparent); }
-  .badge-load { @apply badge-base; background-color: color-mix(in srgb, var(--color-load) 15%, transparent); color: var(--color-load); border: 1px solid color-mix(in srgb, var(--color-load) 30%, transparent); }
-  .badge-battery { @apply badge-base; background-color: color-mix(in srgb, var(--color-battery) 15%, transparent); color: var(--color-battery); border: 1px solid color-mix(in srgb, var(--color-battery) 30%, transparent); }
-  .badge-ev { @apply badge-base; background-color: color-mix(in srgb, var(--color-ev) 15%, transparent); color: var(--color-ev); border: 1px solid color-mix(in srgb, var(--color-ev) 30%, transparent); }
-  .badge-grid { @apply badge-base; background-color: color-mix(in srgb, var(--color-grid) 15%, transparent); color: var(--color-grid); border: 1px solid color-mix(in srgb, var(--color-grid) 30%, transparent); }
-  .badge-violation { @apply badge-base; background-color: color-mix(in srgb, var(--color-violation) 15%, transparent); color: var(--color-violation); border: 1px solid color-mix(in srgb, var(--color-violation) 30%, transparent); }
-  .badge-comfort { @apply badge-base; background-color: color-mix(in srgb, var(--color-comfort) 15%, transparent); color: var(--color-comfort); border: 1px solid color-mix(in srgb, var(--color-comfort) 30%, transparent); }
+  .badge-sun { @apply badge-base; background-color: color-mix(in srgb, var(--color-sun) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-sun) 30%, transparent); }
+  .badge-energy { @apply badge-base; background-color: color-mix(in srgb, var(--color-energy) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-energy) 30%, transparent); }
+  .badge-load { @apply badge-base; background-color: color-mix(in srgb, var(--color-load) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-load) 30%, transparent); }
+  .badge-battery { @apply badge-base; background-color: color-mix(in srgb, var(--color-battery) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-battery) 30%, transparent); }
+  .badge-ev { @apply badge-base; background-color: color-mix(in srgb, var(--color-ev) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-ev) 30%, transparent); }
+  .badge-grid { @apply badge-base; background-color: color-mix(in srgb, var(--color-grid) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-grid) 30%, transparent); }
+  .badge-violation { @apply badge-base; background-color: color-mix(in srgb, var(--color-violation) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-violation) 30%, transparent); }
+  .badge-comfort { @apply badge-base; background-color: color-mix(in srgb, var(--color-comfort) 15%, transparent); border: 1px solid color-mix(in srgb, var(--color-comfort) 30%, transparent); }
 
   /* Metric value */
   .metric-value {
@@ -966,6 +972,12 @@
   --color-sev-warning: #B45309;
   --color-sev-selected: #1D4ED8;
   --color-sev-normal: #15803D;
+  /* Text-energy on light themes must be dark enough for body text (≥4.5).
+     --color-energy is otherwise #10B981 (2.51:1 on white → fail). */
+  --color-energy: #064E3B;
+  /* Surface — Light (translucent white over page bg; GE & Schneider share) */
+  --color-surface-1: rgba(255, 255, 255, 0.75);
+  --color-surface-2: rgba(255, 255, 255, 0.6);
   /* Asset / physics — Light */
   --color-asset-pv: #0369A1;
   --color-asset-battery: #6D28D9;
@@ -1030,13 +1042,17 @@
   --color-border-strong: #c9d2c9;
   --color-border-subtle: #edf1ed;
   --color-text-muted: #5f6b5f;
-  --color-primary: #2e9e45;   /* Schneider green, darkened for AA on white */
+  /* Schneider primary — dark enough for white button text (6.58:1 on white).
+     #2E9E45 is the brand green, kept as --color-brand-schneider for pure
+     graphic use (focus ring 3.45:1 ≥ 3), NOT for text on white. */
+  --color-primary: #1E6B2A;
+  --color-brand-schneider: #2e9e45;
   --color-focus-ring: #2e9e45;
   --color-primary-hover: #268238;
   --color-primary-active: #1e6b2e;
   --color-accent: #3dcd58;
   --color-state-focus: rgba(61, 205, 88, 0.40);
-  --color-sun: #2e9e45;
+  --color-sun: #1E6B2A;   /* text-safe sun on light (was #2e9e45 = 3.44:1, fail) */
   --color-ev: #1e88a8;
 }
 

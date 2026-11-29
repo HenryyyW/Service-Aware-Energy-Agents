@@ -27,6 +27,11 @@ export interface PaletteTokens {
   sevNormal: string;
   /* Secondary / muted text */
   textSubtle: string;
+  /* Surface (glass / panel cards) — theme-dependent opacity over page bg.
+     Dark: translucent dark. Light: translucent white. Never hard-coded dark
+     on light themes (that was the PDL "明暗混搭" contrast bug). */
+  surface1: string;
+  surface2: string;
   /* Assets (physics-meaningful, never merged with severity) */
   assetPv: string;
   assetBattery: string;
@@ -93,6 +98,8 @@ export const DARK: PaletteTokens = {
   sevSelected: '#3B82F6',     // 5.21 ✅ text
   sevNormal: '#10B981',       // 7.55 ✅ text
   textSubtle: '#7A8CA6',      // 5.59 ✅ text (was #64748B ❌ 4.03)
+  surface1: 'rgba(17, 24, 39, 0.6)',   // glass card bg on dark
+  surface2: 'rgba(17, 24, 39, 0.8)',   // panel bg on dark
   assetPv: '#00C0EF',         // 8.93 ✅
   assetBattery: '#8B5CF6',    // 4.52 ✅ text (barely)
   assetEv: '#06B6D4',         // 7.89 ✅
@@ -119,6 +126,8 @@ export const LIGHT_GE: PaletteTokens = {
   sevSelected: '#1D4ED8',     // 6.70 ✅ text
   sevNormal: '#15803D',       // 5.02 ✅ text
   textSubtle: '#4B5563',      // 7.56 ✅ text on page bg (card 4.83 ✅)
+  surface1: 'rgba(255, 255, 255, 0.75)',   // glass card bg on light
+  surface2: 'rgba(255, 255, 255, 0.6)',    // panel bg on light
   assetPv: '#0369A1',         // 5.93 ✅
   assetBattery: '#6D28D9',    // 7.10 ✅
   assetEv: '#0E7490',         // 5.36 ✅
@@ -141,8 +150,8 @@ export const LIGHT_GE: PaletteTokens = {
  */
 export const LIGHT_SCHNEIDER: PaletteTokens = {
   ...LIGHT_GE,
-  primary: '#2E9E45',
-  focusRing: '#2E9E45',
+  primary: '#1E6B2A',   // white text 6.58:1 on white (contrast-safe)
+  focusRing: '#2E9E45', // brand green, graphic-only (≥ 3:1 on white)
 };
 
 export const PALETTES: Record<ThemeId, PaletteTokens> = {
@@ -164,6 +173,8 @@ export function tokenToCssVar(key: ScalarKey): string {
     sevSelected: '--color-sev-selected',
     sevNormal: '--color-sev-normal',
     textSubtle: '--color-text-subtle',
+    surface1: '--color-surface-1',
+    surface2: '--color-surface-2',
     assetPv: '--color-asset-pv',
     assetBattery: '--color-asset-battery',
     assetEv: '--color-asset-ev',
