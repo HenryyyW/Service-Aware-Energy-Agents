@@ -136,6 +136,31 @@ describe('palette.ts → index.css drift', () => {
       expect(paletteVars.has(v), `undeclared palette token ${v}`).toBe(true)
     }
   })
+
+  it('the semantic warning alias is the severity warning, never the grid colour', () => {
+    // Regression: `--color-warning` was re-declared as `var(--color-grid)` in
+    // the dark theme, so every warning was painted in the IEEE grid blue
+    // while the canvas layer painted the same severity in amber — two
+    // sources of truth for one meaning. The alias must follow
+    // `--color-sev-warning` in every theme.
+    const deref = (value: string | null, themeId: 'dark' | 'ge' | 'schneider') => {
+      if (!value) return null
+      const ref = value.match(/^var\((--[a-z0-9-]+)\)$/i)
+      if (!ref) return value
+      return resolveCss(ref[1].replace(/^--color-/, ''), themeId)
+    }
+
+    for (const themeId of ['dark', 'ge', 'schneider'] as const) {
+      const alias = deref(resolveCss('warning', themeId), themeId)
+      const severity = resolveCss('sevWarning', themeId)
+      const grid = resolveCss('grid', themeId)
+      expect(alias, `${themeId} --color-warning`).not.toBeNull()
+      expect(normalize(alias!), `${themeId} --color-warning`).toBe(normalize(severity!))
+      expect(normalize(alias!), `${themeId} --color-warning is the grid colour`).not.toBe(
+        normalize(grid!),
+      )
+    }
+  })
 })
 
 // Tokens asserted as TEXT (WCAG AA ≥ 4.5:1 on the theme background).

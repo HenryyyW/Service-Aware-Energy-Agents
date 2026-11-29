@@ -99,7 +99,11 @@
   --color-danger-hover: #DC2626;
   --color-danger-active: #B91C1C;
   --color-success: var(--color-energy);
-  --color-warning: var(--color-grid);
+  /* The severity warning, NOT the grid colour: this declaration used to
+     override line 86 and painted every warning in the dark theme in the
+     IEEE grid blue, while the canvas layer painted the same severity in
+     amber — two sources of truth for one meaning. */
+  --color-warning: var(--color-sev-warning);
   --color-info: var(--color-ev);
 
   /* Aliases for design-plan / legacy class names used across components
@@ -336,11 +340,10 @@
 }
 
 @utility btn-focus {
-  outline: none;
-  ring-width: 2px;
-  ring-color: var(--color-sun);
-  ring-offset-width: 2px;
-  ring-offset-color: var(--color-bg);
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
 }
 
 @utility btn-disabled {
@@ -361,10 +364,11 @@
 }
 
 @utility input-focus {
-  outline: none;
-  ring-width: 2px;
-  ring-color: var(--color-sun);
-  border-color: transparent;
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    border-color: transparent;
+  }
 }
 
 @utility slider-base {
@@ -377,11 +381,10 @@
 }
 
 @utility slider-focus {
-  outline: none;
-  ring-width: 2px;
-  ring-color: var(--color-sun);
-  ring-offset-width: 2px;
-  ring-offset-color: var(--color-bg);
+  &:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
 }
 
 @utility slider-thumb {
@@ -535,13 +538,14 @@
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
-  /* Focus visible for accessibility */
+  /* Focus visible for accessibility.
+     The ring is a real CSS outline: the previous `ring-width` / `ring-color`
+     declarations were Tailwind utility NAMES, not CSS properties, so the
+     browser dropped them and every focusable element had `outline: none`
+     with no visible indicator at all (WCAG 2.4.7). */
   *:focus-visible {
-    outline: none;
-    ring-width: 2px;
-    ring-color: var(--color-sun);
-    ring-offset-width: 2px;
-    ring-offset-color: var(--color-bg);
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
   }
 
   /* Scrollbar styling */

@@ -7,16 +7,17 @@ import { ReportView } from '../components/agent/ReportView';
 import { ToastProvider } from '@/components/ui/Toast';
 import { useToast } from '../hooks';
 import { Button } from '../components/ui/Button';
-import { Tabs, TabList, Tab, TabPanel } from '../components/ui/Tabs';
 import { Download, ChevronLeft, RotateCcw, FileText } from 'lucide-react';
 import { Table, TableHeaderCell, TableCell } from '../components/ui/Table';
 import type { ReportResponse } from '../api/types';
 import {
   LayerSwitcher,
+  ReportSectionTabs,
   CommunityLayer,
   AssetLayer,
   CopySummaryButton,
   type ReportLayer,
+  type ReportSection,
 } from '../components/report';
 import { Provenance } from '../components/ui/Provenance';
 import {
@@ -289,7 +290,11 @@ function ReportPageContent() {
   const [layer, setLayer] = useState<ReportLayer>(
     (searchParams.get('layer') as ReportLayer) || 'run',
   );
+  // The report has two sections (`Report` / `Settlement`) — Stage 1 content
+  // spec §2.3 and the §4.3 step-5 walkthrough.
+  const [section, setSection] = useState<ReportSection>('report');
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
   const assetIdFromUrl = searchParams.get('asset');
   useEffect(() => {
@@ -369,6 +374,13 @@ function ReportPageContent() {
   useEffect(() => {
     headingRef.current?.focus();
   }, [runId]);
+
+  // When the report region fails, the focus is taken to the error card so a
+  // keyboard user is read the canonical message instead of hunting for it
+  // (§4.2: the error region is `role="alert"` **and** focusable).
+  useEffect(() => {
+    if (reportRegion.status === 'error') errorRef.current?.focus();
+  }, [reportRegion.status]);
 
   const download = useCallback(
     (content: string, filename: string, mime: string) => {
@@ -470,7 +482,7 @@ function ReportPageContent() {
             <h1
               ref={headingRef}
               tabIndex={-1}
-              className="font-display font-semibold text-heading-1 text-text focus:outline-none"
+              className="font-display font-semibold text-heading-1 text-text"
             >
               Simulation report
             </h1>
@@ -556,6 +568,7 @@ function ReportPageContent() {
         {header}
         <div className="flex-1 overflow-auto p-4">
           <div
+            ref={errorRef}
             className="max-w-4xl mx-auto glass-card p-8 text-center"
             tabIndex={-1}
           >
@@ -603,89 +616,100 @@ function ReportPageContent() {
         <div className="max-w-4xl mx-auto space-y-4">
           <Provenance fields={provenanceFields} />
 
-          <LayerSwitcher
-            currentLayer={layer}
-            onLayerChange={handleLayerChange}
-            disabled={!report}
-            className="mb-1"
-          />
+          {/* One tablist for the two report sections (Stage 1 content spec
+              §2.3): `Report` carries the layer switcher and the report body,
+              `Settlement` carries the member settlement table. */}
+          <ReportSectionTabs
+            value={section}
+            onValueChange={setSection}
+            sections={[
+              { value: 'report', label: 'Report' },
+              { value: 'settlement', label: 'Settlement' },
+            ]}
+            panels={{
+              report: (
+                <div className="space-y-4">
+                  <LayerSwitcher
+                    currentLayer={layer}
+                    onLayerChange={handleLayerChange}
+                    disabled={!report}
+                    className="mb-1"
+                  />
 
-          <div
-            role="tabpanel"
-            id="report-layer-panel-run"
-            aria-labelledby="report-layer-tab-run"
-            tabIndex={0}
-            hidden={layer !== 'run'}
-          >
-            <div className="space-y-4">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <h2 className="font-body font-medium text-body text-text">Report</h2>
-                <div className="flex items-center gap-2">
-                  <CopySummaryButton report={activeReport} />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDownload('json')}
-                    className="flex items-center gap-2"
-                    disabled={downloading}
+                  <div
+                    role="tabpanel"
+                    id="report-layer-panel-run"
+                    aria-labelledby="report-layer-tab-run"
+                    tabIndex={0}
+                    hidden={layer !== 'run'}
                   >
-                    <FileText className="w-4 h-4" aria-hidden="true" />
-                    <span>{downloading ? 'Downloading…' : 'Download JSON'}</span>
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDownload('markdown')}
-                    className="flex items-center gap-2"
-                    disabled={downloading}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <h2 className="font-body font-medium text-body text-text">Report</h2>
+                        <div className="flex items-center gap-2">
+                          <CopySummaryButton report={activeReport} />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDownload('json')}
+                            className="flex items-center gap-2"
+                            disabled={downloading}
+                          >
+                            <FileText className="w-4 h-4" aria-hidden="true" />
+                            <span>{downloading ? 'Downloading…' : 'Download JSON'}</span>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDownload('markdown')}
+                            className="flex items-center gap-2"
+                            disabled={downloading}
+                          >
+                            <Download className="w-4 h-4" aria-hidden="true" />
+                            <span>{downloading ? 'Downloading…' : 'Download Markdown'}</span>
+                          </Button>
+                        </div>
+                      </div>
+                      <ReportView report={activeReport.markdown || ''} onDownload={handleDownload} />
+                    </div>
+                  </div>
+
+                  <div
+                    role="tabpanel"
+                    id="report-layer-panel-community"
+                    aria-labelledby="report-layer-tab-community"
+                    tabIndex={0}
+                    hidden={layer !== 'community'}
                   >
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>{downloading ? 'Downloading…' : 'Download Markdown'}</span>
-                  </Button>
+                    <CommunityLayer report={activeReport} />
+                  </div>
+
+                  <div
+                    role="tabpanel"
+                    id="report-layer-panel-asset"
+                    aria-labelledby="report-layer-tab-asset"
+                    tabIndex={0}
+                    hidden={layer !== 'asset'}
+                  >
+                    <AssetLayer
+                      report={activeReport}
+                      selectedAsset={selectedAsset}
+                      onAssetSelect={setSelectedAsset}
+                    />
+                  </div>
                 </div>
-              </div>
-              <ReportView report={activeReport.markdown || ''} onDownload={handleDownload} />
-            </div>
-          </div>
-
-          <div
-            role="tabpanel"
-            id="report-layer-panel-community"
-            aria-labelledby="report-layer-tab-community"
-            tabIndex={0}
-            hidden={layer !== 'community'}
-          >
-            <CommunityLayer report={activeReport} />
-          </div>
-
-          <div
-            role="tabpanel"
-            id="report-layer-panel-asset"
-            aria-labelledby="report-layer-tab-asset"
-            tabIndex={0}
-            hidden={layer !== 'asset'}
-          >
-            <AssetLayer
-              report={activeReport}
-              selectedAsset={selectedAsset}
-              onAssetSelect={setSelectedAsset}
-            />
-          </div>
-
-          <Tabs defaultValue="settlement">
-            <TabList className="mb-4">
-              <Tab value="settlement">Settlement</Tab>
-            </TabList>
-            <TabPanel value="settlement">
-              <SettlementView
-                settlement={
-                  activeReport.kpi_blocks?.settlement ||
-                  activeReport.detail_sections?.settlement ||
-                  null
-                }
-              />
-            </TabPanel>
-          </Tabs>
+              ),
+              settlement: (
+                <SettlementView
+                  settlement={
+                    activeReport.kpi_blocks?.settlement ||
+                    activeReport.detail_sections?.settlement ||
+                    null
+                  }
+                />
+              ),
+            }}
+          />
         </div>
       </div>
     </div>

@@ -221,7 +221,14 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <div className={clsx('flex flex-col items-center justify-center p-8 text-center', className)} role="alert">
+    <div
+      className={clsx('flex flex-col items-center justify-center p-8 text-center', className)}
+      role="alert"
+      // The error region itself is focusable (Stage 1 content spec §4.2), so a
+      // keyboard or screen reader user can move the focus onto the message
+      // instead of hunting for it.
+      tabIndex={-1}
+    >
       <AlertCircle className="w-12 h-12 mx-auto mb-4 text-violation" aria-hidden="true" />
       <h3 className="font-body font-medium text-body text-text mb-2">{title}</h3>
       {reason && <p className="text-caption text-text-muted max-w-sm mb-2">{reason}</p>}
@@ -433,7 +440,7 @@ export function InlineErrorNotice({
   className?: string;
 }) {
   return (
-    <div className={clsx('flex flex-col gap-2', className)} role="alert">
+    <div className={clsx('flex flex-col gap-2', className)} role="alert" tabIndex={-1}>
       <div className="flex items-start gap-2">
         <Info className="w-4 h-4 mt-0.5 text-violation shrink-0" aria-hidden="true" />
         <div className="flex flex-col gap-1">

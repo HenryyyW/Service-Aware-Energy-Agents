@@ -48,7 +48,10 @@ export function Provenance({ fields, title = 'Provenance', className }: Provenan
       <summary className="text-body-sm font-medium text-text cursor-pointer md:hidden">
         {title}
       </summary>
-      <h3 className="text-body-sm font-medium text-text mb-3 hidden md:block">{title}</h3>
+      {/* The title is an <h2>: the block sits directly under the page <h1>,
+          and an <h3> there would be a heading-level skip (axe
+          `heading-order`). */}
+      <h2 className="text-body-sm font-medium text-text mb-3 hidden md:block">{title}</h2>
       <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2">
         {fields.map((field) => {
           const missing = field.value === null || field.value === undefined || field.value === '';

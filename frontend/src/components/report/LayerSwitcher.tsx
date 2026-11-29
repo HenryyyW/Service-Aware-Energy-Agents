@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export type ReportLayer = 'run' | 'community' | 'asset';
@@ -21,6 +21,11 @@ interface LayerSwitcherProps {
  * tabindex, and arrow-key navigation: the tabs are one tab stop, and the
  * arrow keys (plus Home/End) move between them. Every tab points at a panel
  * with `aria-controls`; the panels are rendered by the page.
+ *
+ * When a layer is switched with the keyboard the focus moves into the panel
+ * that was just activated (Stage 1 content spec §4.3 step 5: the expected
+ * landing is the panel content), so the reader is not left on a tab button
+ * whose panel has already swapped underneath it.
  */
 export function LayerSwitcher({
   currentLayer,
@@ -30,7 +35,18 @@ export function LayerSwitcher({
   idPrefix = 'report-layer',
 }: LayerSwitcherProps) {
   const { t } = useTranslation('report');
-  const buttons = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [moveFocusToPanel, setMoveFocusToPanel] = useState(false);
+
+  // The panel is focused after the new layer has been committed: before that
+  // the panel is still `hidden` and a browser refuses to focus it.
+  useEffect(() => {
+    if (!moveFocusToPanel) return;
+    const panel = document.getElementById(`${idPrefix}-panel-${currentLayer}`);
+    if (panel instanceof HTMLElement) {
+      panel.focus();
+      setMoveFocusToPanel(false);
+    }
+  }, [currentLayer, moveFocusToPanel, idPrefix]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
     const index = LAYERS.indexOf(currentLayer);
@@ -48,7 +64,7 @@ export function LayerSwitcher({
     event.preventDefault();
     const layer = LAYERS[next];
     onLayerChange(layer);
-    buttons.current[layer]?.focus();
+    setMoveFocusToPanel(true);
   }
 
   return (
@@ -63,9 +79,6 @@ export function LayerSwitcher({
         return (
           <button
             key={layer}
-            ref={(node) => {
-              buttons.current[layer] = node;
-            }}
             id={`${idPrefix}-tab-${layer}`}
             type="button"
             role="tab"

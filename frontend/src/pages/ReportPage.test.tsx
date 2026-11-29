@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { ReportPage } from './ReportPage'
 import { api } from '@/api/client'
@@ -211,6 +211,60 @@ describe('ReportPage layer tabs', () => {
       'true',
     )
   })
+
+  it('moves the focus into the layer panel that was activated', async () => {
+    mockApi.getReport.mockResolvedValue(report() as unknown as never)
+    mockApi.getSimulationRun.mockResolvedValue(run() as unknown as never)
+
+    renderReport('run_123')
+    const tablist = await screen.findByRole('tablist', { name: 'Report layers' })
+    const tabs = within(tablist).getAllByRole('tab')
+    tabs[0].focus()
+    tabs[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    )
+    const panel = await screen.findByRole('tabpanel', { name: 'Community' })
+    await waitFor(() => expect(document.activeElement).toBe(panel))
+  })
+})
+
+describe('ReportPage section tabs', () => {
+  it('exposes one Report / Settlement tablist', async () => {
+    mockApi.getReport.mockResolvedValue(report() as unknown as never)
+    mockApi.getSimulationRun.mockResolvedValue(run() as unknown as never)
+
+    renderReport('run_123')
+    const tablist = await screen.findByRole('tablist', { name: 'Report sections' })
+    const tabs = within(tablist).getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Report', 'Settlement'])
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+    // The layer tablist is nested inside the Report section.
+    expect(
+      within(screen.getByRole('tabpanel', { name: 'Report' })).getByRole('tablist', {
+        name: 'Report layers',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('switches from Report to Settlement with the arrow key and lands on the panel', async () => {
+    mockApi.getReport.mockResolvedValue(report() as unknown as never)
+    mockApi.getSimulationRun.mockResolvedValue(run() as unknown as never)
+
+    renderReport('run_123')
+    const tablist = await screen.findByRole('tablist', { name: 'Report sections' })
+    const tabs = within(tablist).getAllByRole('tab')
+    tabs[0].focus()
+    tabs[0].dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+    )
+
+    const panel = await screen.findByRole('tabpanel', { name: 'Settlement' })
+    expect(within(tablist).getByRole('tab', { name: 'Settlement' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await waitFor(() => expect(document.activeElement).toBe(panel))
+  })
 })
 
 describe('ReportPage actions', () => {
@@ -273,6 +327,12 @@ describe('ReportPage settlement', () => {
     },
   }
 
+  /** The settlement table lives in the `Settlement` section (§2.3). */
+  const openSettlement = async () => {
+    const tablist = await screen.findByRole('tablist', { name: 'Report sections' })
+    within(tablist).getByRole('tab', { name: 'Settlement' }).click()
+  }
+
   it('shows member, traded kWh, price and settlement', async () => {
     mockApi.getReport.mockResolvedValue(
       report({ kpi_blocks: { settlement } }) as unknown as never,
@@ -281,6 +341,7 @@ describe('ReportPage settlement', () => {
 
     renderReport('run_123')
     await screen.findByText('Simulation report')
+    await openSettlement()
     const table = await screen.findByRole('table')
     const headers = within(table)
       .getAllByRole('columnheader')
@@ -306,6 +367,8 @@ describe('ReportPage settlement', () => {
     mockApi.getSimulationRun.mockResolvedValue(run() as unknown as never)
 
     renderReport('run_123')
+    await screen.findByText('Simulation report')
+    await openSettlement()
     const checks = await screen.findByLabelText('Settlement conservation checks')
     expect(checks).toHaveTextContent('Money:')
     expect(checks).toHaveTextContent('balances')
@@ -323,6 +386,8 @@ describe('ReportPage settlement', () => {
     mockApi.getSimulationRun.mockResolvedValue(run() as unknown as never)
 
     renderReport('run_123')
+    await screen.findByText('Simulation report')
+    await openSettlement()
     const table = await screen.findByRole('table')
     const row = within(table).getByText('building_1').closest('tr')
     expect(within(row as HTMLElement).getAllByText('no record').length).toBeGreaterThan(0)

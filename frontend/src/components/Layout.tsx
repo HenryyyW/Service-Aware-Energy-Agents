@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   Activity,
 } from '../utils/lucide'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import './Layout.css'
 
 const navigation = [
@@ -44,10 +44,26 @@ export function routeTitle(pathname: string): string {
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const firstRender = useRef(true)
+  const [announcement, setAnnouncement] = useState('')
 
   // Keep <title> in sync with the current route (SEO / a11y).
   useEffect(() => {
-    document.title = `SAEA · ${routeTitle(location.pathname)}`
+    const title = routeTitle(location.pathname)
+    document.title = `SAEA · ${title}`
+    if (firstRender.current) {
+      // The first paint is not a route change: the browser keeps its own
+      // initial focus, and stealing it would surprise a keyboard user.
+      firstRender.current = false
+      return
+    }
+    // Stage 1 content spec §4.1: after a route change the focus moves to the
+    // new page's H1 and the page name is announced, so a keyboard or screen
+    // reader user starts the new page at the top instead of staying on the
+    // navigation link they just activated.
+    headingRef.current?.focus()
+    setAnnouncement(`${title} page loaded`)
   }, [location.pathname])
 
   return (
@@ -98,7 +114,9 @@ export default function Layout() {
       <main className="main-content">
         <header className="top-bar">
           <div className="top-bar-left">
-            <h1>{routeTitle(location.pathname)}</h1>
+            <h1 ref={headingRef} tabIndex={-1}>
+              {routeTitle(location.pathname)}
+            </h1>
           </div>
           <div className="top-bar-right">
             <div className="user-menu">
@@ -106,6 +124,11 @@ export default function Layout() {
             </div>
           </div>
         </header>
+        {/* Route-change announcement (§4.1): the page name is read out without
+            stealing the focus, which stays on the new page's H1. */}
+        <div role="status" aria-live="polite" className="sr-only">
+          {announcement}
+        </div>
         <Outlet />
       </main>
     </div>
