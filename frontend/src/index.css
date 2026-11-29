@@ -25,19 +25,63 @@
   /* Text hierarchy */
   --color-text: #E8EBF0;
   --color-text-muted: #94A3B8;
-  --color-text-subtle: #64748B;
+  --color-text-subtle: #7A8CA6;
   --color-text-inverse: #0A0F1A;
   
-  /* Semantic energy domain colors - physics-meaningful */
-  --color-sun: #00C0EF;       /* Generation (PV) / primary accent - IEEE SA Main Blue (was amber #F59E0B) */
-  --color-energy: #10B981;    /* Storage/flow - emerald */
-  --color-load: #F43F5E;      /* Consumption - rose */
-  --color-battery: #8B5CF6;   /* Battery - violet */
-  --color-ev: #06B6D4;        /* Mobility - cyan */
-  --color-grid: #4AC9E3;      /* Infrastructure - IEEE SA Medium Blue (was yellow #EAB308) */
-  --color-violation: #EF4444; /* Safety/alert - red */
-  --color-comfort: #22D3EE;   /* Comfort - sky */
-  
+  /* ============================================================
+     SEMANTIC COLOR TOKENS — single source of truth (src/styles/palette.ts)
+     index.css mirrors palette.ts verbatim; palette.test.ts asserts no drift.
+     ============================================================ */
+  /* Severity (violation / warning / selected / normal) — Dark */
+  --color-sev-critical: #EF4444;
+  --color-sev-warning: #F59E0B;
+  --color-sev-selected: #3B82F6;
+  --color-sev-normal: #10B981;
+
+  /* Asset / physics colours (never merged with severity) — Dark */
+  --color-asset-pv: #00C0EF;
+  --color-asset-battery: #8B5CF6;
+  --color-asset-ev: #06B6D4;
+  --color-asset-grid: #4AC9E3;
+  --color-asset-load: #F43F5E;
+  --color-asset-flex: #F97316;
+  --color-asset-pricing-low: #C99A6A;
+  --color-asset-pricing-mid: #B9A48C;
+  --color-asset-pricing-high: #D8BE9E;
+
+  /* Directional deltas — Dark */
+  --color-delta-up: #10B981;
+  --color-delta-down: #F43F5E;
+
+  /* Interaction — Dark */
+  --color-focus-ring: #00C0EF;
+  --color-primary: #00C0EF;
+
+  /* Data ramps (theme-independent) — Dark */
+  --color-ramp-voltage-0: #1E40AF;
+  --color-ramp-voltage-1: #10B981;
+  --color-ramp-voltage-2: #22C55E;
+  --color-ramp-voltage-3: #F59E0B;
+  --color-ramp-voltage-4: #DC2626;
+  --color-ramp-loading-0: #075985;
+  --color-ramp-loading-1: #00C0EF;
+  --color-ramp-price-0: #005d94;
+  --color-ramp-price-1: #00C0EF;
+
+  /* Legacy aliases (kept so existing components keep working; now consistent) */
+  --color-sun: var(--color-primary);
+  --color-energy: #10B981;
+  --color-load: var(--color-asset-load);
+  --color-battery: var(--color-asset-battery);
+  --color-ev: var(--color-asset-ev);
+  --color-grid: var(--color-asset-grid);
+  --color-violation: var(--color-sev-critical);
+  --color-comfort: #22D3EE;
+  --color-danger: var(--color-sev-critical);
+  --color-success: var(--color-sev-normal);
+  --color-warning: var(--color-sev-warning);   /* FIXED: was var(--color-grid) → warning colour was grid blue */
+  --color-info: var(--color-asset-ev);
+
   /* State overlays (8%/12%/16% opacity scale) */
   --color-state-hover: rgba(255,255,255,0.08);
   --color-state-active: rgba(255,255,255,0.12);
@@ -911,17 +955,49 @@
   --color-border-subtle: #eef1f1;
   --color-text: #212121;
   --color-text-muted: #696969;
-  --color-text-subtle: #9a9a9a;
+  --color-text-subtle: #4B5563;
   --color-text-inverse: #ffffff;
   --color-on-primary: #ffffff;
   --color-state-hover: rgba(0, 0, 0, 0.04);
   --color-state-active: rgba(0, 0, 0, 0.08);
   --color-state-disabled: rgba(0, 0, 0, 0.04);
-  --color-grid: #4a6fa5;      /* infrastructure on light */
-  --color-warning: #b7791f;
-  --color-success: #0a7d72;
-  --color-danger: #b3261e;
-  --color-violation: #b3261e;
+  /* Severity — Light (GE / Schneider) */
+  --color-sev-critical: #B3261E;
+  --color-sev-warning: #B45309;
+  --color-sev-selected: #1D4ED8;
+  --color-sev-normal: #15803D;
+  /* Asset / physics — Light */
+  --color-asset-pv: #0369A1;
+  --color-asset-battery: #6D28D9;
+  --color-asset-ev: #0E7490;
+  --color-asset-grid: #075985;
+  --color-asset-load: #B3261E;
+  --color-asset-flex: #C2410C;
+  --color-asset-pricing-low: #7C5A36;
+  --color-asset-pricing-mid: #8A6D3F;
+  --color-asset-pricing-high: #9A5A1E;
+  /* Directional deltas — Light */
+  --color-delta-up: #15803D;
+  --color-delta-down: #B3261E;
+  /* Interaction — Light (brand overridden per theme below) */
+  --color-focus-ring: #005E60;
+  --color-primary: #005E60;
+  /* Data ramps (theme-independent) */
+  --color-ramp-voltage-0: #1E40AF;
+  --color-ramp-voltage-1: #10B981;
+  --color-ramp-voltage-2: #22C55E;
+  --color-ramp-voltage-3: #F59E0B;
+  --color-ramp-voltage-4: #DC2626;
+  --color-ramp-loading-0: #075985;
+  --color-ramp-loading-1: #00C0EF;
+  --color-ramp-price-0: #005d94;
+  --color-ramp-price-1: #00C0EF;
+  /* Legacy aliases — Light */
+  --color-grid: #075985;
+  --color-warning: var(--color-sev-warning);
+  --color-success: var(--color-sev-normal);
+  --color-danger: var(--color-sev-critical);
+  --color-violation: var(--color-sev-critical);
   --shadow-xs: 0 1px 2px rgba(16, 24, 24, 0.06);
   --shadow-sm: 0 1px 3px rgba(16, 24, 24, 0.08);
   --shadow-card: 0 1px 3px rgba(16, 24, 24, 0.08);
@@ -938,6 +1014,7 @@
 /* GE Vernova — evergreen primary, lime accent */
 :root[data-theme="ge"] {
   --color-primary: #005e60;
+  --color-focus-ring: #005e60;
   --color-primary-hover: #004a4c;
   --color-primary-active: #003a3c;
   --color-accent: #c8ff08;
@@ -953,8 +1030,8 @@
   --color-border-strong: #c9d2c9;
   --color-border-subtle: #edf1ed;
   --color-text-muted: #5f6b5f;
-  --color-text-subtle: #93a093;
   --color-primary: #2e9e45;   /* Schneider green, darkened for AA on white */
+  --color-focus-ring: #2e9e45;
   --color-primary-hover: #268238;
   --color-primary-active: #1e6b2e;
   --color-accent: #3dcd58;

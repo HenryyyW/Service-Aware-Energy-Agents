@@ -317,6 +317,7 @@ function ReportPageContent() {
           <div className="flex items-center gap-2">
             <select
               value={format}
+              aria-label="Report format"
               className="input w-auto min-w-[140px] py-1.5 text-body-sm"
             >
               <option value="markdown">Markdown</option>

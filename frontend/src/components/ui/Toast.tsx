@@ -20,6 +20,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addToast = useCallback((toast: Omit<Toast, 'id'>) => {
+    // Dedupe: don't stack identical error toasts (same type + title) already on screen.
+    const existing = toasts.find(
+      (t) => t.type === toast.type && t.title === toast.title
+    );
+    if (existing) {
+      return existing.id;
+    }
+
     const id = Math.random().toString(36).substr(2, 9);
     const newToast = { ...toast, id };
     setToasts((prev) => [...prev, newToast]);
@@ -29,7 +37,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
 
     return id;
-  }, [removeToast]);
+  }, [removeToast, toasts]);
 
   return (
     <ToastContext.Provider value={{ toasts, addToast, removeToast }}>

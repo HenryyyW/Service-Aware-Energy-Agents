@@ -1,5 +1,6 @@
 import { DollarSign, Zap, Home, TrendingUp, TrendingDown } from '../utils/lucide'
 import { useState } from 'react'
+import { DARK } from '../styles/palette'
 import './Dashboard.css'
 
 interface MetricCardProps {
@@ -169,7 +170,7 @@ export default function Dashboard() {
           change={metrics.totalCost.change}
           trend={metrics.totalCost.trend}
           icon={<DollarSign size={24} />}
-          color="#2563eb"
+          color={DARK.primary}
         />
         <MetricCard
           title="Energy Traded"
@@ -177,7 +178,7 @@ export default function Dashboard() {
           change={metrics.totalEnergy.change}
           trend={metrics.totalEnergy.trend}
           icon={<Zap size={24} />}
-          color="#10b981"
+          color={DARK.sevNormal}
         />
         <MetricCard
           title="Avg Comfort"
@@ -185,7 +186,7 @@ export default function Dashboard() {
           change={metrics.avgComfort.change}
           trend={metrics.avgComfort.trend}
           icon={<Home size={24} />}
-          color="#f59e0b"
+          color={DARK.sevWarning}
         />
         <MetricCard
           title="Grid Events"
@@ -193,7 +194,7 @@ export default function Dashboard() {
           change={metrics.gridEvents.change}
           trend={metrics.gridEvents.trend}
           icon={<TrendingDown size={24} />}
-          color="#ef4444"
+          color={DARK.sevCritical}
         />
       </div>
 

@@ -4,11 +4,10 @@ import {
   FileText,
   FlaskConical,
   Zap,
-  Settings,
   SlidersHorizontal,
   Activity,
 } from '../utils/lucide'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './Layout.css'
 
 const navigation = [
@@ -22,9 +21,34 @@ const navigation = [
   { name: 'Canvas', href: '/canvas', icon: Zap },
 ]
 
+/** Map a route pathname to a human-readable page name (no raw paths in chrome). */
+export function routeTitle(pathname: string): string {
+  const titles: Record<string, string> = {
+    '/': 'Dashboard',
+    '/scenarios': 'Scenarios',
+    '/scenarios/generate': 'Generate',
+    '/studio': 'Scenario Studio',
+    '/workspace': 'Agent Workspace',
+    '/experiments': 'Experiments',
+    '/network': 'Network Monitor',
+    '/canvas': 'Community Canvas',
+  }
+  if (titles[pathname]) return titles[pathname]
+  if (pathname.startsWith('/scenarios/probe/')) return 'Scenario Probe'
+  if (pathname.startsWith('/scenarios/')) return 'Scenario Detail'
+  if (pathname.startsWith('/comparison/strategy/')) return 'Strategy Comparison'
+  if (pathname.startsWith('/runs/') && pathname.endsWith('/report')) return 'Report'
+  return pathname.slice(1) || 'Dashboard'
+}
+
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
+
+  // Keep <title> in sync with the current route (SEO / a11y).
+  useEffect(() => {
+    document.title = `SAEA · ${routeTitle(location.pathname)}`
+  }, [location.pathname])
 
   return (
     <div className="layout">
@@ -48,12 +72,6 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-footer">
-          <NavLink to="/settings" className="nav-link">
-            <Settings size={20} />
-            <span>Settings</span>
-          </NavLink>
-        </div>
       </aside>
 
       {/* Mobile menu button */}
@@ -80,7 +98,7 @@ export default function Layout() {
       <main className="main-content">
         <header className="top-bar">
           <div className="top-bar-left">
-            <h1>{location.pathname === '/' ? 'Dashboard' : location.pathname.slice(1)}</h1>
+            <h1>{routeTitle(location.pathname)}</h1>
           </div>
           <div className="top-bar-right">
             <div className="user-menu">
