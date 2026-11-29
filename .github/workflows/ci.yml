@@ -75,8 +75,9 @@ jobs:
           python -m pip install --upgrade pip
           # LEGACY PROFILE: citylearn 3.0.2 (torch-bearing dependency set).
           # pyproject tracks ==3.8.1 as the default, so this job swaps the
-          # pin in its own checkout (never committed) — same
-          # ResolutionImpossible constraint as the default job's swap.
+          # pin in its own checkout (never committed); installing the
+          # editable project together with an explicit second exact pin in
+          # the same resolution would collide (ResolutionImpossible).
           test "$(grep -c 'citylearn==3.8.1' pyproject.toml)" = "1"
           sed -i 's/citylearn==3.8.1/citylearn==3.0.2/' pyproject.toml
           grep -q 'citylearn==3.0.2' pyproject.toml
