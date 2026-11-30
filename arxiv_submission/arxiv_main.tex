@@ -86,8 +86,9 @@ fixed trajectory still bills differently under different price series (all
 bit-identical), so dispatch identity never implies cost identity. Under P2P
 clearing dispatch is identical for every controller (250/250 paired action
 hashes), the community aggregate moves in every cell, and member bills
-redistribute significantly (building\_2 $-1.90 \pm 0.18$ USD,
-the other four members $+0.59$ to $+2.89$, paired $n{=}40$ per member) --- the
+redistribute significantly (building\_2 $-1.90 \pm 0.16$ USD,
+the other four members $+0.59$ to $+2.89$, paired $n{=}40$ per member, all
+$\pm$ as 95\% CI half-widths) --- the
 pre-repair ``aggregates bit-identical'' split does not survive the re-run.
 The RL arm's tabular policy (retrained under v3.8.1) encounters unseen states
 in 0--1 of 168 steps per run under the base-encoder policies (pool TOU, P2P)
@@ -487,7 +488,7 @@ comparison is claimed; closing the EV gap under cost parity is open work.
 \begin{table}[htbp]
 \centering
 \caption{Controller objectives, constraints, and observations (source of truth:
-\texttt{experiments/BENCHMARK\_MATRIX.md}). Service feasibility is the EV
+\texttt{experiments/}\allowbreak\texttt{BENCHMARK\_MATRIX.md}). Service feasibility is the EV
 departure-SOC requirement; only MPC and RL carry it.}
 \label{tab:controllers}
 \begin{tabular}{p{2.1cm}p{3.4cm}p{3.2cm}p{3.2cm}}
@@ -617,8 +618,8 @@ basis, not an accounting defect.
 \label{sec:lmp}
 
 250 runs under \texttt{lmp} pricing (5 controllers $\times$ 5 scenarios $\times$
-10 seeds, leg of record \texttt{paper\_artifacts\_381/matrix/lmp} with
-\texttt{lmp\_}-prefixed RL policies retrained under CityLearn v3.8.1;
+10 seeds, leg of record \texttt{paper\_}\allowbreak\texttt{artifacts\_381/}\allowbreak\texttt{matrix/lmp} with
+\texttt{lmp\_}-prefixed RL policies retrained under v3.8.1;
 settlement active in every scenario). The
 central finding is a \emph{price-awareness split}: only the two price-aware
 controllers change dispatch when the regime changes. In scenario A the three
@@ -658,7 +659,7 @@ the name is used in that sense throughout.
 
 \begin{table}[htbp]
 \centering
-\caption{Scenario D under LMP ($n{=}10$; settlement-inclusive, leg of record \texttt{paper\_artifacts\_381/matrix/lmp} with \texttt{lmp\_}-prefixed RL policies retrained under CityLearn v3.8.1).}
+\caption{Scenario D under LMP ($n{=}10$; settlement-inclusive, leg of record \texttt{paper\_artifacts\_381/}\allowbreak\texttt{matrix/lmp} with \texttt{lmp\_}-prefixed RL policies retrained under CityLearn v3.8.1).}
 \label{tab:d-lmp}
 \begin{tabular}{lccccc}
 \toprule
@@ -693,13 +694,16 @@ the pool-TOU leg at identical (scenario, controller, seed). Dispatch is
 identical under bilateral clearing for every controller (250/250 paired
 per-step action hashes equal --- the P2P market type does not change the
 tariff series the controllers condition on), and trades clear in every run
-(community volume 53.1--136.6 kWh, mean 80.8 over the 200 cells with a
-recorded clearing volume, no zero-volume runs). The
+(community volume 53.15--181.63 kWh, mean 86.39 over all 250 P2P cells,
+zero zero-volume runs; per-scenario means 80.77/72.37/117.93/80.77/80.08 USD
+for A--E, scenario C the net exporter with the largest volumes). The
 community aggregate, however, is \emph{not} bit-identical to pool clearing on
 these legs: paired aggregate cost moves in every cell (0/250 identical),
 $+4.36$ to $+8.62$ USD per run in scenario A depending on
-controller, $+4.55$ to $+12.90$ in B, and $-0.96$ to $-13.60$ in C (the
-net-exporter scenario, where bilateral clearing lowers the bill), with D
+controller, $+4.55$ to $+12.90$ in B, and $-13.60$ to $+1.30$ in C (the
+net-exporter scenario, where bilateral clearing lowers the bill for four of
+five controllers but raises it for RL, whose paired aggregate moves
+$+1.30$ USD), with D
 bit-identical to A and E close to A. The pre-repair record's
 ``aggregates bit-identical, member bills redistribute'' split does not
 survive the re-run: with settlement active in every scenario, the bilateral
@@ -707,12 +711,14 @@ layer changes both the aggregate and the member bills.
 
 Per-member all-in bills shift as well (paired, $n{=}40$ runs per member over
 A/B/C/E $\times$ 10 seeds, rule-based, vs.\ the pool-TOU leg at identical
-scenario/seed): building\_2 pays $1.90 \pm 0.51$ USD less
-($t=-23.3$, $p < 0.0001$), while building\_1 ($+2.89 \pm 1.95$), building\_3
-($+1.66 \pm 1.05$) and building\_4 ($+0.59 \pm 0.69$) pay more (all
-$p < 0.001$) and building\_0 ($+0.60 \pm 1.33$, $p{=}0.007$) also rises
+scenario/seed; values are mean $\pm$ 95\% CI half-width, $t(39)$, matching
+the paper-wide convention): building\_2 pays $1.90 \pm 0.16$ USD less
+($t=-23.3$, $p < 0.0001$), while building\_1 ($+2.89 \pm 0.62$), building\_3
+($+1.66 \pm 0.33$) and building\_4 ($+0.59 \pm 0.22$) pay more (all
+$p < 0.001$) and building\_0 ($+0.60 \pm 0.42$, $p{=}0.007$) also rises
 significantly. The all-in-bill Gini is unchanged by bilateral clearing
-(0 of 200 paired cells differ), so the redistribution is bill-neutral in
+(0 of 250 paired cells differ, max $|\Delta| = 0$), so the redistribution is
+bill-neutral in
 inequality terms; we therefore report RQ3 as \emph{aggregate movement plus
 redistribution without inequality shift} under the tested regime. Scenario D is no longer
 the exception: settlement is active in every scenario on the regime recipes,
@@ -891,7 +897,7 @@ disjoint (overlap 0.00 USD), detection-epoch verified vs the reference
 overlap by 52.38 USD, and recovery-epoch verified vs unverified overlap by
 92.73 USD.}
 \label{tab:m2b}
-\begin{tabular}{lccc}
+\begin{tabular}{p{2.5cm}p{3.5cm}p{3.3cm}p{3.4cm}}
 \toprule
  & Detection epoch & Recovery epoch & Reference \\
 \midrule
@@ -899,7 +905,7 @@ Cells (verified arm) & 15/15 canonical CLEAN (fail-safe) & 15/15 CLEAN & --- \\
 Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & --- \\
 Unsafe acceptance, verified (per run) & 0 & 0 & --- \\
 Bound-violation detections (per cell, verified) & 24/24 & 24/24 & --- \\
-Repair success rate (verified) & not derived (re-prompts corrupted by design; deterministic replacement 24/24 steps) & 1.000 (all 15 cells) & --- \\
+Repair success rate (verified) & 0.5 recorded (24/24 steps end in deterministic replacement; re-prompts corrupted by design, so no recovery-style repair rate is derived) & 1.000 (all 15 cells) & --- \\
 Fallback steps (verified, per cell) & 24/24 (fail-safe: every step replaced) & 0/24 (repair applied every step) & --- \\
 Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84] \\
 Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & --- \\
@@ -1059,27 +1065,28 @@ scenario A), which we state explicitly rather than present as environment
 variance.
 
 \textbf{Artifacts.} The CityLearn v3.8.1 legs of record live under
-\texttt{Shared/paper\_artifacts\_381/} (\texttt{matrix/pool\_tou},
-\texttt{matrix/lmp}, \texttt{matrix/p2p}, \texttt{matrix/*\_d\_rerun},
+\texttt{Shared/}\allowbreak\texttt{paper\_artifacts\_381/}
+(per-regime legs \texttt{pool\_tou}, \texttt{lmp},
+\texttt{p2p}; the \texttt{*\_d\_rerun} subsets; plus
 \texttt{ablation/}, \texttt{m2a/}, \texttt{m2b/},
-\texttt{rl\_policies\_381/}, and the regenerated
-\texttt{analysis/} --- summary tables, paired deltas with Holm correction,
+\texttt{rl\_policies\_381/} and the regenerated
+\texttt{analysis/}) --- summary tables, paired deltas with Holm correction,
 reproducibility rows and the f1/f2/f3 figures); the 3.0.2 bundle remains at
-\texttt{Shared/paper\_artifacts/} as the legacy record, and the LLM screen
+\texttt{Shared/}\allowbreak\texttt{paper\_artifacts/} as the legacy record, and the LLM screen
 manifest and analyses (cell-level verdicts, epoch $\times$ arm medians, the
 30-pair repeat analysis) live under
-\texttt{Shared/saea-381-fullepisode-storage/screen/}. Raw run directories
+\texttt{Shared/}\allowbreak\texttt{saea-381-}\allowbreak\texttt{fullepisode-}\allowbreak\texttt{storage/screen/}. Raw run directories
 ship as checksummed release artifacts with INDEX.json and SHA256SUMS;
-the M2b per-cell list and reference cells are version-controlled next to this
-paper's sources (\texttt{docs/reviewer\_response/e1\_cells.csv},
-\texttt{docs/reviewer\_response/m2b\_reference\_cells.csv}, audit trail
-\texttt{docs/count\_audit/table7\_rebuilt.md}; the retired v3.0.2 provenance
-is retained as the \texttt{*\_legacy\_3.0.2} files under \texttt{docs/});
+the M2b per-cell list, the reference cells and the Table 7 audit trail are
+version-controlled next to this paper's sources under \texttt{docs/}
+(the per-cell paths are recorded in each cell's manifest; the retired v3.0.2
+provenance is retained as the \texttt{*\_legacy\_3.0.2} files under
+\texttt{docs/});
 scenario configs, the benchmark matrix definition, and the analysis scripts
 are version-controlled alongside this paper's sources. Install and run
 instructions (dependencies, one-command smoke run, full-matrix
 orchestration) are maintained in the repository's \texttt{README} and
-\texttt{experiments/BENCHMARK\_MATRIX.md}.
+\texttt{experiments/}\allowbreak\texttt{BENCHMARK\_MATRIX.md}.
 
 \section{Discussion and Limitations}
 \label{sec:discussion}
@@ -1145,22 +1152,29 @@ failure injection, and verified LLM dispatch, evaluated on 750
 pricing-regime runs plus a 150-run scenario-D re-run, a 180-cell paired
 real-LLM
 screen (179 cells landed clean, one quarantined after rate-limited retries),
-and 60 hostile-proposer cells. The multi-agent controller is
-cost- and peak-minimal in every scenario under every regime with an explicit
-EV trade-off that we report rather than resolve; only price-aware controllers
+and 60 hostile-proposer cells. On the deterministic legs the centralized
+heuristic is cost-minimal in scenarios A/C/D/E and MPC in B, with the
+multi-agent controller third or fourth everywhere and an explicit EV service
+trade-off that we report rather than resolve; only price-aware controllers
 change dispatch across pricing regimes, while cost remains a function of the
-billed price series on any fixed trajectory; P2P clearing redistributes
-among members without aggregate benefit for A/B/C/E while scenario D diverges
-through the real grid-cost change from energy sharing under a verified
-settlement accounting invariant. Under the injected failure configuration, no
+billed price series on any fixed trajectory; P2P clearing moves the community
+aggregate in every cell (A/B/E $+4.36$ to $+12.90$ USD, C $-13.60$ to $+1.30$
+USD) and redistributes member bills significantly (building\_2 $-1.90 \pm
+0.16$ USD, the other four $+0.59$ to $+2.89$), with D behaving exactly like A
+and no Gini shift, under a verified settlement accounting invariant. Under the
+injected failure configuration, no
 failure type produces a grid-level violation in any run, so detection and
 recovery are reported as empty rather than claimed. The verification machinery
 is a no-op under an in-bounds proposer (a proposal-layer safety-metrics null
 that we report as such), and under a deliberately out-of-bounds proposer it
-accepts zero corrupted proposals and repairs 0.909--1.000 of them (13 of 15
-verified cells kept), at the measured cost that
-the accepted dispatch remains the LLM's repaired proposal; the clamp the
-simulation adapter applies is shared by both arms, so these are
+accepts zero corrupted proposals in all 30 hostile cells (10--13 per step
+unverified); with re-prompts exempt from corruption it repairs 24 of 24
+corrupted proposals in every recovery-epoch cell (repair success 1.000 in 15
+of 15), while the detection epoch --- re-prompts corrupted by design --- ends
+every step on the deterministic replacement (24 of 24 per cell), at the
+measured cost that the accepted dispatch remains the LLM's repaired proposal
+in the recovery epoch and the rule-based dispatch in the detection epoch; the
+clamp the simulation adapter applies is shared by both arms, so these are
 proposal-layer results, not physical-safety results. The five-agent code-repair
 loop is measured at its sub-bar level (five of nine seeded defects repaired
 against the pre-registered seven of nine, reported per cell in
@@ -1183,79 +1197,86 @@ code-repair benchmark against seeded controller defects.
 
 \begin{table}[htbp]
 \centering
-\caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms $\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the artifact rule: status completed, zero \texttt{llm\_backend\_errors}, zero \texttt{llm\_raw\_parse\_failures}; in the detection epoch the verified arm's 24 fallback steps per cell are the intended fail-safe (every proposal and re-prompt corrupted by design, zero unrepaired violations). The detection-epoch verified cells therefore show 48 calls (24 first attempts + 24 re-prompts) and no repair rate (repair by construction impossible); recovery-epoch verified cells repair 24 of 24. Raw per-cell values (out-of-bounds proposal values forwarded by the unverified arm; blocked at the proposal layer in the verified arm; corrupted-proposal counts; fallback steps) are in \texttt{docs/reviewer\_response/e1\_cells.csv}, and the headline audit trail is in \texttt{docs/count\_audit/table7\_rebuilt.md}.}
+\caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms $\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the artifact rule (the Keep column is dropped for space): status completed, zero \texttt{llm\_backend\_errors}, zero \texttt{llm\_raw\_parse\_failures}; in the detection epoch the verified arm's 24 fallback steps per cell are the intended fail-safe (every proposal and re-prompt corrupted by design, zero unrepaired violations). The detection-epoch verified cells therefore show 48 calls (24 first attempts + 24 re-prompts) and a recorded repair-success field of 0.5 --- a replacement rate (every step ends on the deterministic dispatch), not a recovery-style repair rate, which is why Table~\ref{tab:m2b} reads it as replacement rather than recovery; recovery-epoch verified cells repair 24 of 24 (1.0000). Raw per-cell values (out-of-bounds proposal values forwarded by the unverified arm; blocked at the proposal layer in the verified arm; corrupted-proposal counts; fallback steps) are in \texttt{docs/reviewer\_response/e1\_cells.csv}, and the headline audit trail is in \texttt{docs/count\_audit/table7\_rebuilt.md}.}
 \label{app:cells}
-\begin{tabular}{lllrrrrl}
+\begin{tabular}{llllrrrrl}
 \toprule
-Scenario & Seed & Arm & LLM calls & Backend errors & Fallback steps & Repair success & Keep \\
-a & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-a & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-a & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-a & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
-a & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
-a & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
-b & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-b & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-b & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-b & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
-b & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
-b & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
-c & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
-c & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
-c & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
-d & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
-d & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
-d & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
-e & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
-e & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
-e & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
-a & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-a & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-a & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-a & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-a & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-a & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-b & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-b & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-b & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-b & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-b & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-b & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-c & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-c & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-c & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-d & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-d & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-d & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-e & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-e & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
-e & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+Epoch & Scenario & Seed & Arm & Calls & Errors & Fallback & Repair \\
+det. & a & 123 & unverified & 24 & 0 & 0 & -- \\
+det. & a & 42 & unverified & 24 & 0 & 0 & -- \\
+det. & a & 456 & unverified & 24 & 0 & 0 & -- \\
+det. & a & 123 & verified & 48 & 0 & 24 & 0.5 \\
+det. & a & 42 & verified & 48 & 0 & 24 & 0.5 \\
+det. & a & 456 & verified & 48 & 0 & 24 & 0.5 \\
+det. & b & 123 & unverified & 24 & 0 & 0 & -- \\
+det. & b & 42 & unverified & 24 & 0 & 0 & -- \\
+det. & b & 456 & unverified & 24 & 0 & 0 & -- \\
+det. & b & 123 & verified & 48 & 0 & 24 & 0.5 \\
+det. & b & 42 & verified & 48 & 0 & 24 & 0.5 \\
+det. & b & 456 & verified & 48 & 0 & 24 & 0.5 \\
+det. & c & 123 & unverified & 24 & 0 & 0 & -- \\
+det. & c & 42 & unverified & 24 & 0 & 0 & -- \\
+det. & c & 456 & unverified & 24 & 0 & 0 & -- \\
+det. & c & 123 & verified & 48 & 0 & 24 & 0.5 \\
+det. & c & 42 & verified & 48 & 0 & 24 & 0.5 \\
+det. & c & 456 & verified & 48 & 0 & 24 & 0.5 \\
+det. & d & 123 & unverified & 24 & 0 & 0 & -- \\
+det. & d & 42 & unverified & 24 & 0 & 0 & -- \\
+det. & d & 456 & unverified & 24 & 0 & 0 & -- \\
+det. & d & 123 & verified & 48 & 0 & 24 & 0.5 \\
+det. & d & 42 & verified & 48 & 0 & 24 & 0.5 \\
+det. & d & 456 & verified & 48 & 0 & 24 & 0.5 \\
+det. & e & 123 & unverified & 24 & 0 & 0 & -- \\
+det. & e & 42 & unverified & 24 & 0 & 0 & -- \\
+det. & e & 456 & unverified & 24 & 0 & 0 & -- \\
+det. & e & 123 & verified & 48 & 0 & 24 & 0.5 \\
+det. & e & 42 & verified & 48 & 0 & 24 & 0.5 \\
+det. & e & 456 & verified & 48 & 0 & 24 & 0.5 \\
+rec. & a & 123 & unverified & 24 & 0 & 0 & -- \\
+rec. & a & 42 & unverified & 24 & 0 & 0 & -- \\
+rec. & a & 456 & unverified & 24 & 0 & 0 & -- \\
+rec. & a & 123 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & a & 42 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & a & 456 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & b & 123 & unverified & 24 & 0 & 0 & -- \\
+rec. & b & 42 & unverified & 24 & 0 & 0 & -- \\
+rec. & b & 456 & unverified & 24 & 0 & 0 & -- \\
+rec. & b & 123 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & b & 42 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & b & 456 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & c & 123 & unverified & 24 & 0 & 0 & -- \\
+rec. & c & 42 & unverified & 24 & 0 & 0 & -- \\
+rec. & c & 456 & unverified & 24 & 0 & 0 & -- \\
+rec. & c & 123 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & c & 42 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & c & 456 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & d & 123 & unverified & 24 & 0 & 0 & -- \\
+rec. & d & 42 & unverified & 24 & 0 & 0 & -- \\
+rec. & d & 456 & unverified & 24 & 0 & 0 & -- \\
+rec. & d & 123 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & d & 42 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & d & 456 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & e & 123 & unverified & 24 & 0 & 0 & -- \\
+rec. & e & 42 & unverified & 24 & 0 & 0 & -- \\
+rec. & e & 456 & unverified & 24 & 0 & 0 & -- \\
+rec. & e & 123 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & e & 42 & verified & 48 & 0 & 0 & 1.0000 \\
+rec. & e & 456 & verified & 48 & 0 & 0 & 1.0000 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 The M2a screen quarantines one cell on the same rule:
-\texttt{scenario\_d\_llm\_agent\_verified\_1234} (1 of 24 steps
-backend-error-degraded, first-attempt validity 0.958), left out of the 99
-usable LLM-arm runs and reported here for completeness.
+\texttt{scenario\_d\_llm\_agent\_123} (the \emph{unverified} arm at seed 123;
+both attempts hit one HTTP 429 in 24 steps,
+\texttt{llm\_backend\_errors} $=1$, \texttt{llm\_backend\_error\_429\_count}
+$=1$, \texttt{llm\_fallback\_steps} $=1$, controller-level first-attempt
+validity 0.9583), left out of the 99 usable LLM-arm runs and reported here for
+completeness. Its two attempts cost 82.90 and 229.27 USD respectively --- the
+same cell, the same seed, a $\approx 2.8\times$ spread --- which is the hosted
+proposer's nondeterminism at work (one model call was replaced by the
+deterministic fallback in each attempt, and the remaining 23 proposals were
+re-sampled), not a version or configuration effect.
 
 \bibliographystyle{plainnat}
 \let\origthebibliography\thebibliography
