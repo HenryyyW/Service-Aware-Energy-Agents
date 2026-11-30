@@ -237,7 +237,16 @@ export interface WebSocketConnectionState {
   lastMessageTime: number | null;
   stale: boolean;
   reconnectAttempts: number;
+  /** True once a socket has been established at least once in this session.
+   *  The stale banner only reacts to a connection that was actually live —
+   *  a socket that never opened is a "no live data" case, not a drop. */
+  hasConnected: boolean;
 }
+
+/** Freshness thresholds for the live-data banner (Stage 1 content spec §1.2):
+ *  below 60 s the data is considered live; above 120 s it is paused. */
+export const STALE_WARNING_MS = 60_000;
+export const STALE_BANNER_MS = 120_000;
 
 // WebSocket connection manager
 export class WebSocketManager {
@@ -252,12 +261,15 @@ export class WebSocketManager {
     lastMessageTime: null,
     stale: false,
     reconnectAttempts: 0,
+    hasConnected: false,
   };
   private stateListeners: Set<(state: WebSocketConnectionState) => void> = new Set();
   private staleCheckInterval: number | null = null;
-  private readonly STALE_THRESHOLD = 5000; // 5 seconds
+  private currentRunId: string | undefined;
+  private readonly STALE_THRESHOLD = STALE_BANNER_MS;
 
   connect(runId?: string): Promise<void> {
+    this.currentRunId = runId;
     return new Promise((resolve, reject) => {
       const url = runId
         ? `${WS_BASE_URL}/ws/simulation/${runId}`
@@ -272,6 +284,7 @@ export class WebSocketManager {
           isConnected: true,
           isReconnecting: false,
           reconnectAttempts: 0,
+          hasConnected: true,
         });
         this.startStaleCheck();
         resolve();
@@ -340,12 +353,43 @@ export class WebSocketManager {
       });
       const delay = this.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1);
       devLog(`Reconnecting in ${delay}ms (attempt ${this.reconnectAttempts})`);
-      setTimeout(() => this.connect(runId), delay);
+      setTimeout(() => this.connect(runId ?? this.currentRunId).catch(() => {}), delay);
     } else {
       this.updateConnectionState({
         isReconnecting: false,
       });
     }
+  }
+
+  /**
+   * Re-open the socket without reloading the page.
+   *
+   * The stale banner used to call `window.location.reload()`, which threw the
+   * operator out of the page and lost their filters; reconnecting in place
+   * keeps the view, the filters and the scroll position.
+   */
+  reconnect(): void {
+    const runId = this.currentRunId;
+    this.reconnectAttempts = 0;
+    this.updateConnectionState({
+      isReconnecting: true,
+      reconnectAttempts: 0,
+      stale: false,
+    });
+    if (this.ws) {
+      // Drop the close handler first: the manual reconnect owns the retry.
+      this.ws.onclose = null;
+      this.ws.onerror = null;
+      try {
+        this.ws.close();
+      } catch {
+        /* the socket was already gone */
+      }
+      this.ws = null;
+    }
+    this.connect(runId).catch((error) => {
+      devError('WebSocket reconnect failed:', error);
+    });
   }
 
   private dispatchMessage(type: string, payload: any, meta?: WebSocketMessage['meta']) {
@@ -394,18 +438,28 @@ export class WebSocketManager {
   disconnect() {
     this.stopStaleCheck();
     if (this.ws) {
-      this.ws.close();
+      this.ws.onclose = null;
+      this.ws.onerror = null;
+      try {
+        this.ws.close();
+      } catch {
+        /* the socket was already gone */
+      }
       this.ws = null;
     }
     this.messageHandlers.clear();
-    this.stateListeners.clear();
+    // The state listeners are told FIRST: clearing them before the update
+    // meant that a page which disconnected the socket never learned that the
+    // live data had stopped.
     this.updateConnectionState({
       isConnected: false,
       isReconnecting: false,
       lastMessageTime: null,
       stale: false,
       reconnectAttempts: 0,
+      hasConnected: false,
     });
+    this.currentRunId = undefined;
   }
 
   getConnectionState(): WebSocketConnectionState {

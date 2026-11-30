@@ -1,5 +1,7 @@
 import { Search, Play, Pause, StopCircle, RefreshCw, Eye, Settings } from '../utils/lucide'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { PreviewDataBanner } from '../components/ui/AsyncStates'
+import { NO_RECORD, formatCost } from '../utils/format'
 import './Experiments.css'
 
 interface Experiment {
@@ -10,24 +12,49 @@ interface Experiment {
   regime: string
   seed: number
   status: string
-  cost: number
-  progress: number
+  /** `undefined` when the record does not carry a cost — never 0. */
+  cost?: number
+  progress?: number
   startedAt: string
   duration?: string
 }
 
-// Dev-only mock data - replaced by real API data in production
+/**
+ * Experiments (preview view).
+ *
+ * The rows below are SAMPLE RECORDS used for layout review only; they are
+ * never presented as live records. The page shows the canonical preview
+ * banner whenever (and only whenever) those samples are on screen
+ * (Stage 1 content spec §1.2). In a production build there are no samples,
+ * so the page shows its empty state instead.
+ */
 const mockExperiments: Experiment[] = import.meta.env.DEV ? [
   { id: '1', runId: 'scenario_a_rule_based_42', scenario: 'Scenario A', controller: 'rule_based', regime: 'pool_tou', seed: 42, status: 'completed', cost: 1245.50, progress: 100, startedAt: '2026-10-30T10:00:00', duration: '45 min' },
   { id: '2', runId: 'scenario_a_mpc_42', scenario: 'Scenario A', controller: 'mpc', regime: 'pool_tou', seed: 42, status: 'completed', cost: 1180.30, progress: 100, startedAt: '2026-10-30T11:00:00', duration: '52 min' },
-  { id: '3', runId: 'scenario_a_llm_agent_42', scenario: 'Scenario A', controller: 'llm_agent', regime: 'pool_tou', seed: 42, status: 'running', cost: 0, progress: 45, startedAt: '2026-10-30T12:00:00' },
+  { id: '3', runId: 'scenario_a_llm_agent_42', scenario: 'Scenario A', controller: 'llm_agent', regime: 'pool_tou', seed: 42, status: 'running', cost: undefined, progress: 45, startedAt: '2026-10-30T12:00:00' },
   { id: '4', runId: 'scenario_b_rule_based_42', scenario: 'Scenario B', controller: 'rule_based', regime: 'lmp', seed: 42, status: 'completed', cost: 2150.75, progress: 100, startedAt: '2026-10-29T10:00:00', duration: '38 min' },
   { id: '5', runId: 'scenario_e_multi_agent_42', scenario: 'Scenario E', controller: 'multi_agent', regime: 'p2p', seed: 42, status: 'completed', cost: 980.20, progress: 100, startedAt: '2026-10-28T15:00:00', duration: '67 min' },
 ] : []
 
-const controllers = import.meta.env.DEV ? ['rule_based', 'mpc', 'llm_agent', 'llm_agent_verified', 'centralized', 'multi_agent'] : []
-const scenarios = import.meta.env.DEV ? ['Scenario A', 'Scenario B', 'Scenario C', 'Scenario D', 'Scenario E'] : []
-const regimes = import.meta.env.DEV ? ['pool_tou', 'lmp', 'p2p'] : []
+const getStatusBadge = (status: string) => {
+  switch (status) {
+    case 'completed': return 'badge-energy'
+    case 'running': return 'badge-sun'
+    case 'pending': return 'badge-grid'
+    case 'failed': return 'badge-violation'
+    default: return 'badge-grid'
+  }
+}
+
+const getStatusIcon = (status: string) => {
+  switch (status) {
+    case 'completed': return '✓'
+    case 'running': return '⟳'
+    case 'pending': return '○'
+    case 'failed': return '✕'
+    default: return '○'
+  }
+}
 
 export default function Experiments() {
   const [searchTerm, setSearchTerm] = useState('')
@@ -35,6 +62,21 @@ export default function Experiments() {
   const [controllerFilter, setControllerFilter] = useState('all')
   const [scenarioFilter, setScenarioFilter] = useState('all')
   const [regimeFilter, setRegimeFilter] = useState('all')
+
+  // The filter options are derived from the records that are on screen, so
+  // they can never offer a value that does not exist in the data.
+  const controllers = useMemo(
+    () => [...new Set(mockExperiments.map((exp) => exp.controller))],
+    [],
+  )
+  const scenarios = useMemo(
+    () => [...new Set(mockExperiments.map((exp) => exp.scenario))],
+    [],
+  )
+  const regimes = useMemo(
+    () => [...new Set(mockExperiments.map((exp) => exp.regime))],
+    [],
+  )
 
   const filteredExperiments = mockExperiments.filter(exp => {
     const matchesSearch = exp.runId.toLowerCase().includes(searchTerm.toLowerCase())
@@ -44,26 +86,6 @@ export default function Experiments() {
     const matchesRegime = regimeFilter === 'all' || exp.regime === regimeFilter
     return matchesSearch && matchesStatus && matchesController && matchesScenario && matchesRegime
   })
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'completed': return 'badge-success'
-      case 'running': return 'badge-info'
-      case 'pending': return 'badge-warning'
-      case 'failed': return 'badge-danger'
-      default: return 'badge-info'
-    }
-  }
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case 'completed': return '✓'
-      case 'running': return '⟳'
-      case 'pending': return '○'
-      case 'failed': return '✕'
-      default: return '?'
-    }
-  }
 
   const isPreview = mockExperiments.length > 0;
   return (
@@ -76,19 +98,15 @@ export default function Experiments() {
       </div>
 
       {isPreview && (
-        <div className="p-3 bg-sun/10 border border-sun/30 text-sun rounded-lg mt-3" role="note">
-          <p className="text-caption font-medium">
-            Preview data — this page shows sample runs in development mode only.
-            It is not wired to live experiment records yet; use the scenario
-            pages to start and inspect real runs.
-          </p>
-        </div>
+        <PreviewDataBanner className="mt-3">
+          Use the Run Center and Strategy Comparison pages for live records.
+        </PreviewDataBanner>
       )}
       {!isPreview && (
         <div className="p-3 bg-surface/30 border border-border/30 rounded-lg mt-3" role="note">
           <p className="text-caption text-text-muted">
             No experiment records are wired to this view yet. Run a scenario and
-            its runs appear on the scenario detail page.
+            its runs appear on the Run Center page.
           </p>
         </div>
       )}
@@ -155,18 +173,24 @@ export default function Experiments() {
                     <td>{exp.seed}</td>
                     <td>
                       <span className={`badge ${getStatusBadge(exp.status)}`}>
-                        {getStatusIcon(exp.status)} {exp.status}
+                        <span aria-hidden="true">{getStatusIcon(exp.status)}</span> {exp.status}
                       </span>
                     </td>
                     <td>
-                      <div className="progress-bar">
-                        <div className="progress-fill" style={{ width: `${exp.progress}%` }}></div>
-                      </div>
-                      <span className="text-sm">{exp.progress}%</span>
+                      {exp.progress === undefined ? (
+                        <span className="text-text-muted">{NO_RECORD}</span>
+                      ) : (
+                        <>
+                          <div className="progress-bar">
+                            <div className="progress-fill" style={{ width: `${exp.progress}%` }}></div>
+                          </div>
+                          <span className="text-sm">{exp.progress}%</span>
+                        </>
+                      )}
                     </td>
-                    <td>${exp.cost.toFixed(2)}</td>
+                    <td>{formatCost(exp.cost)}</td>
                     <td>{exp.startedAt}</td>
-                    <td>{exp.duration || '-'}</td>
+                    <td>{exp.duration || NO_RECORD}</td>
                     <td>
                       <div className="action-buttons">
                         <button className="btn-icon" title="View Details"><Eye size={16} /></button>
