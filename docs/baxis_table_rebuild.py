@@ -29,6 +29,7 @@ Statistics protocol identical to docs/d_table_rebuild.py (paper protocol).
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import math
@@ -198,10 +199,16 @@ def traj_hash(scenario: str, controller: str, seed: int, leg: str) -> Optional[s
         / f"{scenario}_{controller}_{seed}"
         / "trajectories.jsonl"
     )
+    # The trajectory may be stored gzip-compressed (lossless); the hash is
+    # taken over the decompressed steps so it stays comparable.
+    gz = p.with_name(p.name + ".gz")
+    if not p.is_file() and gz.is_file():
+        p = gz
     if not p.is_file():
         return None
     h = hashlib.sha256()
-    with p.open() as fh:
+    opener = gzip.open if p.suffix == ".gz" else open
+    with opener(p, "rt") as fh:
         for line in fh:
             step = json.loads(line)
             acts = sorted(

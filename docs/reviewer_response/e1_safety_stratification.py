@@ -26,6 +26,7 @@ e1_safety_stratification.md.
 from __future__ import annotations
 
 import csv
+import gzip
 import json
 import re
 from pathlib import Path
@@ -112,8 +113,12 @@ def scan_trajectories(cell_dir: Path, ratings: Dict[str, float]) -> dict:
     }
     tj = cell_dir / "trajectories.jsonl"
     if not tj.is_file():
+        # The trajectory may be stored gzip-compressed (lossless).
+        tj = cell_dir / "trajectories.jsonl.gz"
+    if not tj.is_file():
         return out
-    with tj.open() as f:
+    opener = gzip.open if tj.suffix == ".gz" else open
+    with opener(tj, "rt") as f:
         for line in f:
             rec = json.loads(line)
             out["steps"] += 1
