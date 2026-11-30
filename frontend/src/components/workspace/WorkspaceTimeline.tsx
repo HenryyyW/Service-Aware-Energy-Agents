@@ -216,7 +216,7 @@ export function WorkspaceTimeline({ featureFlags = { timelineRich: false } }: Wo
           <span className="w-px h-4 bg-border/30 mx-2" />
           <span className="text-caption text-text-muted">
             {selectedTimestep !== null 
-              ? `${t('common.timestep')}: ${selectedTimestep}` 
+              ? `${t('timeline.timestep')}: ${selectedTimestep}` 
               : t('timeline.selectTimestep')}
           </span>
         </div>
@@ -329,7 +329,7 @@ function TimestepGroup({ timestep, entries, isSelected, isExpanded, onSelect, fe
       >
         <div className="flex items-center gap-3">
           <span className={clsx('font-mono text-data w-16', isSelected ? 'text-sun' : 'text-text')}>
-            {t('common.timestep')} {timestep}
+            {t('timeline.timestep')} {timestep}
           </span>
           <span className="text-caption text-text-muted">
             {entries.length} {t('timeline.actions')}

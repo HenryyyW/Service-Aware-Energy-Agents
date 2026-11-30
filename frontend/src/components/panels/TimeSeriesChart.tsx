@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import Plot from 'react-plotly.js';
+import { getToken, ScalarKey } from '../../styles/palette';
 
 interface TimeSeriesChartProps {
   data: Record<string, any>[];
@@ -7,25 +8,32 @@ interface TimeSeriesChartProps {
   height?: number;
   showLegend?: boolean;
   xAxisKey?: string;
+  theme?: 'dark' | 'ge' | 'schneider';
 }
 
-const metricColors: Record<string, string> = {
-  net_electricity_consumption: '#F43F5E',
-  solar_generation: '#00C0EF',
-  electrical_storage_soc: '#8B5CF6',
-  battery_power_kw: '#10B981',
-  ev_charge_kw: '#06B6D4',
-  flexible_load_kw: '#F97316',
-  indoor_temperature: '#22D3EE',
-  cooling_demand: '#06B6D4',
-  heating_demand: '#F43F5E',
-  capacity_factor: '#00C0EF',
-  available_capacity_kwh: '#8B5CF6',
-  connected_electric_vehicle_at_charger_soc: '#8B5CF6',
-  departure_time: '#06B6D4',
-  target_soc: '#06B6D4',
-  deadline: '#22D3EE',
-  status: '#22D3EE',
+/**
+ * Series colours read from the single source of truth (src/styles/palette.ts).
+ * Every metric maps to a palette token; `#F97316` flex load is preserved via
+ * `assetFlex` (warm family) per PDL §2.4. Metrics without a dedicated asset
+ * token fall back to the nearest domain token so no hard-coded hex remains.
+ */
+const metricToToken: Record<string, ScalarKey> = {
+  net_electricity_consumption: 'assetLoad',
+  solar_generation: 'assetPv',
+  electrical_storage_soc: 'assetBattery',
+  battery_power_kw: 'assetBattery',
+  ev_charge_kw: 'assetEv',
+  flexible_load_kw: 'assetFlex', // #F97316 preserved — warm flex family
+  indoor_temperature: 'assetEv', // comfort-adjacent cyan
+  cooling_demand: 'assetEv',
+  heating_demand: 'assetLoad', // warm
+  capacity_factor: 'assetPv',
+  available_capacity_kwh: 'assetBattery',
+  connected_electric_vehicle_at_charger_soc: 'assetEv',
+  departure_time: 'assetEv',
+  target_soc: 'assetEv',
+  deadline: 'assetGrid',
+  status: 'assetGrid',
 };
 
 const metricNames: Record<string, string> = {
@@ -47,67 +55,83 @@ const metricNames: Record<string, string> = {
   status: 'Status',
 };
 
-export function TimeSeriesChart({
-  data,
-  metrics,
-  height = 200,
-  showLegend = true,
-  xAxisKey = 'timestep'
-}: TimeSeriesChartProps) {
-  const plotRef = useRef<any>(null);
-
-  const layout = useMemo(() => ({
-    margin: { t: 10, r: 10, b: 40, l: 50 },
-    paper_bgcolor: 'rgba(0,0,0,0)',
-    plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { family: 'IBM Plex Sans, sans-serif', color: '#E8EBF0', size: 11 },
+/** Plotly layout colours that follow the theme (fixes the dark-leak on light). */
+function plotlyLayoutColors(theme: 'dark' | 'ge' | 'schneider') {
+  const dark = theme === 'dark';
+  return {
+    font: {
+      family: 'IBM Plex Sans, sans-serif',
+      color: dark ? '#E8EBF0' : '#212121',
+      size: 11,
+    },
     xaxis: {
       title: 'Timestep',
-      gridcolor: 'rgba(255,255,255,0.05)',
-      zerolinecolor: 'rgba(255,255,255,0.1)',
+      gridcolor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
+      zerolinecolor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
       showgrid: true,
       tickfont: { size: 10 },
     },
     yaxis: {
       title: 'Value',
-      gridcolor: 'rgba(255,255,255,0.05)',
-      zerolinecolor: 'rgba(255,255,255,0.1)',
+      gridcolor: dark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)',
+      zerolinecolor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
       showgrid: true,
       tickfont: { size: 10 },
     },
-    showlegend: showLegend,
     legend: {
       orientation: 'h',
       y: -0.25,
       x: 0,
       font: { size: 10 },
-      bgcolor: 'rgba(17,24,39,0.8)',
-      bordercolor: 'rgba(255,255,255,0.1)',
+      bgcolor: dark ? 'rgba(17,24,39,0.8)' : 'rgba(255,255,255,0.8)',
+      bordercolor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
       borderwidth: 1,
     },
-    hovermode: 'x unified',
     hoverlabel: {
-      bgcolor: 'rgba(17,24,39,0.95)',
-      bordercolor: 'rgba(255,255,255,0.1)',
+      bgcolor: dark ? 'rgba(17,24,39,0.95)' : 'rgba(255,255,255,0.95)',
+      bordercolor: dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
       font: { family: 'IBM Plex Sans, sans-serif', size: 11 },
     },
-    dragmode: 'zoom',
-    uirevision: 'true',
-  }), [showLegend]);
+  };
+}
+
+export function TimeSeriesChart({
+  data,
+  metrics,
+  height = 200,
+  showLegend = true,
+  xAxisKey = 'timestep',
+  theme = 'dark',
+}: TimeSeriesChartProps) {
+  const plotRef = useRef<any>(null);
+
+  const layout = useMemo(
+    () => ({
+      margin: { t: 10, r: 10, b: 40, l: 50 },
+      paper_bgcolor: 'rgba(0,0,0,0)',
+      plot_bgcolor: 'rgba(0,0,0,0)',
+      uirevision: 'true',
+      ...plotlyLayoutColors(theme),
+      showlegend: showLegend,
+      dragmode: 'zoom',
+    }),
+    [showLegend, theme],
+  );
 
   const traces = useMemo(() => {
     if (!data.length || !metrics.length) return [];
 
     return metrics.map((metric, index) => {
-      const values = data.map(d => d[metric]);
-      const hasValidData = values.some(v => v !== undefined && v !== null);
+      const values = data.map((d) => d[metric]);
+      const hasValidData = values.some((v) => v !== undefined && v !== null);
 
       if (!hasValidData) return null;
 
-      const color = metricColors[metric] || `hsl(${(index * 137) % 360}, 70%, 50%)`;
+      const token = metricToToken[metric];
+      const color = token ? getToken(theme, token) : `hsl(${(index * 137) % 360}, 70%, 50%)`;
 
       return {
-        x: data.map(d => d[xAxisKey]),
+        x: data.map((d) => d[xAxisKey]),
         y: values,
         name: metricNames[metric] || metric,
         type: 'scatter',
@@ -123,13 +147,16 @@ export function TimeSeriesChart({
         showlegend: showLegend,
       };
     }).filter(Boolean);
-  }, [data, metrics, xAxisKey, showLegend]);
+  }, [data, metrics, xAxisKey, showLegend, theme]);
 
-  const config = useMemo(() => ({
-    displayModeBar: false,
-    responsive: true,
-    staticPlot: false,
-  }), []);
+  const config = useMemo(
+    () => ({
+      displayModeBar: false,
+      responsive: true,
+      staticPlot: false,
+    }),
+    [],
+  );
 
   return (
     <div className="w-full" style={{ height }}>

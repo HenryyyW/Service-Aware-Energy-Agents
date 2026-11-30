@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { ScenarioConfig } from '../api/types';
@@ -44,6 +44,28 @@ export function ScenarioDetailPage() {
   } | null>(null);
   const [maxSteps, setMaxSteps] = useState(24);
   const [seed, setSeed] = useState(42);
+
+  // The status region is the focus target after a run is started (§4.3 step
+  // 3): the "Run simulation" button is unmounted when the run exists, so
+  // without this the focus would fall back to <body>.
+  const statusRef = useRef<HTMLDivElement>(null);
+  const runId = run?.run_id;
+
+  useEffect(() => {
+    if (!runId) return;
+    statusRef.current?.focus();
+  }, [runId]);
+
+  /** The lifecycle sentence the status region announces (§4.3 step 3). */
+  const announcement = !run
+    ? ''
+    : run.status === 'completed'
+      ? 'Run completed'
+      : run.status === 'failed'
+        ? 'Run failed'
+        : run.status === 'cancelled'
+          ? 'Run cancelled'
+          : 'Run started';
 
   const load = useCallback(async () => {
     if (!scenarioId) return;
@@ -293,7 +315,16 @@ export function ScenarioDetailPage() {
       )}
 
       {run && status && (
-        <div className="p-3 bg-surface/30 border border-border/30 rounded-lg">
+        <div
+          ref={statusRef}
+          tabIndex={-1}
+          role="status"
+          aria-live="polite"
+          className="p-3 bg-surface/30 border border-border/30 rounded-lg"
+        >
+          {/* The lifecycle sentence is read out with the visible status; the
+              region itself is the focus target after the run starts. */}
+          <span className="sr-only">{announcement}. </span>
           <p className="text-caption font-medium text-text flex items-center gap-1">
             <span aria-hidden="true">{status.glyph}</span>
             {status.label}
@@ -386,7 +417,9 @@ export function ScenarioDetailPage() {
         </div>
       )}
       {error && !run && (
-        <p className="text-caption text-violation">{error}</p>
+        <p role="alert" tabIndex={-1} className="text-caption text-violation">
+          {error}
+        </p>
       )}
     </div>
   );

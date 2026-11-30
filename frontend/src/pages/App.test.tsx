@@ -29,7 +29,20 @@ vi.mock('../api/client', () => ({
     downloadReport: vi.fn(),
     compareRuns: vi.fn(),
   },
-  wsManager: {},
+  wsManager: {
+    connect: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn(),
+    reconnect: vi.fn(),
+    onConnectionStateChange: vi.fn(() => () => {}),
+    getConnectionState: vi.fn(() => ({
+      isConnected: false,
+      isReconnecting: false,
+      lastMessageTime: null,
+      stale: false,
+      reconnectAttempts: 0,
+      hasConnected: false,
+    })),
+  },
 }))
 
 const mockApi = vi.mocked(api)
@@ -114,6 +127,6 @@ describe('frontend routes', () => {
       start_time: new Date().toISOString(),
     })
     renderApp('/runs/run_123/report')
-    expect(await screen.findByText('Simulation Report')).toBeInTheDocument()
+    expect(await screen.findByText('Simulation report')).toBeInTheDocument()
   })
 })
