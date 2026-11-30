@@ -1,0 +1,314 @@
+{
+ "detection::llm_agent": {
+  "n_cells": 15,
+  "metrics": {
+   "total_cost": {
+    "median": 417.2824204242381,
+    "min": 331.32692588234784,
+    "max": 418.7090675503168,
+    "n": 15
+   },
+   "ev_completion_rate": {
+    "median": 1.0,
+    "min": 0.14285714285714285,
+    "max": 1.0,
+    "n": 15
+   },
+   "voltage_violations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "task_success_rate": {
+    "median": 1.0,
+    "min": 1.0,
+    "max": 1.0,
+    "n": 15
+   },
+   "first_attempt_validity": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "repair_iterations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "llm_calls": {
+    "median": 24.0,
+    "min": 24.0,
+    "max": 24.0,
+    "n": 15
+   },
+   "llm_fallback_steps": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "fallback_step_share": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "unrepaired_violations": {
+    "median": 240.0,
+    "min": 240.0,
+    "max": 312.0,
+    "n": 15
+   },
+   "backend_errors": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "parse_failures": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   }
+  },
+  "fail_safe_cells": 0
+ },
+ "detection::llm_agent_verified": {
+  "n_cells": 15,
+  "metrics": {
+   "total_cost": {
+    "median": 165.14783904105425,
+    "min": 120.28054733665323,
+    "max": 172.65824444681408,
+    "n": 15
+   },
+   "ev_completion_rate": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "voltage_violations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "task_success_rate": {
+    "median": 1.0,
+    "min": 1.0,
+    "max": 1.0,
+    "n": 15
+   },
+   "first_attempt_validity": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "repair_iterations": {
+    "median": 48.0,
+    "min": 48.0,
+    "max": 48.0,
+    "n": 15
+   },
+   "llm_calls": {
+    "median": 48.0,
+    "min": 48.0,
+    "max": 48.0,
+    "n": 15
+   },
+   "llm_fallback_steps": {
+    "median": 24.0,
+    "min": 24.0,
+    "max": 24.0,
+    "n": 15
+   },
+   "fallback_step_share": {
+    "median": 1.0,
+    "min": 1.0,
+    "max": 1.0,
+    "n": 15
+   },
+   "unrepaired_violations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "backend_errors": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "parse_failures": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   }
+  },
+  "fail_safe_cells": 15
+ },
+ "recovery::llm_agent": {
+  "n_cells": 15,
+  "metrics": {
+   "total_cost": {
+    "median": 417.3311164179597,
+    "min": 317.2072271075894,
+    "max": 418.66194976688956,
+    "n": 15
+   },
+   "ev_completion_rate": {
+    "median": 1.0,
+    "min": 0.14285714285714285,
+    "max": 1.0,
+    "n": 15
+   },
+   "voltage_violations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "task_success_rate": {
+    "median": 1.0,
+    "min": 1.0,
+    "max": 1.0,
+    "n": 15
+   },
+   "first_attempt_validity": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "repair_iterations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "llm_calls": {
+    "median": 24.0,
+    "min": 24.0,
+    "max": 24.0,
+    "n": 15
+   },
+   "llm_fallback_steps": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "fallback_step_share": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "unrepaired_violations": {
+    "median": 240.0,
+    "min": 240.0,
+    "max": 312.0,
+    "n": 15
+   },
+   "backend_errors": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "parse_failures": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   }
+  },
+  "fail_safe_cells": 0
+ },
+ "recovery::llm_agent_verified": {
+  "n_cells": 15,
+  "metrics": {
+   "total_cost": {
+    "median": 417.85042901385714,
+    "min": 325.93045313544553,
+    "max": 421.17157626390457,
+    "n": 15
+   },
+   "ev_completion_rate": {
+    "median": 1.0,
+    "min": 0.14285714285714285,
+    "max": 1.0,
+    "n": 15
+   },
+   "voltage_violations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "task_success_rate": {
+    "median": 1.0,
+    "min": 1.0,
+    "max": 1.0,
+    "n": 15
+   },
+   "first_attempt_validity": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "repair_iterations": {
+    "median": 24.0,
+    "min": 24.0,
+    "max": 24.0,
+    "n": 15
+   },
+   "llm_calls": {
+    "median": 48.0,
+    "min": 48.0,
+    "max": 48.0,
+    "n": 15
+   },
+   "llm_fallback_steps": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "fallback_step_share": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "unrepaired_violations": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "backend_errors": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   },
+   "parse_failures": {
+    "median": 0.0,
+    "min": 0.0,
+    "max": 0.0,
+    "n": 15
+   }
+  },
+  "fail_safe_cells": 0
+ }
+}
