@@ -11,10 +11,17 @@ export {
   EmptyState, 
   ErrorState, 
   SuccessState, 
-  AsyncWrapper, 
+  AsyncWrapper,
+  AsyncRegion,
+  LoadingState,
+  SlowState,
+  InlineErrorNotice,
+  PreviewDataBanner,
   type AsyncStatus,
-  type AsyncStateConfig 
+  type AsyncRegionProps,
+  type ErrorCopy
 } from './AsyncStates';
+export { ASYNC_COPY, SLOW_AFTER_MS } from './asyncCopy';
 export { 
   StaleDataBanner, 
   InlineStaleIndicator, 

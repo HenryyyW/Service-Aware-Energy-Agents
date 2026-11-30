@@ -86,27 +86,6 @@ export function StrategyComparison({ config, strategyData, violations, effective
 
   return (
     <div className="flex flex-col h-full">
-      {/* Header */}
-      <div className="p-4 border-b border-border/30 bg-surface/50">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="font-display font-semibold text-heading-1 text-text">Strategy Comparison</h1>
-            <p className="text-caption text-text-muted">
-              Same community config, four strategies side by side
-            </p>
-            {effectiveTimestepMinutes !== undefined &&
-              effectiveTimestepMinutes !== (config.timestep_minutes ?? 15) && (
-                <p className="text-caption text-violation mt-1">
-                  Dataset resolution {effectiveTimestepMinutes} min{' '}
-                  {config.timestep_minutes !== undefined &&
-                    config.timestep_minutes !== effectiveTimestepMinutes &&
-                    `(configured ${config.timestep_minutes} min)`}
-                </p>
-              )}
-          </div>
-        </div>
-      </div>
-
       {/* Four strategy panels */}
       <div className="flex-1 overflow-auto p-4">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 min-h-[600px]">
@@ -139,11 +118,14 @@ export function StrategyComparison({ config, strategyData, violations, effective
         </div>
       </div>
 
-      {/* Shared time scrubber */}
+      {/* Shared time scrubber — arrow keys, Home/End and PageUp/PageDown come
+          from the native range input; the current step is announced. */}
       <div className="border-t border-border/30 bg-surface/50 p-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-caption text-text-muted">Time Scrubber (shared across all strategies)</span>
-          <span className="text-[10px] text-text-muted">
+          <label htmlFor="strategy-scrubber" className="text-caption text-text-muted">
+            Time scrubber (shared across all strategies)
+          </label>
+          <span className="text-[10px] text-text-muted" aria-live="polite">
             {currentTimestep} / {maxTimestep}
           </span>
         </div>
@@ -153,12 +135,14 @@ export function StrategyComparison({ config, strategyData, violations, effective
             style={{ left: `${(currentTimestep / maxTimestep) * 100}%` }}
           />
           <input
+            id="strategy-scrubber"
             type="range"
             min="0"
             max={maxTimestep}
             step="1"
             value={currentTimestep}
             onChange={(e) => handleTimeChange(Number(e.target.value))}
+            aria-label={`Comparison timestep ${currentTimestep} of ${maxTimestep}`}
             className="w-full h-2 bg-surface rounded-lg accent-sun"
           />
         </div>

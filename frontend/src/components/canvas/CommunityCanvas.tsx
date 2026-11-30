@@ -745,8 +745,10 @@ export function CommunityCanvas(_props: CommunityCanvasProps) {
             />
           </div>
 
-          {/* Table view toggle */}
-          <div className="absolute bottom-2 left-2 right-2 p-2 bg-white/90 backdrop-blur rounded-lg border border-border/30 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 z-50">
+          {/* Table view toggle — the surface follows the theme, otherwise the
+              light-theme white keeps the dark theme's muted text on a light
+              plate (a colour-contrast violation). */}
+          <div className="absolute bottom-2 left-2 right-2 p-2 bg-surface/90 backdrop-blur rounded-lg border border-border/30 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 z-50">
             <span className="text-[10px] text-text-muted font-medium sm:mr-2">View:</span>
             <div className="flex gap-1 w-full sm:w-auto justify-center sm:justify-start">
               <Button
@@ -773,7 +775,7 @@ export function CommunityCanvas(_props: CommunityCanvasProps) {
           </div>
 
           {/* Time player (playback controls) */}
-          <div className="absolute bottom-2 left-2 right-2 p-2 bg-white/90 backdrop-blur rounded-lg border border-border/30 flex flex-col items-center gap-2 z-50">
+          <div className="absolute bottom-2 left-2 right-2 p-2 bg-surface/90 backdrop-blur rounded-lg border border-border/30 flex flex-col items-center gap-2 z-50">
             <TimePlayer />
           </div>
 

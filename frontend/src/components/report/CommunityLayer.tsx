@@ -7,7 +7,7 @@ interface CommunityLayerProps {
 }
 
 export function CommunityLayer({ report }: CommunityLayerProps) {
-  const { t } = useTranslation('report');
+  const { t } = useTranslation(['report', 'common']);
 
   const kpis = report.kpi_blocks;
   const energy = kpis.energy || {};
@@ -50,7 +50,7 @@ export function CommunityLayer({ report }: CommunityLayerProps) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHeaderCell>{t('common.action.view')}</TableHeaderCell>
+                <TableHeaderCell>{t('common:action.view')}</TableHeaderCell>
                 <TableHeaderCell className="text-right">Value</TableHeaderCell>
               </TableRow>
             </TableHeader>

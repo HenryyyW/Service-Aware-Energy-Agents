@@ -59,8 +59,8 @@
 }
 
 .nav-link.active {
-  background-color: var(--primary-color);
-  color: white;
+  background-color: var(--color-primary);
+  color: var(--color-text-inverse);
 }
 
 .nav-link svg {
