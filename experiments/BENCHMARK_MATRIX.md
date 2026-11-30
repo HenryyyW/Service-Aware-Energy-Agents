@@ -7,9 +7,12 @@
 
 ## 0. Legs of record (CityLearn v3.8.1, commit `f1434b2c`)
 
-Pinned version: `citylearn==3.0.2` remains the default profile, with
-`citylearn==3.8.1` as the gated CI profile (`ci.yml` job "Python tests
-(citylearn 3.8.1)"); a paired 62-cell audit found a maximum relative cost
+Pinned version: **`citylearn==3.8.1` is the default profile** (exact pin in
+`pyproject.toml:15`, locked in `uv.lock:775`, and the default CI job "Python
+tests (citylearn 3.8.1)"); **`citylearn==3.0.2` is retained as the gated
+legacy-profile CI job** ("Python tests (citylearn 3.0.2 legacy profile)") so
+the paper's v3.0.2 history stays reproducible. A paired 62-cell audit found a
+maximum relative cost
 difference of 1.58e-5% between the two versions, so the deterministic results
 are version-stable within that bound.
 

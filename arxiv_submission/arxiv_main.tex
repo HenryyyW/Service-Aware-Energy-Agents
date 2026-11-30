@@ -695,7 +695,7 @@ identical under bilateral clearing for every controller (250/250 paired
 per-step action hashes equal --- the P2P market type does not change the
 tariff series the controllers condition on), and trades clear in every run
 (community volume 53.15--181.63 kWh, mean 86.39 over all 250 P2P cells,
-zero zero-volume runs; per-scenario means 80.77/72.37/117.93/80.77/80.08 USD
+zero zero-volume runs; per-scenario means 80.77/72.37/117.93/80.77/80.08 kWh
 for A--E, scenario C the net exporter with the largest volumes). The
 community aggregate, however, is \emph{not} bit-identical to pool clearing on
 these legs: paired aggregate cost moves in every cell (0/250 identical),
@@ -1060,8 +1060,9 @@ median 95\% CI half-width by a factor of
 [1.350, 2.104], over the 25 scenario $\times$ controller groups of the
 pool-TOU leg). Load/PV traces depend only on (seed, filename)
 (Section~\ref{sec:setup}), so residual CI width reflects controller-level
-nondeterminism only (e.g.\ MPC's between-seed cost spread, $\pm 21.93$ USD in
-scenario A), which we state explicitly rather than present as environment
+nondeterminism only (e.g.\ MPC's between-seed cost spread, standard deviation
+$\pm 21.93$ USD in scenario A; its 95\% CI half-width is $\pm 15.69$ USD),
+which we state explicitly rather than present as environment
 variance.
 
 \textbf{Artifacts.} The CityLearn v3.8.1 legs of record live under
@@ -1081,7 +1082,10 @@ the M2b per-cell list, the reference cells and the Table 7 audit trail are
 version-controlled next to this paper's sources under \texttt{docs/}
 (the per-cell paths are recorded in each cell's manifest; the retired v3.0.2
 provenance is retained as the \texttt{*\_legacy\_3.0.2} files under
-\texttt{docs/});
+\texttt{docs/}), and the LLM-screen analysis reports
+(\texttt{docs/screen\_analysis\_381/}: the final screen report, the per-arm
+summary, the 30-pair repeat analysis and the M2b epoch summary) are archived
+in the repository as well;
 scenario configs, the benchmark matrix definition, and the analysis scripts
 are version-controlled alongside this paper's sources. Install and run
 instructions (dependencies, one-command smoke run, full-matrix
@@ -1104,7 +1108,7 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     \item \textbf{Controller scope}: RL is evaluated per regime with the regime-matching policy; LMP policies are trained separately.
     \item \textbf{LLM proposer}: the screens use a single hosted model (\texttt{poolside/laguna-xs-2.1} on NVIDIA NIM) at temperature 0 on a 24-step horizon; the model and provider are named under the user's approved disclosure and manifests retain full provenance. The M2a null and the M2b results are specific to this model--prompt--horizon combination. The proposer is \emph{not} bit-reproducible end-to-end even at temperature 0 with a fixed seed: identical prompts return byte-identical output (5/5 probe calls), yet the same cell run twice can diverge at a single step (one same-version, same-seed pair differed at exactly step 20 of 24). Clean repeats of one M2a cell cost 65.60/65.63/65.63/85.23 USD ($\approx 30\%$ spread) and the verified arm reached $4.2\times$ once, so every LLM-arm cost is reported as median [min, max] with $n$, the paired repeat design covers 30 base/repeat pairs (cost-ratio median 1.0002 [0.2372, 4.7868]), and no LLM-arm cost claim rests on a single run.
     \item \textbf{Horizon and seeds}: 24-step (one-day) horizons and 3-seed pilots; the pre-registered significance criterion is reserved for the full-length run.
-    \item \textbf{Endpoint degradation}: the NIM free tier rate-limits the upstream provider (HTTP 429, no Retry-After). A first parallel screen attempt was contaminated by it (43 M2a cells with 8--20 of 24 fallback steps each, quarantined with evidence and re-run under a serial, paced runner; the failing retries are excluded from every statistic). On the final serial run one M2a cell (scenario\_d $\times$ llm\_agent $\times$ seed 123) exhausted two attempts and is quarantined; all 60 M2b cells carry zero backend errors. Fallback steps caused by a 429 are contamination, not proposer behaviour; the spread quoted in the previous item is the proposer's own nondeterminism, not the rate limit.
+    \item \textbf{Endpoint degradation}: the NIM free tier rate-limits the upstream provider (HTTP 429, no Retry-After). A first parallel screen attempt was contaminated by it: 43 M2a cells, 663 backend errors in total, 8--20 of 24 fallback steps per cell; those per-cell artifacts are shipped in the quarantine directory (\texttt{paper\_artifacts\_381/m2a\_contaminated\_429/}, one subdirectory per scenario) and are re-run under a serial, paced runner. The serial runner's own contamination gate then quarantined a further 21 cells (1--2 fallback steps each, one backend error each), which are likewise shipped and excluded from every statistic. On the final serial run one M2a cell (scenario\_d $\times$ llm\_agent $\times$ seed 123) exhausted two attempts and is quarantined; all 60 M2b cells carry zero backend errors. Fallback steps caused by a 429 are contamination, not proposer behaviour; the spread quoted in the previous item is the proposer's own nondeterminism, not the rate limit.
     \item \textbf{Gini measurement gap}: the fairness coefficient does not reflect settlement redistribution; inequality claims are deferred until a settlement-aware metric exists.
     \item \textbf{Synthetic weather file (authoring acceptance)}: the weather
     item of the authoring corpus (c07) passes because a Singapore weather

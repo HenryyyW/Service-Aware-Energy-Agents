@@ -51,9 +51,9 @@ retired CityLearn v3.0.2 record (125-run matrix + 50-run ablation, the
 `docs/reviewer_response/LEGACY_NOTE.md`.
 
 ## Paper Stats
-- Runs of record: 750 deterministic (3 regimes x 250) + 150 scenario-D re-run + 180-cell paired screen + 60 hostile-proposer cells, on commit `f1434b2c`, `git_dirty: false`, 0 failed runs
+- Runs of record: 750 deterministic (3 regimes x 250) + 150 scenario-D re-run + 50 fallback-mode ablation + 180-cell paired screen + 60 hostile-proposer cells, on commit `f1434b2c`, `git_dirty: false`, 0 failed runs
 - Seeded reproducibility: same-seed deterministic repeats are bit-identical (probe: scenario E x MPC x seed 42)
-- Tests: **817 passed** (`pytest tests`, Python 3.11.17, CityLearn 3.8.1, 5m57s) + **118 passed** (`vitest run`, 20 files, frontend)
+- Tests: **825 passed** (`pytest tests`, Python 3.11.17, CityLearn 3.8.1, verified by test collection from this branch's tree) + **118 passed** (`vitest run`, 20 files, frontend)
 - Sections: Intro, Method, Setup, Results (5 subsections), Discussion, Conclusion
 - Tables: **9** tabular environments (scenarios, controllers, deltas, D-KPI, deltas-vs-reference, service, D-LMP, M2a execution, M2b)
 - Figures: **6** included (f1: 3-panel KPI bars, f3: cost-vs-EV Pareto, architecture, agent workflow; f2/f7 legacy, not included)

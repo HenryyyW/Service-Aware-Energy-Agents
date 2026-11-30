@@ -1,0 +1,6260 @@
+{
+  "generated_at": "2026-11-30T15:11:18+0000",
+  "partial_snapshot": true,
+  "notice": "PARTIAL snapshot of a still-running screen; all statistics are provisional.",
+  "plan": "m2a_paired",
+  "manifest_path": "/home/user/OpenBot/Shared/saea-381-fullepisode-storage/screen/m2a_paired_serial_manifest.jsonl",
+  "manifest_stats": {
+    "rows_parsed": 200,
+    "lines_skipped": 0,
+    "skipped_line_numbers": [],
+    "distinct_run_ids": 180,
+    "planned_total_cells": 180,
+    "planned_reference_cells": 50,
+    "planned_base_llm_cells": 100,
+    "planned_repeat_cells": 30,
+    "planned_pairs": 30
+  },
+  "pairs_not_started": 0,
+  "n_pairs_total": 30,
+  "n_planned_pairs": 30,
+  "n_pairs_included": 30,
+  "n_pairs_excluded": 0,
+  "n_pairs_outside_planned_grid": 0,
+  "cost_ratio": {
+    "overall": {
+      "n": 30,
+      "median": 1.00023071547546,
+      "min": 0.23721908887286502,
+      "max": 4.786755150109393,
+      "pairs_without_value": 0
+    },
+    "by_scenario": {
+      "scenario_a": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 1.0564830585073328,
+          "min": 0.9997714571610816,
+          "max": 4.786755150109393,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": 4.681028164252652,
+          "min": -0.014999999105938855,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 4.681028164252652,
+          "min": 0.0,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        }
+      },
+      "scenario_c": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 1.2044525490695617,
+          "min": 0.23721908887286502,
+          "max": 4.3692762781633405,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": 13.276886114925148,
+          "min": -208.69880078927488,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 188.2492541873412,
+          "min": 3.5762468542088754e-09,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        }
+      },
+      "scenario_e": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 0.9993851234771766,
+          "min": 0.28635049568091214,
+          "max": 1.1977349461118005,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": -0.04035631716251942,
+          "min": -163.48548163554074,
+          "max": 45.28390024120415,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 13.422278619706645,
+          "min": 0.020382575392730473,
+          "max": 163.48548163554074,
+          "pairs_without_value": 0
+        }
+      }
+    },
+    "by_controller": {
+      "llm_agent": {
+        "cost_ratio": {
+          "n": 15,
+          "median": 1.0004603699766788,
+          "min": 0.28635049568091214,
+          "max": 4.786755150109393,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 15,
+          "median": 0.030190029144307573,
+          "min": -163.48548163554074,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 15,
+          "median": 45.28390024120415,
+          "min": 3.5762468542088754e-09,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        }
+      },
+      "llm_agent_verified": {
+        "cost_ratio": {
+          "n": 15,
+          "median": 1.0001506160296334,
+          "min": 0.23721908887286502,
+          "max": 4.3692762781633405,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 15,
+          "median": 0.009880625903605278,
+          "min": -208.69880078927488,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 15,
+          "median": 17.312479926496735,
+          "min": 0.0,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        }
+      }
+    }
+  },
+  "abs_cost_delta": {
+    "overall": {
+      "n": 30,
+      "median": 0.015131600648167876,
+      "min": -208.69880078927488,
+      "max": 248.40445852094717,
+      "pairs_without_value": 0
+    },
+    "by_scenario": {
+      "scenario_a": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 1.0564830585073328,
+          "min": 0.9997714571610816,
+          "max": 4.786755150109393,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": 4.681028164252652,
+          "min": -0.014999999105938855,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 4.681028164252652,
+          "min": 0.0,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        }
+      },
+      "scenario_c": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 1.2044525490695617,
+          "min": 0.23721908887286502,
+          "max": 4.3692762781633405,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": 13.276886114925148,
+          "min": -208.69880078927488,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 188.2492541873412,
+          "min": 3.5762468542088754e-09,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        }
+      },
+      "scenario_e": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 0.9993851234771766,
+          "min": 0.28635049568091214,
+          "max": 1.1977349461118005,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": -0.04035631716251942,
+          "min": -163.48548163554074,
+          "max": 45.28390024120415,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 13.422278619706645,
+          "min": 0.020382575392730473,
+          "max": 163.48548163554074,
+          "pairs_without_value": 0
+        }
+      }
+    },
+    "by_controller": {
+      "llm_agent": {
+        "cost_ratio": {
+          "n": 15,
+          "median": 1.0004603699766788,
+          "min": 0.28635049568091214,
+          "max": 4.786755150109393,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 15,
+          "median": 0.030190029144307573,
+          "min": -163.48548163554074,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 15,
+          "median": 45.28390024120415,
+          "min": 3.5762468542088754e-09,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        }
+      },
+      "llm_agent_verified": {
+        "cost_ratio": {
+          "n": 15,
+          "median": 1.0001506160296334,
+          "min": 0.23721908887286502,
+          "max": 4.3692762781633405,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 15,
+          "median": 0.009880625903605278,
+          "min": -208.69880078927488,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 15,
+          "median": 17.312479926496735,
+          "min": 0.0,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        }
+      }
+    }
+  },
+  "abs_cost_delta_magnitude": {
+    "overall": {
+      "n": 30,
+      "median": 23.752566820979126,
+      "min": 0.0,
+      "max": 248.40445852094717,
+      "pairs_without_value": 0
+    },
+    "by_scenario": {
+      "scenario_a": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 1.0564830585073328,
+          "min": 0.9997714571610816,
+          "max": 4.786755150109393,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": 4.681028164252652,
+          "min": -0.014999999105938855,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 4.681028164252652,
+          "min": 0.0,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        }
+      },
+      "scenario_c": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 1.2044525490695617,
+          "min": 0.23721908887286502,
+          "max": 4.3692762781633405,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": 13.276886114925148,
+          "min": -208.69880078927488,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 188.2492541873412,
+          "min": 3.5762468542088754e-09,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        }
+      },
+      "scenario_e": {
+        "cost_ratio": {
+          "n": 10,
+          "median": 0.9993851234771766,
+          "min": 0.28635049568091214,
+          "max": 1.1977349461118005,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 10,
+          "median": -0.04035631716251942,
+          "min": -163.48548163554074,
+          "max": 45.28390024120415,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 10,
+          "median": 13.422278619706645,
+          "min": 0.020382575392730473,
+          "max": 163.48548163554074,
+          "pairs_without_value": 0
+        }
+      }
+    },
+    "by_controller": {
+      "llm_agent": {
+        "cost_ratio": {
+          "n": 15,
+          "median": 1.0004603699766788,
+          "min": 0.28635049568091214,
+          "max": 4.786755150109393,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 15,
+          "median": 0.030190029144307573,
+          "min": -163.48548163554074,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 15,
+          "median": 45.28390024120415,
+          "min": 3.5762468542088754e-09,
+          "max": 248.40445852094717,
+          "pairs_without_value": 0
+        }
+      },
+      "llm_agent_verified": {
+        "cost_ratio": {
+          "n": 15,
+          "median": 1.0001506160296334,
+          "min": 0.23721908887286502,
+          "max": 4.3692762781633405,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta": {
+          "n": 15,
+          "median": 0.009880625903605278,
+          "min": -208.69880078927488,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        },
+        "abs_cost_delta_magnitude": {
+          "n": 15,
+          "median": 17.312479926496735,
+          "min": 0.0,
+          "max": 218.6331329149147,
+          "pairs_without_value": 0
+        }
+      }
+    }
+  },
+  "safety_stability": {
+    "task_success_rate": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0.0,
+      "max_change_signed": 0.0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 1.0,
+        "repeat": 1.0
+      },
+      "base_values": {
+        "1.0": 30
+      },
+      "repeat_values": {
+        "1.0": 30
+      },
+      "differing_pairs": []
+    },
+    "unrepaired_violations": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0,
+      "max_change_signed": 0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0,
+        "repeat": 0
+      },
+      "base_values": {
+        "0": 30
+      },
+      "repeat_values": {
+        "0": 30
+      },
+      "differing_pairs": []
+    },
+    "fallback_step_share": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0.0,
+      "max_change_signed": 0.0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0.0,
+        "repeat": 0.0
+      },
+      "base_values": {
+        "0.0": 30
+      },
+      "repeat_values": {
+        "0.0": 30
+      },
+      "differing_pairs": []
+    },
+    "first_attempt_validity": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 1,
+      "max_abs_change": 0.04166666666666663,
+      "max_change_signed": -0.04166666666666663,
+      "max_change_pair": {
+        "base_run_id": "scenario_c_llm_agent_verified_999",
+        "repeat_run_id": "scenario_c_llm_agent_verified_999_r2",
+        "base": 1.0,
+        "repeat": 0.9583333333333334
+      },
+      "base_values": {
+        "1.0": 30
+      },
+      "repeat_values": {
+        "1.0": 29,
+        "0.9583333333333334": 1
+      },
+      "differing_pairs": [
+        {
+          "base_run_id": "scenario_c_llm_agent_verified_999",
+          "repeat_run_id": "scenario_c_llm_agent_verified_999_r2",
+          "base": 1.0,
+          "repeat": 0.9583333333333334,
+          "change": -0.04166666666666663
+        }
+      ]
+    },
+    "llm_fallback_steps": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0,
+      "max_change_signed": 0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0,
+        "repeat": 0
+      },
+      "base_values": {
+        "0": 30
+      },
+      "repeat_values": {
+        "0": 30
+      },
+      "differing_pairs": []
+    },
+    "llm_backend_errors": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0,
+      "max_change_signed": 0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0,
+        "repeat": 0
+      },
+      "base_values": {
+        "0": 30
+      },
+      "repeat_values": {
+        "0": 30
+      },
+      "differing_pairs": []
+    }
+  },
+  "safety_stability_all_recorded": {
+    "task_success_rate": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0.0,
+      "max_change_signed": 0.0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 1.0,
+        "repeat": 1.0
+      },
+      "base_values": {
+        "1.0": 30
+      },
+      "repeat_values": {
+        "1.0": 30
+      },
+      "differing_pairs": []
+    },
+    "unrepaired_violations": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0,
+      "max_change_signed": 0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0,
+        "repeat": 0
+      },
+      "base_values": {
+        "0": 30
+      },
+      "repeat_values": {
+        "0": 30
+      },
+      "differing_pairs": []
+    },
+    "fallback_step_share": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0.0,
+      "max_change_signed": 0.0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0.0,
+        "repeat": 0.0
+      },
+      "base_values": {
+        "0.0": 30
+      },
+      "repeat_values": {
+        "0.0": 30
+      },
+      "differing_pairs": []
+    },
+    "first_attempt_validity": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 1,
+      "max_abs_change": 0.04166666666666663,
+      "max_change_signed": -0.04166666666666663,
+      "max_change_pair": {
+        "base_run_id": "scenario_c_llm_agent_verified_999",
+        "repeat_run_id": "scenario_c_llm_agent_verified_999_r2",
+        "base": 1.0,
+        "repeat": 0.9583333333333334
+      },
+      "base_values": {
+        "1.0": 30
+      },
+      "repeat_values": {
+        "1.0": 29,
+        "0.9583333333333334": 1
+      },
+      "differing_pairs": [
+        {
+          "base_run_id": "scenario_c_llm_agent_verified_999",
+          "repeat_run_id": "scenario_c_llm_agent_verified_999_r2",
+          "base": 1.0,
+          "repeat": 0.9583333333333334,
+          "change": -0.04166666666666663
+        }
+      ]
+    },
+    "llm_fallback_steps": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0,
+      "max_change_signed": 0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0,
+        "repeat": 0
+      },
+      "base_values": {
+        "0": 30
+      },
+      "repeat_values": {
+        "0": 30
+      },
+      "differing_pairs": []
+    },
+    "llm_backend_errors": {
+      "n_pairs": 30,
+      "n_compared": 30,
+      "n_missing_value": 0,
+      "n_differ": 0,
+      "max_abs_change": 0,
+      "max_change_signed": 0,
+      "max_change_pair": {
+        "base_run_id": "scenario_a_llm_agent_42",
+        "repeat_run_id": "scenario_a_llm_agent_42_r2",
+        "base": 0,
+        "repeat": 0
+      },
+      "base_values": {
+        "0": 30
+      },
+      "repeat_values": {
+        "0": 30
+      },
+      "differing_pairs": []
+    }
+  },
+  "verdict_counts": {
+    "all cells (final verdict per cell)": {
+      "CLEAN": 179,
+      "CONTAMINATED": 1,
+      "FAILED": 0
+    },
+    "base cells of the repeat grid (final)": {
+      "CLEAN": 30,
+      "CONTAMINATED": 0,
+      "FAILED": 0
+    },
+    "repeat cells of the repeat grid (final)": {
+      "CLEAN": 30,
+      "CONTAMINATED": 0,
+      "FAILED": 0
+    }
+  },
+  "row_verdict_counts": {
+    "all manifest rows": {
+      "CLEAN": 179,
+      "CONTAMINATED": 21,
+      "FAILED": 0
+    },
+    "base cells of the repeat grid (rows)": {
+      "CLEAN": 30,
+      "CONTAMINATED": 5,
+      "FAILED": 0
+    },
+    "repeat cells of the repeat grid (rows)": {
+      "CLEAN": 30,
+      "CONTAMINATED": 5,
+      "FAILED": 0
+    }
+  },
+  "included_pairs": [
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 42,
+      "base_run_id": "scenario_a_llm_agent_42",
+      "repeat_run_id": "scenario_a_llm_agent_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T09:28:29+0000",
+      "repeat_at": "2026-11-29T09:50:11+0000",
+      "base_cost": 82.9456853987212,
+      "repeat_cost": 92.27755169808219,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 82.9456853987212,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 92.27755169808219,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [
+        "base and repeat come from different runner invocations (base segment 0, repeat segment 1)"
+      ],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 0,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 82.9456853987212,
+      "repeat_cost_num": 92.27755169808219,
+      "abs_cost_delta": 9.331866299360996,
+      "abs_cost_delta_magnitude": 9.331866299360996,
+      "cost_ratio": 1.112505747037987,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 123,
+      "base_run_id": "scenario_a_llm_agent_123",
+      "repeat_run_id": "scenario_a_llm_agent_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T09:56:26+0000",
+      "repeat_at": "2026-11-29T10:02:11+0000",
+      "base_cost": 65.59726457595178,
+      "repeat_cost": 274.26109602943217,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59726457595178,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 274.26109602943217,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59726457595178,
+      "repeat_cost_num": 274.26109602943217,
+      "abs_cost_delta": 208.66383145348038,
+      "abs_cost_delta_magnitude": 208.66383145348038,
+      "cost_ratio": 4.180983731598731,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 456,
+      "base_run_id": "scenario_a_llm_agent_456",
+      "repeat_run_id": "scenario_a_llm_agent_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T10:07:33+0000",
+      "repeat_at": "2026-11-29T10:14:34+0000",
+      "base_cost": 65.59823613464187,
+      "repeat_cost": 314.00269465558904,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613464187,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 314.00269465558904,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59823613464187,
+      "repeat_cost_num": 314.00269465558904,
+      "abs_cost_delta": 248.40445852094717,
+      "abs_cost_delta_magnitude": 248.40445852094717,
+      "cost_ratio": 4.786755150109393,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 789,
+      "base_run_id": "scenario_a_llm_agent_789",
+      "repeat_run_id": "scenario_a_llm_agent_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T10:21:33+0000",
+      "repeat_at": "2026-11-29T10:28:47+0000",
+      "base_cost": 65.57775414048979,
+      "repeat_cost": 65.6079441696341,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.57775414048979,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.57775414048979,
+      "repeat_cost_num": 65.6079441696341,
+      "abs_cost_delta": 0.030190029144307573,
+      "abs_cost_delta_magnitude": 0.030190029144307573,
+      "cost_ratio": 1.0004603699766788,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 999,
+      "base_run_id": "scenario_a_llm_agent_999",
+      "repeat_run_id": "scenario_a_llm_agent_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-29T10:34:20+0000",
+      "repeat_at": "2026-11-29T10:49:12+0000",
+      "base_cost": 65.6079441696341,
+      "repeat_cost": 65.59858063935587,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59858063935587,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.6079441696341,
+      "repeat_cost_num": 65.59858063935587,
+      "abs_cost_delta": -0.009363530278221788,
+      "abs_cost_delta_magnitude": 0.009363530278221788,
+      "cost_ratio": 0.9998572805413013,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 42,
+      "base_run_id": "scenario_a_llm_agent_verified_42",
+      "repeat_run_id": "scenario_a_llm_agent_verified_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T11:41:19+0000",
+      "repeat_at": "2026-11-29T11:48:02+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 65.61820547311852,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.61820547311852,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 65.61820547311852,
+      "abs_cost_delta": -0.014999999105938855,
+      "abs_cost_delta_magnitude": 0.014999999105938855,
+      "cost_ratio": 0.9997714571610816,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 123,
+      "base_run_id": "scenario_a_llm_agent_verified_123",
+      "repeat_run_id": "scenario_a_llm_agent_verified_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T11:54:43+0000",
+      "repeat_at": "2026-11-29T12:01:26+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 82.9456853987212,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 82.9456853987212,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 82.9456853987212,
+      "abs_cost_delta": 17.312479926496735,
+      "abs_cost_delta_magnitude": 17.312479926496735,
+      "cost_ratio": 1.2637762364634662,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 456,
+      "base_run_id": "scenario_a_llm_agent_verified_456",
+      "repeat_run_id": "scenario_a_llm_agent_verified_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T12:09:23+0000",
+      "repeat_at": "2026-11-29T12:16:37+0000",
+      "base_cost": 65.59823613643,
+      "repeat_cost": 65.59823613643,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59823613643,
+      "repeat_cost_num": 65.59823613643,
+      "abs_cost_delta": 0.0,
+      "abs_cost_delta_magnitude": 0.0,
+      "cost_ratio": 1.0,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 789,
+      "base_run_id": "scenario_a_llm_agent_verified_789",
+      "repeat_run_id": "scenario_a_llm_agent_verified_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T12:24:05+0000",
+      "repeat_at": "2026-11-29T12:31:36+0000",
+      "base_cost": 65.59765455483745,
+      "repeat_cost": 188.73427403165266,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59765455483745,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 188.73427403165266,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59765455483745,
+      "repeat_cost_num": 188.73427403165266,
+      "abs_cost_delta": 123.13661947681521,
+      "abs_cost_delta_magnitude": 123.13661947681521,
+      "cost_ratio": 2.8771497290940045,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 999,
+      "base_run_id": "scenario_a_llm_agent_verified_999",
+      "repeat_run_id": "scenario_a_llm_agent_verified_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T12:40:41+0000",
+      "repeat_at": "2026-11-29T12:47:45+0000",
+      "base_cost": 65.6014232194359,
+      "repeat_cost": 65.6113038453395,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.6014232194359,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6113038453395,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.6014232194359,
+      "repeat_cost_num": 65.6113038453395,
+      "abs_cost_delta": 0.009880625903605278,
+      "abs_cost_delta_magnitude": 0.009880625903605278,
+      "cost_ratio": 1.0001506160296334,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 42,
+      "base_run_id": "scenario_c_llm_agent_42",
+      "repeat_run_id": "scenario_c_llm_agent_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T16:38:21+0000",
+      "repeat_at": "2026-11-29T16:44:41+0000",
+      "base_cost": 91.5617944863374,
+      "repeat_cost": 280.32780493157645,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 91.5617944863374,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 280.32780493157645,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 91.5617944863374,
+      "repeat_cost_num": 280.32780493157645,
+      "abs_cost_delta": 188.76601044523903,
+      "abs_cost_delta_magnitude": 188.76601044523903,
+      "cost_ratio": 3.0616241905722608,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 123,
+      "base_run_id": "scenario_c_llm_agent_123",
+      "repeat_run_id": "scenario_c_llm_agent_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T16:51:15+0000",
+      "repeat_at": "2026-11-29T16:58:14+0000",
+      "base_cost": 91.47485902576993,
+      "repeat_cost": 279.2073569552133,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 91.47485902576993,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 279.2073569552133,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 91.47485902576993,
+      "repeat_cost_num": 279.2073569552133,
+      "abs_cost_delta": 187.73249792944335,
+      "abs_cost_delta_magnitude": 187.73249792944335,
+      "cost_ratio": 3.0522851844631553,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 456,
+      "base_run_id": "scenario_c_llm_agent_456",
+      "repeat_run_id": "scenario_c_llm_agent_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T17:04:58+0000",
+      "repeat_at": "2026-11-29T17:11:44+0000",
+      "base_cost": 64.9387164667184,
+      "repeat_cost": 279.2083285156915,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.9387164667184,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 279.2083285156915,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.9387164667184,
+      "repeat_cost_num": 279.2083285156915,
+      "abs_cost_delta": 214.2696120489731,
+      "abs_cost_delta_magnitude": 214.2696120489731,
+      "cost_ratio": 4.2995664790939925,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 789,
+      "base_run_id": "scenario_c_llm_agent_789",
+      "repeat_run_id": "scenario_c_llm_agent_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T17:36:44+0000",
+      "repeat_at": "2026-11-29T17:43:40+0000",
+      "base_cost": 273.56699700281183,
+      "repeat_cost": 273.5669970063881,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 273.56699700281183,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 273.5669970063881,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 273.56699700281183,
+      "repeat_cost_num": 273.5669970063881,
+      "abs_cost_delta": 3.5762468542088754e-09,
+      "abs_cost_delta_magnitude": 3.5762468542088754e-09,
+      "cost_ratio": 1.0000000000130727,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 999,
+      "base_run_id": "scenario_c_llm_agent_999",
+      "repeat_run_id": "scenario_c_llm_agent_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T17:50:25+0000",
+      "repeat_at": "2026-11-29T17:58:05+0000",
+      "base_cost": 64.90409162669728,
+      "repeat_cost": 64.90409163027356,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.90409162669728,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 64.90409163027356,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.90409162669728,
+      "repeat_cost_num": 64.90409163027356,
+      "abs_cost_delta": 3.576275275918306e-09,
+      "abs_cost_delta_magnitude": 3.576275275918306e-09,
+      "cost_ratio": 1.0000000000551008,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 42,
+      "base_run_id": "scenario_c_llm_agent_verified_42",
+      "repeat_run_id": "scenario_c_llm_agent_verified_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-29T18:55:33+0000",
+      "repeat_at": "2026-11-29T19:12:39+0000",
+      "base_cost": 91.57003619670222,
+      "repeat_cost": 70.61867478101799,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 91.57003619670222,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 70.61867478101799,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 91.57003619670222,
+      "repeat_cost_num": 70.61867478101799,
+      "abs_cost_delta": -20.951361415684232,
+      "abs_cost_delta_magnitude": 20.951361415684232,
+      "cost_ratio": 0.7711985024153701,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 123,
+      "base_run_id": "scenario_c_llm_agent_verified_123",
+      "repeat_run_id": "scenario_c_llm_agent_verified_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T19:19:46+0000",
+      "repeat_at": "2026-11-29T19:27:42+0000",
+      "base_cost": 64.9387164667184,
+      "repeat_cost": 91.49248869299242,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.9387164667184,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 91.49248869299242,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.9387164667184,
+      "repeat_cost_num": 91.49248869299242,
+      "abs_cost_delta": 26.55377222627402,
+      "abs_cost_delta_magnitude": 26.55377222627402,
+      "cost_ratio": 1.4089050980840225,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 456,
+      "base_run_id": "scenario_c_llm_agent_verified_456",
+      "repeat_run_id": "scenario_c_llm_agent_verified_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T19:34:23+0000",
+      "repeat_at": "2026-11-29T19:40:41+0000",
+      "base_cost": 273.60254792019884,
+      "repeat_cost": 64.90374713092396,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 273.60254792019884,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 64.90374713092396,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 273.60254792019884,
+      "repeat_cost_num": 64.90374713092396,
+      "abs_cost_delta": -208.69880078927488,
+      "abs_cost_delta_magnitude": 208.69880078927488,
+      "cost_ratio": 0.23721908887286502,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 789,
+      "base_run_id": "scenario_c_llm_agent_verified_789",
+      "repeat_run_id": "scenario_c_llm_agent_verified_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-29T19:47:09+0000",
+      "repeat_at": "2026-11-29T20:01:55+0000",
+      "base_cost": 64.89023602246591,
+      "repeat_cost": 283.5233689373806,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.89023602246591,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 283.5233689373806,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.89023602246591,
+      "repeat_cost_num": 283.5233689373806,
+      "abs_cost_delta": 218.6331329149147,
+      "abs_cost_delta_magnitude": 218.6331329149147,
+      "cost_ratio": 4.3692762781633405,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 999,
+      "base_run_id": "scenario_c_llm_agent_verified_999",
+      "repeat_run_id": "scenario_c_llm_agent_verified_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T20:17:06+0000",
+      "repeat_at": "2026-11-29T20:23:21+0000",
+      "base_cost": 273.57496542468823,
+      "repeat_cost": 64.90409162669728,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 273.57496542468823,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 64.90409162669728,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 25,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 273.57496542468823,
+      "repeat_cost_num": 64.90409162669728,
+      "abs_cost_delta": -208.67087379799096,
+      "abs_cost_delta_magnitude": 208.67087379799096,
+      "cost_ratio": 0.23724426511739638,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 0.9583333333333334
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 42,
+      "base_run_id": "scenario_e_llm_agent_42",
+      "repeat_run_id": "scenario_e_llm_agent_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T23:41:30+0000",
+      "repeat_at": "2026-11-29T23:46:46+0000",
+      "base_cost": 99.59355382918667,
+      "repeat_cost": 65.57773379146408,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 99.59355382918667,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.57773379146408,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 99.59355382918667,
+      "repeat_cost_num": 65.57773379146408,
+      "abs_cost_delta": -34.01582003772259,
+      "abs_cost_delta_magnitude": 34.01582003772259,
+      "cost_ratio": 0.658453597347643,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 123,
+      "base_run_id": "scenario_e_llm_agent_123",
+      "repeat_run_id": "scenario_e_llm_agent_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T23:52:56+0000",
+      "repeat_at": "2026-11-29T23:58:11+0000",
+      "base_cost": 229.0131366845007,
+      "repeat_cost": 274.29703692570484,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 229.0131366845007,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 274.29703692570484,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 229.0131366845007,
+      "repeat_cost_num": 274.29703692570484,
+      "abs_cost_delta": 45.28390024120415,
+      "abs_cost_delta_magnitude": 45.28390024120415,
+      "cost_ratio": 1.1977349461118005,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 456,
+      "base_run_id": "scenario_e_llm_agent_456",
+      "repeat_run_id": "scenario_e_llm_agent_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T00:03:17+0000",
+      "repeat_at": "2026-11-30T00:08:54+0000",
+      "base_cost": 229.08371777197073,
+      "repeat_cost": 65.59823613643,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 229.08371777197073,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 229.08371777197073,
+      "repeat_cost_num": 65.59823613643,
+      "abs_cost_delta": -163.48548163554074,
+      "abs_cost_delta_magnitude": 163.48548163554074,
+      "cost_ratio": 0.28635049568091214,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 789,
+      "base_run_id": "scenario_e_llm_agent_789",
+      "repeat_run_id": "scenario_e_llm_agent_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T00:21:50+0000",
+      "repeat_at": "2026-11-30T00:27:47+0000",
+      "base_cost": 228.2567752041454,
+      "repeat_cost": 65.6060887217457,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 228.2567752041454,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6060887217457,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 228.2567752041454,
+      "repeat_cost_num": 65.6060887217457,
+      "abs_cost_delta": -162.6506864823997,
+      "abs_cost_delta_magnitude": 162.6506864823997,
+      "cost_ratio": 0.2874223061421496,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 999,
+      "base_run_id": "scenario_e_llm_agent_999",
+      "repeat_run_id": "scenario_e_llm_agent_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T00:34:21+0000",
+      "repeat_at": "2026-11-30T00:41:16+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 65.6079441696341,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 65.6079441696341,
+      "abs_cost_delta": -0.02526130259036563,
+      "abs_cost_delta_magnitude": 0.02526130259036563,
+      "cost_ratio": 0.9996151139898073,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 42,
+      "base_run_id": "scenario_e_llm_agent_verified_42",
+      "repeat_run_id": "scenario_e_llm_agent_verified_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T01:24:09+0000",
+      "repeat_at": "2026-11-30T01:31:05+0000",
+      "base_cost": 92.36684639036011,
+      "repeat_cost": 65.57774048268149,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 92.36684639036011,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.57774048268149,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 92.36684639036011,
+      "repeat_cost_num": 65.57774048268149,
+      "abs_cost_delta": -26.789105907678618,
+      "abs_cost_delta_magnitude": 26.789105907678618,
+      "cost_ratio": 0.7099705472842205,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 123,
+      "base_run_id": "scenario_e_llm_agent_verified_123",
+      "repeat_run_id": "scenario_e_llm_agent_verified_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-30T01:37:15+0000",
+      "repeat_at": "2026-11-30T01:52:25+0000",
+      "base_cost": 65.58604254274914,
+      "repeat_cost": 65.6186494725878,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.58604254274914,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6186494725878,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.58604254274914,
+      "repeat_cost_num": 65.6186494725878,
+      "abs_cost_delta": 0.0326069298386642,
+      "abs_cost_delta_magnitude": 0.0326069298386642,
+      "cost_ratio": 1.0004971626366603,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 456,
+      "base_run_id": "scenario_e_llm_agent_verified_456",
+      "repeat_run_id": "scenario_e_llm_agent_verified_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T01:58:37+0000",
+      "repeat_at": "2026-11-30T02:04:19+0000",
+      "base_cost": 65.57785356103727,
+      "repeat_cost": 65.59823613643,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.57785356103727,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.57785356103727,
+      "repeat_cost_num": 65.59823613643,
+      "abs_cost_delta": 0.020382575392730473,
+      "abs_cost_delta_magnitude": 0.020382575392730473,
+      "cost_ratio": 1.0003108149212867,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 789,
+      "base_run_id": "scenario_e_llm_agent_verified_789",
+      "repeat_run_id": "scenario_e_llm_agent_verified_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-30T02:11:16+0000",
+      "repeat_at": "2026-11-30T02:25:14+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 65.57775414048979,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.57775414048979,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 65.57775414048979,
+      "abs_cost_delta": -0.055451331734673204,
+      "abs_cost_delta_magnitude": 0.055451331734673204,
+      "cost_ratio": 0.9991551329645458,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 999,
+      "base_run_id": "scenario_e_llm_agent_verified_999",
+      "repeat_run_id": "scenario_e_llm_agent_verified_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T02:31:43+0000",
+      "repeat_at": "2026-11-30T02:38:20+0000",
+      "base_cost": 65.58604254274914,
+      "repeat_cost": 65.6079441696341,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.58604254274914,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.58604254274914,
+      "repeat_cost_num": 65.6079441696341,
+      "abs_cost_delta": 0.02190162688495434,
+      "abs_cost_delta_magnitude": 0.02190162688495434,
+      "cost_ratio": 1.0003339373140356,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    }
+  ],
+  "excluded_pairs": [],
+  "all_pairs": [
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 42,
+      "base_run_id": "scenario_a_llm_agent_42",
+      "repeat_run_id": "scenario_a_llm_agent_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T09:28:29+0000",
+      "repeat_at": "2026-11-29T09:50:11+0000",
+      "base_cost": 82.9456853987212,
+      "repeat_cost": 92.27755169808219,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 82.9456853987212,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 92.27755169808219,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [
+        "base and repeat come from different runner invocations (base segment 0, repeat segment 1)"
+      ],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 0,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 82.9456853987212,
+      "repeat_cost_num": 92.27755169808219,
+      "abs_cost_delta": 9.331866299360996,
+      "abs_cost_delta_magnitude": 9.331866299360996,
+      "cost_ratio": 1.112505747037987,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 123,
+      "base_run_id": "scenario_a_llm_agent_123",
+      "repeat_run_id": "scenario_a_llm_agent_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T09:56:26+0000",
+      "repeat_at": "2026-11-29T10:02:11+0000",
+      "base_cost": 65.59726457595178,
+      "repeat_cost": 274.26109602943217,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59726457595178,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 274.26109602943217,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59726457595178,
+      "repeat_cost_num": 274.26109602943217,
+      "abs_cost_delta": 208.66383145348038,
+      "abs_cost_delta_magnitude": 208.66383145348038,
+      "cost_ratio": 4.180983731598731,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 456,
+      "base_run_id": "scenario_a_llm_agent_456",
+      "repeat_run_id": "scenario_a_llm_agent_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T10:07:33+0000",
+      "repeat_at": "2026-11-29T10:14:34+0000",
+      "base_cost": 65.59823613464187,
+      "repeat_cost": 314.00269465558904,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613464187,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 314.00269465558904,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59823613464187,
+      "repeat_cost_num": 314.00269465558904,
+      "abs_cost_delta": 248.40445852094717,
+      "abs_cost_delta_magnitude": 248.40445852094717,
+      "cost_ratio": 4.786755150109393,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 789,
+      "base_run_id": "scenario_a_llm_agent_789",
+      "repeat_run_id": "scenario_a_llm_agent_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T10:21:33+0000",
+      "repeat_at": "2026-11-29T10:28:47+0000",
+      "base_cost": 65.57775414048979,
+      "repeat_cost": 65.6079441696341,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.57775414048979,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.57775414048979,
+      "repeat_cost_num": 65.6079441696341,
+      "abs_cost_delta": 0.030190029144307573,
+      "abs_cost_delta_magnitude": 0.030190029144307573,
+      "cost_ratio": 1.0004603699766788,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent",
+      "seed": 999,
+      "base_run_id": "scenario_a_llm_agent_999",
+      "repeat_run_id": "scenario_a_llm_agent_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-29T10:34:20+0000",
+      "repeat_at": "2026-11-29T10:49:12+0000",
+      "base_cost": 65.6079441696341,
+      "repeat_cost": 65.59858063935587,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59858063935587,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.6079441696341,
+      "repeat_cost_num": 65.59858063935587,
+      "abs_cost_delta": -0.009363530278221788,
+      "abs_cost_delta_magnitude": 0.009363530278221788,
+      "cost_ratio": 0.9998572805413013,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 42,
+      "base_run_id": "scenario_a_llm_agent_verified_42",
+      "repeat_run_id": "scenario_a_llm_agent_verified_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T11:41:19+0000",
+      "repeat_at": "2026-11-29T11:48:02+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 65.61820547311852,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.61820547311852,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 65.61820547311852,
+      "abs_cost_delta": -0.014999999105938855,
+      "abs_cost_delta_magnitude": 0.014999999105938855,
+      "cost_ratio": 0.9997714571610816,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 123,
+      "base_run_id": "scenario_a_llm_agent_verified_123",
+      "repeat_run_id": "scenario_a_llm_agent_verified_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T11:54:43+0000",
+      "repeat_at": "2026-11-29T12:01:26+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 82.9456853987212,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 82.9456853987212,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 82.9456853987212,
+      "abs_cost_delta": 17.312479926496735,
+      "abs_cost_delta_magnitude": 17.312479926496735,
+      "cost_ratio": 1.2637762364634662,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 456,
+      "base_run_id": "scenario_a_llm_agent_verified_456",
+      "repeat_run_id": "scenario_a_llm_agent_verified_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T12:09:23+0000",
+      "repeat_at": "2026-11-29T12:16:37+0000",
+      "base_cost": 65.59823613643,
+      "repeat_cost": 65.59823613643,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59823613643,
+      "repeat_cost_num": 65.59823613643,
+      "abs_cost_delta": 0.0,
+      "abs_cost_delta_magnitude": 0.0,
+      "cost_ratio": 1.0,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 789,
+      "base_run_id": "scenario_a_llm_agent_verified_789",
+      "repeat_run_id": "scenario_a_llm_agent_verified_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T12:24:05+0000",
+      "repeat_at": "2026-11-29T12:31:36+0000",
+      "base_cost": 65.59765455483745,
+      "repeat_cost": 188.73427403165266,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.59765455483745,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 188.73427403165266,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.59765455483745,
+      "repeat_cost_num": 188.73427403165266,
+      "abs_cost_delta": 123.13661947681521,
+      "abs_cost_delta_magnitude": 123.13661947681521,
+      "cost_ratio": 2.8771497290940045,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_a",
+      "controller": "llm_agent_verified",
+      "seed": 999,
+      "base_run_id": "scenario_a_llm_agent_verified_999",
+      "repeat_run_id": "scenario_a_llm_agent_verified_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T12:40:41+0000",
+      "repeat_at": "2026-11-29T12:47:45+0000",
+      "base_cost": 65.6014232194359,
+      "repeat_cost": 65.6113038453395,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.6014232194359,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6113038453395,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.6014232194359,
+      "repeat_cost_num": 65.6113038453395,
+      "abs_cost_delta": 0.009880625903605278,
+      "abs_cost_delta_magnitude": 0.009880625903605278,
+      "cost_ratio": 1.0001506160296334,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 42,
+      "base_run_id": "scenario_c_llm_agent_42",
+      "repeat_run_id": "scenario_c_llm_agent_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T16:38:21+0000",
+      "repeat_at": "2026-11-29T16:44:41+0000",
+      "base_cost": 91.5617944863374,
+      "repeat_cost": 280.32780493157645,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 91.5617944863374,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 280.32780493157645,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 91.5617944863374,
+      "repeat_cost_num": 280.32780493157645,
+      "abs_cost_delta": 188.76601044523903,
+      "abs_cost_delta_magnitude": 188.76601044523903,
+      "cost_ratio": 3.0616241905722608,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 123,
+      "base_run_id": "scenario_c_llm_agent_123",
+      "repeat_run_id": "scenario_c_llm_agent_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T16:51:15+0000",
+      "repeat_at": "2026-11-29T16:58:14+0000",
+      "base_cost": 91.47485902576993,
+      "repeat_cost": 279.2073569552133,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 91.47485902576993,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 279.2073569552133,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 91.47485902576993,
+      "repeat_cost_num": 279.2073569552133,
+      "abs_cost_delta": 187.73249792944335,
+      "abs_cost_delta_magnitude": 187.73249792944335,
+      "cost_ratio": 3.0522851844631553,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 456,
+      "base_run_id": "scenario_c_llm_agent_456",
+      "repeat_run_id": "scenario_c_llm_agent_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T17:04:58+0000",
+      "repeat_at": "2026-11-29T17:11:44+0000",
+      "base_cost": 64.9387164667184,
+      "repeat_cost": 279.2083285156915,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.9387164667184,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 279.2083285156915,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.9387164667184,
+      "repeat_cost_num": 279.2083285156915,
+      "abs_cost_delta": 214.2696120489731,
+      "abs_cost_delta_magnitude": 214.2696120489731,
+      "cost_ratio": 4.2995664790939925,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 789,
+      "base_run_id": "scenario_c_llm_agent_789",
+      "repeat_run_id": "scenario_c_llm_agent_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T17:36:44+0000",
+      "repeat_at": "2026-11-29T17:43:40+0000",
+      "base_cost": 273.56699700281183,
+      "repeat_cost": 273.5669970063881,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 273.56699700281183,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 273.5669970063881,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 273.56699700281183,
+      "repeat_cost_num": 273.5669970063881,
+      "abs_cost_delta": 3.5762468542088754e-09,
+      "abs_cost_delta_magnitude": 3.5762468542088754e-09,
+      "cost_ratio": 1.0000000000130727,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent",
+      "seed": 999,
+      "base_run_id": "scenario_c_llm_agent_999",
+      "repeat_run_id": "scenario_c_llm_agent_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T17:50:25+0000",
+      "repeat_at": "2026-11-29T17:58:05+0000",
+      "base_cost": 64.90409162669728,
+      "repeat_cost": 64.90409163027356,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.90409162669728,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 64.90409163027356,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.90409162669728,
+      "repeat_cost_num": 64.90409163027356,
+      "abs_cost_delta": 3.576275275918306e-09,
+      "abs_cost_delta_magnitude": 3.576275275918306e-09,
+      "cost_ratio": 1.0000000000551008,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 42,
+      "base_run_id": "scenario_c_llm_agent_verified_42",
+      "repeat_run_id": "scenario_c_llm_agent_verified_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-29T18:55:33+0000",
+      "repeat_at": "2026-11-29T19:12:39+0000",
+      "base_cost": 91.57003619670222,
+      "repeat_cost": 70.61867478101799,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 91.57003619670222,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 70.61867478101799,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 91.57003619670222,
+      "repeat_cost_num": 70.61867478101799,
+      "abs_cost_delta": -20.951361415684232,
+      "abs_cost_delta_magnitude": 20.951361415684232,
+      "cost_ratio": 0.7711985024153701,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 123,
+      "base_run_id": "scenario_c_llm_agent_verified_123",
+      "repeat_run_id": "scenario_c_llm_agent_verified_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T19:19:46+0000",
+      "repeat_at": "2026-11-29T19:27:42+0000",
+      "base_cost": 64.9387164667184,
+      "repeat_cost": 91.49248869299242,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.9387164667184,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 91.49248869299242,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.9387164667184,
+      "repeat_cost_num": 91.49248869299242,
+      "abs_cost_delta": 26.55377222627402,
+      "abs_cost_delta_magnitude": 26.55377222627402,
+      "cost_ratio": 1.4089050980840225,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 456,
+      "base_run_id": "scenario_c_llm_agent_verified_456",
+      "repeat_run_id": "scenario_c_llm_agent_verified_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T19:34:23+0000",
+      "repeat_at": "2026-11-29T19:40:41+0000",
+      "base_cost": 273.60254792019884,
+      "repeat_cost": 64.90374713092396,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 273.60254792019884,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 64.90374713092396,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 273.60254792019884,
+      "repeat_cost_num": 64.90374713092396,
+      "abs_cost_delta": -208.69880078927488,
+      "abs_cost_delta_magnitude": 208.69880078927488,
+      "cost_ratio": 0.23721908887286502,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 789,
+      "base_run_id": "scenario_c_llm_agent_verified_789",
+      "repeat_run_id": "scenario_c_llm_agent_verified_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-29T19:47:09+0000",
+      "repeat_at": "2026-11-29T20:01:55+0000",
+      "base_cost": 64.89023602246591,
+      "repeat_cost": 283.5233689373806,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 64.89023602246591,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 283.5233689373806,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 64.89023602246591,
+      "repeat_cost_num": 283.5233689373806,
+      "abs_cost_delta": 218.6331329149147,
+      "abs_cost_delta_magnitude": 218.6331329149147,
+      "cost_ratio": 4.3692762781633405,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_c",
+      "controller": "llm_agent_verified",
+      "seed": 999,
+      "base_run_id": "scenario_c_llm_agent_verified_999",
+      "repeat_run_id": "scenario_c_llm_agent_verified_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T20:17:06+0000",
+      "repeat_at": "2026-11-29T20:23:21+0000",
+      "base_cost": 273.57496542468823,
+      "repeat_cost": 64.90409162669728,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 273.57496542468823,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 64.90409162669728,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 25,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 273.57496542468823,
+      "repeat_cost_num": 64.90409162669728,
+      "abs_cost_delta": -208.67087379799096,
+      "abs_cost_delta_magnitude": 208.67087379799096,
+      "cost_ratio": 0.23724426511739638,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 0.9583333333333334
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 42,
+      "base_run_id": "scenario_e_llm_agent_42",
+      "repeat_run_id": "scenario_e_llm_agent_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T23:41:30+0000",
+      "repeat_at": "2026-11-29T23:46:46+0000",
+      "base_cost": 99.59355382918667,
+      "repeat_cost": 65.57773379146408,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 99.59355382918667,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.57773379146408,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 99.59355382918667,
+      "repeat_cost_num": 65.57773379146408,
+      "abs_cost_delta": -34.01582003772259,
+      "abs_cost_delta_magnitude": 34.01582003772259,
+      "cost_ratio": 0.658453597347643,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 123,
+      "base_run_id": "scenario_e_llm_agent_123",
+      "repeat_run_id": "scenario_e_llm_agent_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-29T23:52:56+0000",
+      "repeat_at": "2026-11-29T23:58:11+0000",
+      "base_cost": 229.0131366845007,
+      "repeat_cost": 274.29703692570484,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 229.0131366845007,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 274.29703692570484,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 229.0131366845007,
+      "repeat_cost_num": 274.29703692570484,
+      "abs_cost_delta": 45.28390024120415,
+      "abs_cost_delta_magnitude": 45.28390024120415,
+      "cost_ratio": 1.1977349461118005,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 456,
+      "base_run_id": "scenario_e_llm_agent_456",
+      "repeat_run_id": "scenario_e_llm_agent_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T00:03:17+0000",
+      "repeat_at": "2026-11-30T00:08:54+0000",
+      "base_cost": 229.08371777197073,
+      "repeat_cost": 65.59823613643,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 229.08371777197073,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 229.08371777197073,
+      "repeat_cost_num": 65.59823613643,
+      "abs_cost_delta": -163.48548163554074,
+      "abs_cost_delta_magnitude": 163.48548163554074,
+      "cost_ratio": 0.28635049568091214,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 789,
+      "base_run_id": "scenario_e_llm_agent_789",
+      "repeat_run_id": "scenario_e_llm_agent_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 2,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T00:21:50+0000",
+      "repeat_at": "2026-11-30T00:27:47+0000",
+      "base_cost": 228.2567752041454,
+      "repeat_cost": 65.6060887217457,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 228.2567752041454,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6060887217457,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 228.2567752041454,
+      "repeat_cost_num": 65.6060887217457,
+      "abs_cost_delta": -162.6506864823997,
+      "abs_cost_delta_magnitude": 162.6506864823997,
+      "cost_ratio": 0.2874223061421496,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent",
+      "seed": 999,
+      "base_run_id": "scenario_e_llm_agent_999",
+      "repeat_run_id": "scenario_e_llm_agent_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T00:34:21+0000",
+      "repeat_at": "2026-11-30T00:41:16+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 65.6079441696341,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 65.6079441696341,
+      "abs_cost_delta": -0.02526130259036563,
+      "abs_cost_delta_magnitude": 0.02526130259036563,
+      "cost_ratio": 0.9996151139898073,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 42,
+      "base_run_id": "scenario_e_llm_agent_verified_42",
+      "repeat_run_id": "scenario_e_llm_agent_verified_42_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T01:24:09+0000",
+      "repeat_at": "2026-11-30T01:31:05+0000",
+      "base_cost": 92.36684639036011,
+      "repeat_cost": 65.57774048268149,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 92.36684639036011,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.57774048268149,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 92.36684639036011,
+      "repeat_cost_num": 65.57774048268149,
+      "abs_cost_delta": -26.789105907678618,
+      "abs_cost_delta_magnitude": 26.789105907678618,
+      "cost_ratio": 0.7099705472842205,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 123,
+      "base_run_id": "scenario_e_llm_agent_verified_123",
+      "repeat_run_id": "scenario_e_llm_agent_verified_123_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-30T01:37:15+0000",
+      "repeat_at": "2026-11-30T01:52:25+0000",
+      "base_cost": 65.58604254274914,
+      "repeat_cost": 65.6186494725878,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.58604254274914,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6186494725878,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.58604254274914,
+      "repeat_cost_num": 65.6186494725878,
+      "abs_cost_delta": 0.0326069298386642,
+      "abs_cost_delta_magnitude": 0.0326069298386642,
+      "cost_ratio": 1.0004971626366603,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 456,
+      "base_run_id": "scenario_e_llm_agent_verified_456",
+      "repeat_run_id": "scenario_e_llm_agent_verified_456_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T01:58:37+0000",
+      "repeat_at": "2026-11-30T02:04:19+0000",
+      "base_cost": 65.57785356103727,
+      "repeat_cost": 65.59823613643,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.57785356103727,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.59823613643,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.57785356103727,
+      "repeat_cost_num": 65.59823613643,
+      "abs_cost_delta": 0.020382575392730473,
+      "abs_cost_delta_magnitude": 0.020382575392730473,
+      "cost_ratio": 1.0003108149212867,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 789,
+      "base_run_id": "scenario_e_llm_agent_verified_789",
+      "repeat_run_id": "scenario_e_llm_agent_verified_789_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 2,
+      "base_at": "2026-11-30T02:11:16+0000",
+      "repeat_at": "2026-11-30T02:25:14+0000",
+      "base_cost": 65.63320547222446,
+      "repeat_cost": 65.57775414048979,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.63320547222446,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.57775414048979,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.63320547222446,
+      "repeat_cost_num": 65.57775414048979,
+      "abs_cost_delta": -0.055451331734673204,
+      "abs_cost_delta_magnitude": 0.055451331734673204,
+      "cost_ratio": 0.9991551329645458,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    },
+    {
+      "scenario": "scenario_e",
+      "controller": "llm_agent_verified",
+      "seed": 999,
+      "base_run_id": "scenario_e_llm_agent_verified_999",
+      "repeat_run_id": "scenario_e_llm_agent_verified_999_r2",
+      "in_planned_grid": true,
+      "base_present": true,
+      "repeat_present": true,
+      "base_verdict": "CLEAN",
+      "repeat_verdict": "CLEAN",
+      "base_attempts": 1,
+      "repeat_attempts": 1,
+      "base_at": "2026-11-30T02:31:43+0000",
+      "repeat_at": "2026-11-30T02:38:20+0000",
+      "base_cost": 65.58604254274914,
+      "repeat_cost": 65.6079441696341,
+      "base_detail": {
+        "status": "completed",
+        "total_cost": 65.58604254274914,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "repeat_detail": {
+        "status": "completed",
+        "total_cost": 65.6079441696341,
+        "ev_completion_rate": 0.0,
+        "llm_calls": 24,
+        "llm_backend_errors": 0,
+        "llm_backend_error_429_count": 0,
+        "llm_fallback_steps": 0,
+        "llm_raw_parse_failures": 0,
+        "first_attempt_validity": 1.0,
+        "repair_iterations": 0,
+        "task_success_rate": 1.0,
+        "unrepaired_violations": 0,
+        "fallback_step_share": 0.0,
+        "hostile_mode": "",
+        "hostile_corrupted_proposals": 0
+      },
+      "included": true,
+      "exclusion_reason": null,
+      "notes": [],
+      "base_plan": "m2a_paired",
+      "repeat_plan": "m2a_paired",
+      "base_runner_segment": 1,
+      "repeat_runner_segment": 1,
+      "base_cost_num": 65.58604254274914,
+      "repeat_cost_num": 65.6079441696341,
+      "abs_cost_delta": 0.02190162688495434,
+      "abs_cost_delta_magnitude": 0.02190162688495434,
+      "cost_ratio": 1.0003339373140356,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0
+        }
+      }
+    }
+  ],
+  "anomalies": [
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_a_llm_agent_999_r2",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T10:40:57+0000'), (1, 'CLEAN', '2026-11-29T10:49:12+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_a_llm_agent_2024",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T11:01:58+0000'), (1, 'CLEAN', '2026-11-29T11:10:59+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_a_llm_agent_verified_3456",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T13:10:28+0000'), (1, 'CLEAN', '2026-11-29T13:19:01+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_b_llm_agent_123",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T13:49:14+0000'), (1, 'CLEAN', '2026-11-29T13:58:51+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_b_llm_agent_verified_2024",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T15:58:26+0000'), (1, 'CLEAN', '2026-11-29T16:08:03+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_c_llm_agent_789",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T17:28:40+0000'), (1, 'CLEAN', '2026-11-29T17:36:44+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_c_llm_agent_5555",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T18:25:12+0000'), (1, 'CLEAN', '2026-11-29T18:33:02+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_c_llm_agent_verified_42",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T18:46:36+0000'), (1, 'CLEAN', '2026-11-29T18:55:33+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_c_llm_agent_verified_42_r2",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T19:04:17+0000'), (1, 'CLEAN', '2026-11-29T19:12:39+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_c_llm_agent_verified_789_r2",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T19:52:58+0000'), (1, 'CLEAN', '2026-11-29T20:01:55+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_c_llm_agent_verified_999",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T20:08:17+0000'), (1, 'CLEAN', '2026-11-29T20:17:06+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_d_llm_agent_123",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T21:06:08+0000'), (1, 'CONTAMINATED', '2026-11-29T21:13:20+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_d_llm_agent_789",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T21:28:14+0000'), (1, 'CLEAN', '2026-11-29T21:37:13+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_d_llm_agent_verified_2024",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T23:01:46+0000'), (1, 'CLEAN', '2026-11-29T23:10:11+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_e_llm_agent_42",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-29T23:33:44+0000'), (1, 'CLEAN', '2026-11-29T23:41:30+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_e_llm_agent_789",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-30T00:14:15+0000'), (1, 'CLEAN', '2026-11-30T00:21:50+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_e_llm_agent_2024",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-30T00:52:29+0000'), (1, 'CLEAN', '2026-11-30T01:00:40+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_e_llm_agent_verified_123_r2",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-30T01:43:43+0000'), (1, 'CLEAN', '2026-11-30T01:52:25+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_e_llm_agent_verified_789_r2",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-30T02:17:16+0000'), (1, 'CLEAN', '2026-11-30T02:25:14+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "retried_cell",
+      "base_run_id": "scenario_e_llm_agent_verified_1234",
+      "repeat_run_id": "-",
+      "detail": "2 manifest rows, attempts=[(0, 'CONTAMINATED', '2026-11-30T02:54:03+0000'), (1, 'CLEAN', '2026-11-30T03:02:02+0000')] - legitimate retry (attempt number increases)"
+    },
+    {
+      "kind": "runner_invocation_boundary",
+      "base_run_id": "scenario_a_multi_agent_42",
+      "repeat_run_id": "-",
+      "detail": "elapsed_s reset from 415.0 to 13.6 at line 2 (manifest spans more than one runner invocation)"
+    },
+    {
+      "kind": "pair_spans_runner_invocations",
+      "base_run_id": "scenario_a_llm_agent_42",
+      "repeat_run_id": "scenario_a_llm_agent_42_r2",
+      "detail": "base recorded in runner invocation segment 0, repeat in segment 1 - the pair was not executed back-to-back in one serial queue"
+    }
+  ],
+  "reporting_rule": "median + min/max + n; no means, no confidence intervals"
+}
