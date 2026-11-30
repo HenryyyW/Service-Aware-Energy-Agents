@@ -42,6 +42,7 @@ from src.agents.backend.api import (
     ApiPromptCallable,
     api_prompt_callable,
     DEFAULT_BASE_URL,
+    DEFAULT_TIMEOUT_S,
 )
 
 DUMMY_KEY = "dummy-key-for-tests-only"
@@ -142,12 +143,14 @@ class _FakeResponse:
         return None
 
 
-def _http_error(status: int, detail: str = "") -> urllib.error.HTTPError:
+def _http_error(
+    status: int, detail: str = "", headers: Optional[Dict[str, str]] = None
+) -> urllib.error.HTTPError:
     return urllib.error.HTTPError(
         url="https://api.test/v1/chat/completions",
         code=status,
         msg="mocked",
-        hdrs=None,
+        hdrs=headers,
         fp=io.BytesIO(json.dumps({"error": {"message": detail}}).encode("utf-8")),
     )
 
@@ -216,6 +219,50 @@ def _make_callable(**overrides) -> ApiPromptCallable:
 
 
 # ---------------------------------------------------------------------------
+# Transport: timeout defaults and precedence
+# ---------------------------------------------------------------------------
+
+
+def test_api_callable_default_timeout_is_240_not_legacy_120(monkeypatch):
+    monkeypatch.delenv("LLM_TIMEOUT_S", raising=False)
+    monkeypatch.delenv("SAEA_LLM_TIMEOUT_S", raising=False)
+    backend = ApiPromptCallable(model="gpt-4o-mini", api_key=DUMMY_KEY)
+    assert backend.timeout_s == DEFAULT_TIMEOUT_S == 240.0
+    assert backend.timeout_s != 120.0
+
+
+@pytest.mark.parametrize(
+    ("env_name", "configured", "expected"),
+    [("LLM_TIMEOUT_S", "275", 275.0), ("SAEA_LLM_TIMEOUT_S", "900", 900.0)],
+)
+def test_api_callable_timeout_env_overrides_default(
+    monkeypatch, env_name, configured, expected
+):
+    monkeypatch.delenv("LLM_TIMEOUT_S", raising=False)
+    monkeypatch.delenv("SAEA_LLM_TIMEOUT_S", raising=False)
+    monkeypatch.setenv(env_name, configured)
+    backend = ApiPromptCallable(model="gpt-4o-mini", api_key=DUMMY_KEY)
+    assert backend.timeout_s == expected
+
+
+def test_api_callable_explicit_timeout_overrides_env(monkeypatch):
+    monkeypatch.setenv("LLM_TIMEOUT_S", "275")
+    monkeypatch.setenv("SAEA_LLM_TIMEOUT_S", "900")
+    backend = ApiPromptCallable(model="gpt-4o-mini", api_key=DUMMY_KEY, timeout_s=90)
+    assert backend.timeout_s == 90.0
+
+
+@pytest.mark.parametrize("env_name", [None, "LLM_TIMEOUT_S"])
+def test_api_callable_explicit_none_uses_env_or_default(monkeypatch, env_name):
+    monkeypatch.delenv("LLM_TIMEOUT_S", raising=False)
+    monkeypatch.delenv("SAEA_LLM_TIMEOUT_S", raising=False)
+    if env_name is not None:
+        monkeypatch.setenv(env_name, "275")
+    backend = ApiPromptCallable(model="gpt-4o-mini", api_key=DUMMY_KEY, timeout_s=None)
+    assert backend.timeout_s == (275.0 if env_name else DEFAULT_TIMEOUT_S)
+
+
+# ---------------------------------------------------------------------------
 # Transport: happy paths
 # ---------------------------------------------------------------------------
 
@@ -249,6 +296,25 @@ def test_api_callable_posts_chat_completions_with_auth(monkeypatch):
     assert backend.call_count == 1
     assert len(backend.latency_samples_ms) == 1
     assert backend.last_error is None
+
+
+def test_api_request_body_and_content_length_are_consistent():
+    backend = _make_callable()
+    request = backend._request("dispatch prompt")
+    # urllib's standard HTTP/1.1 handler adds Content-Length during request
+    # preparation; no socket is opened by this direct method call.
+    handler = urllib.request.AbstractHTTPHandler()
+    handler.parent = urllib.request.OpenerDirector()
+    prepared = handler.do_request_(request)
+    assert int(prepared.get_header("Content-length")) == len(prepared.data)
+    assert json.loads(prepared.data.decode("utf-8")) == {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": "dispatch prompt"}],
+        "temperature": 0.0,
+        "seed": 42,
+        "max_tokens": 512,
+        "stream": False,
+    }
 
 
 def test_api_callable_returns_fenced_text_raw(monkeypatch):
@@ -286,13 +352,56 @@ def test_api_callable_retries_429_and_5xx_then_succeeds(monkeypatch):
             _chat_body(CLEAN_ACTIONS),
         ],
     )
-    backend = _make_callable(retry_backoff_s=0.5)
+    # Preserve this legacy mixed-status schedule; the production 429 default
+    # has dedicated long-window regression tests below.
+    backend = _make_callable(retry_backoff_s=0.5, rate_limit_backoff_s=[0.5])
     text = backend("prompt")
 
     assert text == CLEAN_ACTIONS
     assert len(captured["requests"]) == 3  # 1 initial + 2 retries
     assert captured["sleeps"] == [0.5, 1.0]  # short linear backoff
     assert backend.call_count == 1  # one logical call, like the controller's llm_calls
+
+
+def test_api_callable_429_uses_free_tier_exponential_backoff(monkeypatch):
+    captured = _install_fake_urlopen(
+        monkeypatch,
+        [
+            _http_error(429, "rate limited"),
+            _http_error(429, "rate limited"),
+            _http_error(429, "rate limited"),
+            _chat_body(CLEAN_ACTIONS),
+        ],
+    )
+    backend = _make_callable()
+    assert backend("prompt") == CLEAN_ACTIONS
+    assert len(captured["requests"]) == 4
+    assert captured["sleeps"] == [5.0, 15.0, 45.0]
+
+
+def test_api_callable_429_retry_after_takes_precedence(monkeypatch):
+    captured = _install_fake_urlopen(
+        monkeypatch,
+        [
+            _http_error(429, "rate limited", headers={"Retry-After": "60"}),
+            _chat_body(CLEAN_ACTIONS),
+        ],
+    )
+    backend = _make_callable()
+    assert backend("prompt") == CLEAN_ACTIONS
+    assert captured["sleeps"] == [60.0]
+
+
+def test_api_callable_429_exhausts_dedicated_budget(monkeypatch):
+    captured = _install_fake_urlopen(
+        monkeypatch, [_http_error(429, "rate limited") for _ in range(4)]
+    )
+    backend = _make_callable()
+    with pytest.raises(RuntimeError, match="429"):
+        backend("prompt")
+    assert len(captured["requests"]) == 4
+    assert captured["sleeps"] == [5.0, 15.0, 45.0]
+    assert backend.last_error_kind == "429"
 
 
 def test_api_callable_401_fails_fast_without_retry(monkeypatch):
@@ -475,6 +584,37 @@ def test_backend_from_env_builds_api_callable(monkeypatch, scenario):
     assert llm.agent_model_digest() is None  # filled from the first response
 
 
+def test_backend_from_env_uses_240_default_timeout(monkeypatch, scenario):
+    monkeypatch.setenv("AGENT_BACKEND", "api:gpt-4o-mini")
+    monkeypatch.setenv("LLM_API_KEY", DUMMY_KEY)
+    monkeypatch.delenv("LLM_TIMEOUT_S", raising=False)
+    monkeypatch.delenv("SAEA_LLM_TIMEOUT_S", raising=False)
+    llm = LLMAgentController(scenario, device_metadata=_metadata())
+    assert isinstance(llm._backend, ApiPromptCallable)
+    assert llm._backend.timeout_s == 240.0
+
+
+def test_backend_from_env_uses_model_base_url_and_timeout(monkeypatch, scenario):
+    captured = _install_fake_urlopen(monkeypatch, [_chat_body(CLEAN_ACTIONS)])
+    llm = _env_api_controller(
+        monkeypatch,
+        scenario,
+        agent_backend="api",
+        LLM_API_MODEL="poolside/laguna-xs-2.1",
+        LLM_BASE_URL="https://integrate.api.nvidia.com/v1/",
+        LLM_TIMEOUT_S="275",
+    )
+    llm.get_actions(_observations(), 0)
+    assert llm._backend.model == "poolside/laguna-xs-2.1"
+    assert llm._backend.timeout_s == 275.0
+    assert captured["requests"][0]["url"] == (
+        "https://integrate.api.nvidia.com/v1/chat/completions"
+    )
+    assert captured["requests"][0]["payload"]["model"] == "poolside/laguna-xs-2.1"
+    assert captured["requests"][0]["timeout"] == 275.0
+    assert llm.agent_stats()["agent_model_digest"] == MODEL_ID
+
+
 def test_backend_from_env_bare_api_uses_env_model(monkeypatch, scenario):
     monkeypatch.setenv("AGENT_BACKEND", "api")
     monkeypatch.setenv("LLM_API_MODEL", "claude-x")
@@ -529,6 +669,54 @@ def test_api_backend_clean_json_applied_with_tokens(monkeypatch, scenario):
     assert captured["requests"][0]["payload"]["model"] == "gpt-4o-mini"
 
 
+def test_generic_agent_validity_is_not_llm_per_step_validity():
+    """The same field name has deliberately different semantics in each block."""
+    from types import SimpleNamespace
+    from src.evaluation.metrics import compute_agent_metrics
+
+    history = [
+        SimpleNamespace(
+            constraint_violations=[],
+            grid_diagnostics={"power_flow_converged": True},
+        )
+        for _ in range(24)
+    ]
+    generic = compute_agent_metrics(history, [], 0, 1.0)
+    assert generic.first_attempt_validity == 1.0
+    synthetic_result = {
+        "agent": {"first_attempt_validity": generic.first_attempt_validity},
+        "controller_config": {"first_attempt_validity": 13 / 24},
+    }
+    assert (
+        synthetic_result["agent"]["first_attempt_validity"]
+        != synthetic_result["controller_config"]["first_attempt_validity"]
+    )
+
+    history[-1].constraint_violations = [{"category": "device_bound"}]
+    generic_with_violation = compute_agent_metrics(history, [], 0, 1.0)
+    assert generic_with_violation.first_attempt_validity == 0.0
+
+
+def test_llm_agent_stats_first_attempt_validity_is_per_step_share(
+    monkeypatch, scenario
+):
+    _install_fake_urlopen(
+        monkeypatch,
+        [_chat_body(CLEAN_ACTIONS) for _ in range(13)]
+        + [_http_error(401, "backend unavailable") for _ in range(11)],
+    )
+    llm = _env_api_controller(monkeypatch, scenario, SAEA_LLM_STRICT_BACKEND_ERRORS="0")
+    for timestep in range(24):
+        llm.get_actions(_observations(), timestep)
+    stats = llm.agent_stats()
+    assert stats["total_steps"] == 24
+    assert stats["llm_calls"] == 24
+    assert stats["first_attempt_validity"] == 13 / 24
+    assert stats["llm_backend_errors"] == 11
+    assert stats["llm_fallback_steps"] == 11
+    assert stats["llm_raw_parse_failures"] == 0
+
+
 def test_api_backend_fenced_output_recorded_and_applied(monkeypatch, scenario):
     fenced = f"```json\n{CLEAN_ACTIONS}\n```"
     _install_fake_urlopen(monkeypatch, [_chat_body(fenced)])
@@ -572,6 +760,60 @@ def test_api_backend_401_counts_backend_error_and_falls_back(monkeypatch, scenar
     assert stats["llm_backend_errors"] == 1
     assert stats["llm_calls"] == 1
     assert stats["llm_fallback_steps"] == 1
+
+
+def test_api_backend_strict_429_raises_instead_of_fallback(monkeypatch, scenario):
+    captured = _install_fake_urlopen(
+        monkeypatch, [_http_error(429, "rate limited") for _ in range(4)]
+    )
+    llm = _env_api_controller(monkeypatch, scenario, SAEA_LLM_STRICT_BACKEND_ERRORS="1")
+    with pytest.raises(RuntimeError, match="429"):
+        llm.get_actions(_observations(), 0)
+    stats = llm.agent_stats()
+    assert stats["llm_strict_backend_errors"] is True
+    assert stats["llm_backend_errors"] == 1
+    assert stats["llm_contaminated"] is True
+    assert stats["llm_backend_error_429_count"] == 1
+    assert stats["llm_backend_last_error_kind"] == "429"
+    assert "429" in stats["llm_backend_last_error"]
+    assert stats["llm_fallback_steps"] == 0
+    assert captured["sleeps"] == [5.0, 15.0, 45.0]
+
+
+@pytest.mark.parametrize(
+    (
+        "corrupt_reprompts",
+        "expected_corruptions",
+        "expected_repairs",
+        "expected_fallbacks",
+    ),
+    [("0", 1, 1, 0), ("1", 2, 2, 1)],
+)
+def test_hostile_detection_and_recovery_epochs(
+    monkeypatch,
+    scenario,
+    corrupt_reprompts,
+    expected_corruptions,
+    expected_repairs,
+    expected_fallbacks,
+):
+    _install_fake_urlopen(
+        monkeypatch, [_chat_body(CLEAN_ACTIONS), _chat_body(CLEAN_ACTIONS)]
+    )
+    llm = _env_api_controller(
+        monkeypatch,
+        scenario,
+        controller_cls=LLMVerifiedController,
+        SAEA_LLM_HOSTILE="out_of_bounds",
+        SAEA_LLM_HOSTILE_CORRUPT_REPROMPTS=corrupt_reprompts,
+    )
+    llm.get_actions(_observations(), 0)
+    stats = llm.agent_stats()
+    assert stats["hostile_corrupt_reprompts"] is (corrupt_reprompts == "1")
+    assert stats["hostile_corrupted_proposals"] == expected_corruptions
+    assert stats["repair_iterations"] == expected_repairs
+    assert stats["llm_fallback_steps"] == expected_fallbacks
+    assert stats["llm_calls"] == 2
 
 
 def test_api_backend_verified_arm_reprompt_over_api(monkeypatch, scenario):
@@ -661,6 +903,117 @@ def test_run_manifest_records_api_agent_fields(scenario, tmp_path, monkeypatch):
         result_data = json.load(handle)
     assert result_data["controller_config"]["type"] == "llm_agent"
     assert result_data["controller_config"]["agent_backend"] == "api"
+
+
+def test_strict_backend_error_exits_nonzero_without_success_artifact(
+    scenario, tmp_path
+):
+    """Strict CLI runs fail instead of writing an apparently successful run."""
+    import subprocess
+    import sys
+    import yaml
+
+    config_path = tmp_path / "scenario.yaml"
+    config_path.write_text(yaml.safe_dump(json.loads(scenario.model_dump_json())))
+    out_dir = tmp_path / "runs"
+    env = dict(os.environ)
+    env["AGENT_BACKEND"] = "api:api-test-model"
+    env["LLM_BASE_URL"] = "http://localhost:9"
+    env["LLM_API_KEY"] = DUMMY_KEY
+    env["SAEA_LLM_STRICT_BACKEND_ERRORS"] = "1"
+    env.pop("SAEA_LLM_BACKEND", None)
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "experiments.run_experiment",
+            "--config",
+            str(config_path),
+            "--controller",
+            "llm_agent",
+            "--seed",
+            "42",
+            "--max-steps",
+            "1",
+            "--output-dir",
+            str(out_dir),
+            "--run-id",
+            "llm_api_strict_failure_check",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=600,
+        env=env,
+    )
+    assert result.returncode != 0
+    assert "LLM API request failed" in result.stderr
+    run_dir = out_dir / "llm_ablation_test" / "llm_api_strict_failure_check"
+    assert not (run_dir / "result.json").exists()
+    assert not (run_dir / "manifest.json").exists()
+
+
+def test_manifest_writer_preserves_model_digest_and_backend_errors(
+    monkeypatch, scenario, tmp_path
+):
+    """Model provenance and visible 429 fallback metadata reach the manifest."""
+    from types import SimpleNamespace
+    import experiments.run_experiment as run_module
+
+    _install_fake_urlopen(
+        monkeypatch,
+        [_chat_body(CLEAN_ACTIONS)]
+        + [_http_error(429, "rate limited") for _ in range(4)],
+    )
+    llm = _env_api_controller(monkeypatch, scenario, SAEA_LLM_STRICT_BACKEND_ERRORS="0")
+    llm.get_actions(_observations(), 0)
+    fallback = llm.get_actions(_observations(), 1)
+    expected = RuleBasedController(scenario).get_actions(_observations(), 1)
+    assert _action_set(fallback.actions) == _action_set(expected.actions)
+    stats = llm.agent_stats()
+    assert stats["agent_model_digest"] == MODEL_ID
+    assert stats["llm_strict_backend_errors"] is False
+    assert stats["llm_backend_errors"] == 1
+    assert stats["llm_contaminated"] is True
+    assert stats["llm_backend_error_counts"] == {"429": 1}
+    assert stats["llm_backend_error_429_count"] == 1
+    assert stats["llm_backend_last_error_kind"] == "429"
+    assert "429" in stats["llm_backend_last_error"]
+    assert len(stats["llm_backend_last_error"]) <= 200
+    assert stats["llm_fallback_steps"] == 1
+
+    monkeypatch.setattr(run_module, "_citylearn_manifest_metadata", lambda _: {})
+    runner = run_module.ExperimentRunner.__new__(run_module.ExperimentRunner)
+    runner.scenario_config = scenario
+    runner.controller = llm
+    runner.coupler = SimpleNamespace(citylearn=object())
+    runner.run_dir = tmp_path
+    runner.history = []
+    runner.pricing_regime = None
+    runner.cost_basis = None
+    result = SimpleNamespace(
+        run_id="api_model_digest_check",
+        scenario_id=scenario.scenario_id,
+        controller_config={"type": "llm_agent", **stats},
+        random_seed=42,
+    )
+    runner._write_manifest(
+        result,
+        provenance={
+            "scenario_config_sha256": "test-config-hash",
+            "git_commit": "test-commit",
+            "git_dirty": False,
+        },
+    )
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["agent"]["agent_model_digest"] == MODEL_ID
+    assert manifest["controller"]["agent_model_digest"] == MODEL_ID
+    for section in (manifest["agent"], manifest["controller"]):
+        assert section["llm_backend_error_429_count"] == 1
+        assert section["llm_backend_error_counts"] == {"429": 1}
+        assert section["llm_backend_last_error_kind"] == "429"
+        assert "429" in section["llm_backend_last_error"]
+        assert section["llm_strict_backend_errors"] is False
+        assert section["llm_contaminated"] is True
 
 
 if __name__ == "__main__":
