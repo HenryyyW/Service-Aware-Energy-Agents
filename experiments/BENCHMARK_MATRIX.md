@@ -1,9 +1,53 @@
-# Benchmark matrix and statistical protocol (Phase 1)
+# Benchmark matrix and statistical protocol
 
-Scope: Phase 1 only. This file defines the reproducible benchmark matrix for the
-paper, the seed/statistics protocol, the measured runtime budget, and the
-measurement caveats that must be resolved before any result is used as a paper
-claim. The controls themselves are implemented in `src/controllers/`.
+> **Current state (2026-11-30).** This document began as the Phase 1 protocol
+> and its statistical protocol (sections 2 and 4) still applies. The paper's
+> **legs of record** are now the CityLearn **v3.8.1** re-run; the Phase 1
+> numbers further down are historical and superseded.
+
+## 0. Legs of record (CityLearn v3.8.1, commit `f1434b2c`)
+
+Pinned version: `citylearn==3.0.2` remains the default profile, with
+`citylearn==3.8.1` as the gated CI profile (`ci.yml` job "Python tests
+(citylearn 3.8.1)"); a paired 62-cell audit found a maximum relative cost
+difference of 1.58e-5% between the two versions, so the deterministic results
+are version-stable within that bound.
+
+| Leg | Composition | Runs |
+|---|---|---|
+| Deterministic matrix | 5 scenarios x 5 controllers (`rule_based`, `multi_agent`, `centralized`, `mpc`, `rl`) x 10 seeds (42, 123, 456, 789, 999, 1234, 2024, 3456, 5555, 8888) x 3 regimes (`pool_tou`, `lmp`, `p2p`) | 750 |
+| Scenario-D fix re-run | scenario D x 5 controllers x 10 seeds x 3 regimes | 150 |
+| Fallback-mode ablation | `llm_agent` vs `llm_agent_verified`, 5 scenarios x 2 arms x 5 seeds (42, 123, 456, 789, 999) | 50 |
+| Paired real-LLM screen (m2a_paired) | 100 base LLM-arm cells + 30 repeat cells + 50 `multi_agent` 24-step reference cells (179 clean, 1 quarantined) | 180 |
+| Hostile-proposer study (m2b) | 2 epochs (detection, recovery) x 5 scenarios x 2 arms x 3 seeds (42, 123, 456), 24 steps | 60 |
+
+- Configs: base `configs/scenario_*.yaml` + `--regime {pool_tou,lmp,p2p}`
+  (the `configs/m1/<regime>/` files are the older M1 price-formation layer and
+  are **not** the legs of record).
+- RL policies are retrained per scenario and encoder:
+  `Shared/paper_artifacts_381/rl_policies_381/scenario_<s>.json` (base) and
+  `lmp_scenario_<s>.json` (LMP encoder); visited states A/D/E 117, B 65, C 120.
+  Runtime fallback disclosure: base-encoder policies hit 0--1 unseen steps per
+  168-step episode (6 of 50 runs hit exactly one); the LMP-encoder policies hit
+  83--85 unseen steps (49--51%) in all 50 LMP-leg runs.
+- LLM arms: `llm_agent` / `llm_agent_verified` are implemented in
+  `src/controllers/llm_agent.py` (hosted-API proposer with per-step
+  verification and a bounded repair loop) and were screened in the m2a_paired
+  and m2b studies above. The NIM free tier rate-limits the upstream provider
+  (HTTP 429), so LLM screens must run serially and paced
+  (`Shared/saea-381-fullepisode-storage/screen/run_screen_serial.py`); a cell
+  with any backend error is quarantined and excluded.
+- Artifacts: `Shared/paper_artifacts_381/` (matrix per regime, d_rerun
+  subsets, ablation, m2a, m2b, rl_policies_381) with the regenerated analysis
+  under `.../analysis/`; the retired v3.0.2 record is `Shared/paper_artifacts/`.
+- Orchestration: `scripts/run_benchmark_supervisor.py` (protected mode; plan,
+  phase, reviewed-HEAD and approval records; retries = 0).
+
+## Phase 1 (historical record — superseded)
+
+The sections below are the original Phase 1 protocol and pilot measurements.
+They remain as the provenance of the statistical protocol; every number in them
+is superseded by the v3.8.1 legs of record above.
 
 ## 1. Controllers under test
 
@@ -13,11 +57,12 @@ claim. The controls themselves are implemented in `src/controllers/`.
 | `centralized` | `src/controllers/centralized.py` | requested kW per asset | Heuristic joint dispatch; **not** an optimizer |
 | `multi_agent` | `src/controllers/multi_agent.py` + `src/coordination/` | requested kW per asset | Planner/coder/executor/verifier/reporter scaffold with deterministic fallbacks |
 | `mpc` | `src/controllers/mpc.py` | requested kW per asset | Deterministic receding-horizon LP (SciPy/HiGHS), 24 h horizon, causal diurnal forecasts |
-| `rl` | `src/controllers/rl.py` + `experiments/train_rl.py` | requested kW per asset | Single centralized tabular Q-learning agent, 15 joint battery/EV levels (5 x 3), greedy evaluation from a saved policy (153 states visited in the scenario-A run) |
+| `rl` | `src/controllers/rl.py` + `experiments/train_rl.py` | requested kW per asset | Single centralized tabular Q-learning agent, 15 joint battery/EV levels (5 x 3), greedy evaluation from a saved policy (policy state counts under the v3.8.1 retraining: A/D/E 117, B 65, C 120; the Phase 1 scenario-A policy visited 153 states) |
 
-The brief's verified-vs-unverified agent baselines (`llm_agent`,
-`llm_agent_verified`) are declared in `src/schemas/report.py` but are not
-implemented yet; they are Phase 2 work and are excluded from this matrix.
+The verified-vs-unverified agent baselines (`llm_agent`,
+`llm_agent_verified`) are implemented in `src/controllers/llm_agent.py`
+(hosted-API proposer, per-step verification, bounded repair loop) and are
+screened in the m2a_paired and m2b studies listed in section 0.
 
 ## 2. Action interface contract
 
@@ -55,13 +100,15 @@ id/unit translation (`tests/test_baseline_controllers.py`).
 |---|---|---|
 | Scenarios | A baseline, B high EV penetration, C high PV + export cap, D energy sharing, E failures | 5 |
 | Controllers | `rule_based`, `multi_agent`, `centralized`, `mpc`, `rl` | 5 |
-| Regimes | `pool_tou`, `p2p` | 2 |
-| Seeds | 42, 123, 456, 789, 999 | 5 |
-| **Total runs** | | **250** |
+| Regimes | (Phase 1 listed `pool_tou`, `p2p`; the legs of record add `lmp`) | 3 |
+| Seeds | (Phase 1 used 5 seeds; the legs of record use 10 seeds) | 10 |
+| **Total runs** | (superseded: the legs of record are 750 + 150 + 50 + 180 + 60, section 0) | — |
 
 Seeds are shared across controllers within a scenario, so comparisons are
 paired by seed. The pilot uses three seeds (42, 123, 456) for scenario A; the
-brief's minimum is 3 runs per configuration and the full matrix uses 5.
+brief's minimum is 3 runs per configuration and the full matrix uses 5
+(the legs of record use 10: 42, 123, 456, 789, 999, 1234, 2024, 3456, 5555,
+8888).
 
 ### Runtime budget
 
