@@ -1,4 +1,5 @@
 import { ScatterplotLayer } from '@deck.gl/layers';
+import { cssVarRgba, DARK, toRgba } from '../../../styles/palette';
 
 interface Violation {
   type: 'voltage' | 'loading';
@@ -31,57 +32,53 @@ export function createViolationLayer({
     coordinates: [v.location.lon, v.location.lat] as [number, number],
   }));
 
-  // IEEE-style color scheme for power system violations
-// Critical: Red (#dc2626), Warning: Amber (#f59e0b), Selected: Blue (#3b82f6)
-const IEEE_COLORS = {
-  critical: { fill: [220, 38, 38, 220], pulse: [220, 38, 38, 150], line: [220, 38, 38, 200] },
-  warning: { fill: [245, 158, 11, 220], pulse: [245, 158, 11, 120], line: [245, 158, 11, 180] },
-  selected: { fill: [59, 130, 246, 255], pulse: [59, 130, 246, 150], line: [59, 130, 246, 200] },
-  normal: { fill: [34, 197, 94, 200] }, // Green for normal
-};
+  // Semantic colours from the single source of truth (src/styles/palette.ts),
+  // read through CSS custom properties so canvas follows the active theme.
+  const severityFill = (severity: 'warning' | 'critical') =>
+    severity === 'critical' ? cssVarRgba('sevCritical', 0.86) : cssVarRgba('sevWarning', 0.86);
+  const selectedFill = cssVarRgba('sevSelected', 1.0);
 
-const getFillColor = (d: any): [number, number, number, number] => {
-  if (d.isSelected) return IEEE_COLORS.selected.fill as [number, number, number, number];
+  const getFillColor = (d: any): [number, number, number, number] => {
+    if (d.isSelected) return selectedFill;
+    if (d.severity === 'critical') return severityFill('critical');
+    return severityFill('warning');
+  };
 
-  if (d.severity === 'critical') return IEEE_COLORS.critical.fill as [number, number, number, number];
-  return IEEE_COLORS.warning.fill as [number, number, number, number];
-};
+  const getRadius = (d: any): number => {
+    return d.severity === 'critical' ? 20 : 16;
+  };
 
-const getRadius = (d: any): number => {
-  return d.severity === 'critical' ? 20 : 16;
-};
+  const pulseLayerCritical = new ScatterplotLayer({
+    id: 'violation-pulse-critical',
+    data: data.filter((d) => d.severity === 'critical'),
+    getPosition: (d) => d.coordinates,
+    getRadius: (d) => getRadius(d) + 10 + Math.sin(Date.now() / 200) * 5,
+    getFillColor: () => cssVarRgba('sevCritical', 0.59),
+    getLineColor: () => cssVarRgba('sevCritical', 0.78),
+    getLineWidth: 2,
+    lineWidthMinPixels: 2,
+    stroked: true,
+    filled: false,
+    updateTriggers: {
+      getRadius: [Date.now()],
+    },
+  });
 
-const pulseLayerCritical = new ScatterplotLayer({
-  id: 'violation-pulse-critical',
-  data: data.filter(d => d.severity === 'critical'),
-  getPosition: (d) => d.coordinates,
-  getRadius: (d) => getRadius(d) + 10 + Math.sin(Date.now() / 200) * 5,
-  getFillColor: IEEE_COLORS.critical.pulse as [number, number, number, number],
-  getLineColor: IEEE_COLORS.critical.line as [number, number, number, number],
-  getLineWidth: 2,
-  lineWidthMinPixels: 2,
-  stroked: true,
-  filled: false,
-  updateTriggers: {
-    getRadius: [Date.now()],
-  },
-});
-
-const pulseLayerWarning = new ScatterplotLayer({
-  id: 'violation-pulse-warning',
-  data: data.filter(d => d.severity === 'warning'),
-  getPosition: (d) => d.coordinates,
-  getRadius: (d) => getRadius(d) + 8 + Math.sin(Date.now() / 300) * 4,
-  getFillColor: IEEE_COLORS.warning.pulse as [number, number, number, number],
-  getLineColor: IEEE_COLORS.warning.line as [number, number, number, number],
-  getLineWidth: 2,
-  lineWidthMinPixels: 2,
-  stroked: true,
-  filled: false,
-  updateTriggers: {
-    getRadius: [Date.now()],
-  },
-});
+  const pulseLayerWarning = new ScatterplotLayer({
+    id: 'violation-pulse-warning',
+    data: data.filter((d) => d.severity === 'warning'),
+    getPosition: (d) => d.coordinates,
+    getRadius: (d) => getRadius(d) + 8 + Math.sin(Date.now() / 300) * 4,
+    getFillColor: () => cssVarRgba('sevWarning', 0.47),
+    getLineColor: () => cssVarRgba('sevWarning', 0.70),
+    getLineWidth: 2,
+    lineWidthMinPixels: 2,
+    stroked: true,
+    filled: false,
+    updateTriggers: {
+      getRadius: [Date.now()],
+    },
+  });
 
   const mainLayer = new ScatterplotLayer({
     id: 'violations',
@@ -106,6 +103,39 @@ const pulseLayerWarning = new ScatterplotLayer({
   return [pulseLayerCritical, pulseLayerWarning, mainLayer];
 }
 
+/**
+ * Legend chips for the violation layer. Returns React nodes so the canvas shell
+ * can render a colour-blind-safe legend (colour + shape + label, never colour
+ * alone — per PDL §Principle 3).
+ */
+export function ViolationLegend() {
+  const chips = [
+    { label: 'Critical', token: 'sevCritical' as const, mark: '↯' },
+    { label: 'Warning', token: 'sevWarning' as const, mark: '⚠' },
+    { label: 'Normal', token: 'sevNormal' as const, mark: '●' },
+    { label: 'Selected', token: 'sevSelected' as const, mark: '◆' },
+  ];
+  return (
+    <div className="flex flex-wrap gap-2 text-caption">
+      {chips.map(({ label, token, mark }) => {
+        const rgba = toRgba(DARK[token], 1);
+        return (
+          <span
+            key={label}
+            className="flex items-center gap-1 px-2 py-1 rounded border border-border/60 bg-bg-elevated/90"
+            style={{
+              color: `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, 1)`,
+              borderColor: `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, 0.5)`,
+            }}
+          >
+            <span aria-hidden="true">{mark}</span>{label}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 interface VoltageHeatmapProps {
   buses: Array<{
     bus_id: string;
@@ -120,13 +150,19 @@ interface VoltageHeatmapProps {
 export function createVoltageHeatmapLayer({ buses, showHeatmap }: VoltageHeatmapProps) {
   if (!showHeatmap || buses.length === 0) return null;
 
-  const data = buses.map(bus => ({
+  const data = buses.map((bus) => ({
     ...bus,
     coordinates: [bus.lon, bus.lat] as [number, number],
-    // Normalize: 0.95 pu = 0 (blue), 1.00 pu = 0.33 (green), 1.05 pu = 0.66 (yellow), 1.10+ pu = 1 (red)
+    // Normalize: 0.95 pu = 0 (blue), 1.00 pu = 0.33 (green), 1.05 pu = 0.66 (amber), 1.10+ pu = 1 (red)
     // For violations < 0.95: 0.90 pu = -0.33 (dark blue), 0.85 pu = -0.66 (darker blue)
     voltageNormalized: Math.max(-1, Math.min(2, (bus.voltage_pu - 1.0) / 0.1 + 0.5)),
   }));
+
+  const underVoltage = toRgba(DARK.rampVoltage[0], 1);   // #1E40AF
+  const nominalLow = toRgba(DARK.rampVoltage[1], 1);     // #10B981
+  const nominal = toRgba(DARK.rampVoltage[2], 1);        // #22C55E
+  const high = toRgba(DARK.rampVoltage[3], 1);           // #F59E0B (amber stop — data ramp only)
+  const critical = toRgba(DARK.rampVoltage[4], 1);       // #DC2626
 
   return new ScatterplotLayer({
     id: 'voltage-heatmap',
@@ -134,40 +170,34 @@ export function createVoltageHeatmapLayer({ buses, showHeatmap }: VoltageHeatmap
     getPosition: (d) => d.coordinates,
     getFillColor: (d) => {
       const v = Math.max(0, Math.min(1, d.voltageNormalized));
-      // IEEE voltage profile: Blue (<0.95) -> Green (0.95-1.05) -> Yellow (1.05-1.10) -> Red (>1.10)
       if (v < 0.33) {
-        // Low voltage: Blue gradient
         const t = v / 0.33;
         return [
-          Math.round(30 * t + 15 * (1 - t)),      // R: 15-30 (dark blue)
-          Math.round(60 * t + 30 * (1 - t)),      // G: 30-60
-          Math.round(200 * (1 - t) + 150 * t),    // B: 200-150
-          180
+          Math.round(underVoltage[0] * t + nominalLow[0] * (1 - t)),
+          Math.round(underVoltage[1] * t + nominalLow[1] * (1 - t)),
+          Math.round(underVoltage[2] * t + nominalLow[2] * (1 - t)),
+          180,
         ];
       } else if (v < 0.5) {
-        // Nominal low: Green-blue
         const t = (v - 0.33) / 0.17;
         return [
-          Math.round(34 * (1 - t) + 34 * t),      // R: ~34
-          Math.round(150 * t + 60 * (1 - t)),     // G: 60-150
-          Math.round(100 * (1 - t) + 80 * t),     // B: 100-80
-          180
+          Math.round(nominalLow[0] * (1 - t) + nominal[0] * t),
+          Math.round(nominalLow[1] * (1 - t) + nominal[1] * t),
+          Math.round(nominalLow[2] * (1 - t) + nominal[2] * t),
+          180,
         ];
       } else if (v < 0.66) {
-        // Nominal: Green
-        return [34, 197, 94, 180];
+        return [nominal[0], nominal[1], nominal[2], 180];
       } else if (v < 0.83) {
-        // High voltage: Yellow
         const t = (v - 0.66) / 0.17;
         return [
-          Math.round(234 * t + 34 * (1 - t)),     // R: 34-234
-          Math.round(179 * t + 197 * (1 - t)),    // G: 197-179
-          Math.round(94 * (1 - t)),               // B: 94-0
-          180
+          Math.round(nominal[0] * (1 - t) + high[0] * t),
+          Math.round(nominal[1] * (1 - t) + high[1] * t),
+          Math.round(nominal[2] * (1 - t) + high[2] * t),
+          180,
         ];
       } else {
-        // Violation: Red
-        return [220, 38, 38, 200];
+        return [critical[0], critical[1], critical[2], 200];
       }
     },
     getRadius: 20,
@@ -191,12 +221,14 @@ interface LoadingHeatmapProps {
 export function createLoadingHeatmapLayer({ elements, showHeatmap }: LoadingHeatmapProps) {
   if (!showHeatmap || elements.length === 0) return null;
 
-  const data = elements.map(el => ({
+  const data = elements.map((el) => ({
     ...el,
     coordinates: [el.lon, el.lat] as [number, number],
-    // Normalize: 50% = 0.33 (green), 75% = 0.5 (yellow), 100% = 0.66 (orange), 125% = 0.83 (red), 150%+ = 1 (dark red)
     loadingNormalized: Math.max(0, Math.min(1, el.loading_pct / 150)),
   }));
+
+  const normal = toRgba(DARK.rampLoading[0], 1);   // #075985
+  const high = toRgba(DARK.rampLoading[1], 1);     // #00C0EF
 
   return new ScatterplotLayer({
     id: 'loading-heatmap',
@@ -204,33 +236,23 @@ export function createLoadingHeatmapLayer({ elements, showHeatmap }: LoadingHeat
     getPosition: (d) => d.coordinates,
     getFillColor: (d) => {
       const v = d.loadingNormalized;
-      // IEEE loading profile: Green (<50%) -> Yellow (50-75%) -> Orange (75-100%) -> Red (100-125%) -> Dark Red (>125%)
+      // Single-hue sequential ramp: blue → cyan. Severity is conveyed by
+      // discrete threshold chips + text, never by hue alone.
       if (v < 0.33) {
-        // Normal loading: Green
-        return [34, 197, 94, 150];
+        return [normal[0], normal[1], normal[2], 150];
       } else if (v < 0.5) {
-        // Caution: Yellow
         const t = (v - 0.33) / 0.17;
         return [
-          Math.round(234 * t + 34 * (1 - t)),
-          Math.round(179 * t + 197 * (1 - t)),
-          Math.round(94 * (1 - t)),
-          180
+          Math.round(normal[0] * (1 - t) + high[0] * t),
+          Math.round(normal[1] * (1 - t) + high[1] * t),
+          Math.round(normal[2] * (1 - t) + high[2] * t),
+          180,
         ];
       } else if (v < 0.66) {
-        // Warning: Orange
-        const t = (v - 0.5) / 0.16;
-        return [
-          249,
-          Math.round(115 * (1 - t) + 79 * t),  // 115 -> 79
-          22,
-          200
-        ];
+        return [high[0], high[1], high[2], 200];
       } else if (v < 0.83) {
-        // Critical: Red
-        return [220, 38, 38, 200];
+        return [criticalRed()[0], criticalRed()[1], criticalRed()[2], 200];
       } else {
-        // Severe: Dark Red
         return [153, 27, 27, 220];
       }
     },
@@ -239,4 +261,8 @@ export function createLoadingHeatmapLayer({ elements, showHeatmap }: LoadingHeat
     radiusMaxPixels: 80,
     pickable: false,
   });
+}
+
+function criticalRed(): [number, number, number, number] {
+  return toRgba(DARK.sevCritical, 1);
 }
