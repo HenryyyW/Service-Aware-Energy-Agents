@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 import { X } from 'lucide-react';
 import { ToastContext } from './ToastContext';
@@ -14,15 +14,36 @@ interface Toast {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // The current list is kept in a ref so that `addToast` can stay referentially
+  // stable. An unstable `addToast` re-creates every callback that depends on
+  // it, which silently re-runs the effects of any page that calls it from a
+  // `useCallback` dependency list (that is what made the report page reload
+  // itself in a loop after an error toast).
+  //
+  // The ref is updated **eagerly** (inside add/remove), not in an effect: two
+  // regions that fail in the same tick call `addToast` before React has
+  // re-rendered, so an effect-synced ref would still be empty and both
+  // identical toasts would be stacked.
+  const toastsRef = useRef<Toast[]>([]);
 
   const removeToast = useCallback((id: string) => {
+    toastsRef.current = toastsRef.current.filter((toast) => toast.id !== id);
     setToasts((prev) => prev.filter((toast) => toast.id !== id));
   }, []);
 
   const addToast = useCallback((toast: Omit<Toast, 'id'>) => {
+    // Dedupe: don't stack identical error toasts (same type + title) already on screen.
+    const existing = toastsRef.current.find(
+      (t) => t.type === toast.type && t.title === toast.title
+    );
+    if (existing) {
+      return existing.id;
+    }
+
     const id = Math.random().toString(36).substr(2, 9);
     const newToast = { ...toast, id };
-    setToasts((prev) => [...prev, newToast]);
+    toastsRef.current = [...toastsRef.current, newToast];
+    setToasts((prev) => (prev.some((item) => item.id === id) ? prev : [...prev, newToast]));
 
     if (toast.duration !== 0) {
       setTimeout(() => removeToast(id), toast.duration || 5000);

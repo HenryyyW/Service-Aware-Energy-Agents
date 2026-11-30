@@ -72,3 +72,84 @@ describe('ScenarioGeneratorPage confirm screen', () => {
     expect(screen.queryByText(/undefined/i)).not.toBeInTheDocument()
   })
 })
+
+describe('ScenarioGeneratorPage keyboard flow', () => {
+  const generated = (config: unknown) => ({
+    config,
+    plan_source: 'llm',
+    rejected_fields: [],
+    success: true,
+    iterations: 1,
+    final_verdict: null,
+    elapsed_s: 0,
+  })
+
+  it('moves the focus to the preview heading and announces the generation', async () => {
+    mockApi.generateScenario.mockResolvedValue(generated(fakeConfig) as never)
+
+    render(
+      <MemoryRouter>
+        <ScenarioGeneratorPage />
+      </MemoryRouter>,
+    )
+
+    const textarea = screen.getByPlaceholderText(/describe the community/i)
+    fireEvent.change(textarea, { target: { value: 'A renewable community with PV and batteries' } })
+    fireEvent.click(screen.getByRole('button', { name: /generate config/i }))
+
+    const heading = await screen.findByRole('heading', { name: /configuration preview/i })
+    // The "Generate config" button is unmounted by the view swap, so the focus
+    // is moved to the preview heading instead of falling back to <body>.
+    await waitFor(() => expect(document.activeElement).toBe(heading))
+    expect(
+      screen.getAllByRole('status').some((node) => node.textContent?.includes('Config generated')),
+    ).toBe(true)
+  })
+
+  it('keeps every provenance chip in the tab order with an accessible name', async () => {
+    mockApi.generateScenario.mockResolvedValue(generated(fakeConfig) as never)
+
+    render(
+      <MemoryRouter>
+        <ScenarioGeneratorPage />
+      </MemoryRouter>,
+    )
+
+    const textarea = screen.getByPlaceholderText(/describe the community/i)
+    fireEvent.change(textarea, { target: { value: 'A renewable community with PV and batteries' } })
+    fireEvent.click(screen.getByRole('button', { name: /generate config/i }))
+
+    await screen.findByRole('heading', { name: /configuration preview/i })
+    const chips = screen.getAllByLabelText(/^(given|assumed|default|missing)/)
+    expect(chips.length).toBeGreaterThan(0)
+    for (const chip of chips) {
+      expect(chip).toHaveAttribute('tabindex', '0')
+    }
+  })
+
+  it('moves the focus to the first validation error and announces the failure', async () => {
+    // An empty building list fails the client-side validator.
+    mockApi.generateScenario.mockResolvedValue(
+      generated({ ...fakeConfig, buildings: [] }) as never,
+    )
+
+    render(
+      <MemoryRouter>
+        <ScenarioGeneratorPage />
+      </MemoryRouter>,
+    )
+
+    const textarea = screen.getByPlaceholderText(/describe the community/i)
+    fireEvent.change(textarea, { target: { value: 'A community with no buildings' } })
+    fireEvent.click(screen.getByRole('button', { name: /generate config/i }))
+    await screen.findByRole('heading', { name: /configuration preview/i })
+
+    fireEvent.click(screen.getByRole('button', { name: /validate now/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/validation failed/i)
+    const firstError = alert.querySelector('li') as HTMLElement
+    expect(firstError).not.toBeNull()
+    await waitFor(() => expect(document.activeElement).toBe(firstError))
+  })
+})

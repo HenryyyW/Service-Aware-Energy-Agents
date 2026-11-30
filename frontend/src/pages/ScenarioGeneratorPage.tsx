@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { clsx } from 'clsx';
 import {
@@ -85,8 +85,13 @@ function ConfidenceChip({ prov, tooltip }: { prov: Provenance; tooltip?: string 
         CONFIDENCE_STYLE[prov]
       )}
       title={tooltip}
+      // The provenance of every field has to be reachable by keyboard and read
+      // out by a screen reader (Stage 1 content spec §4.3 step 2), so the chip
+      // is focusable and carries its own accessible name.
+      tabIndex={0}
+      aria-label={tooltip ? `${chip.label} — ${tooltip}` : chip.label}
     >
-      <span className="text-caption">{chip.glyph}</span>
+      <span className="text-caption" aria-hidden="true">{chip.glyph}</span>
       {chip.label}
     </span>
   );
@@ -293,6 +298,36 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
   const [planSource, setPlanSource] = useState<string | null>(null);
   const [rejectedFields, setRejectedFields] = useState<string[]>([]);
   const [showDiff, setShowDiff] = useState(false);
+  const [announcement, setAnnouncement] = useState('');
+
+  // Focus targets for the keyboard flow (§4.3 steps 1 and 2): the preview
+  // panel after a config is generated, and the first validation error.
+  const previewHeadingRef = useRef<HTMLHeadingElement>(null);
+  const firstErrorRef = useRef<HTMLLIElement>(null);
+
+  // After a successful generation the view swaps: the button that was
+  // activated is unmounted, so the focus would fall back to <body> and the
+  // keyboard user would lose their place. The focus moves to the preview
+  // panel heading instead (§4.3 step 1).
+  useEffect(() => {
+    if (step === 'confirm' && parsed) {
+      previewHeadingRef.current?.focus();
+    }
+  }, [step, parsed]);
+
+  // The validation result is announced and the focus lands on the first
+  // problem when the config is not valid (§4.3 step 2).
+  useEffect(() => {
+    if (!validation) return;
+    if (validation.valid) {
+      setAnnouncement('Validation passed — ready to run');
+    } else {
+      setAnnouncement(
+        `Validation failed — ${validation.errors.length} problem(s) to fix`,
+      );
+      firstErrorRef.current?.focus();
+    }
+  }, [validation]);
 
   const handleExample = useCallback((ex: (typeof EXAMPLES)[number]) => {
     setDescription(ex.description);
@@ -329,6 +364,7 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
       setStep('confirm');
       setValidation(null);
       setLastRunId(null);
+      setAnnouncement('Config generated');
     } catch (e: any) {
       setError({ message: e.response?.data?.detail || e.message || 'Failed to generate config' });
     } finally {
@@ -392,6 +428,9 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
   if (step === 'input') {
     return (
       <div className="h-full flex flex-col">
+        <div role="status" aria-live="polite" className="sr-only">
+          {announcement}
+        </div>
         <div className="p-4 border-b border-border/30 bg-surface/50">
           <h1 className="font-display font-semibold text-heading-1 text-text">Generate Scenario</h1>
           <p className="text-caption text-text">Describe an energy community in natural language, review the generated config, then run it.</p>
@@ -423,7 +462,11 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
                 </div>
               </div>
               {error && (
-                <div className="p-3 rounded-lg border border-violation/30 bg-violation/10">
+                <div
+                  role="alert"
+                  tabIndex={-1}
+                  className="p-3 rounded-lg border border-violation/30 bg-violation/10"
+                >
                   <div className="flex items-start gap-2 mb-1">
                     <AlertTriangle className="w-4 h-4 mt-0.5 text-violation" />
                     <p className="font-body font-medium text-body-sm text-violation">Generation failed</p>
@@ -446,6 +489,9 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
 
   return (
     <div className="h-full flex flex-col">
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
       <div className="p-4 border-b border-border/30 bg-surface/50">
         <div className="flex items-center justify-between">
           <div>
@@ -493,7 +539,13 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-body font-medium text-body text-text">Configuration preview</h3>
+                  <h3
+                    ref={previewHeadingRef}
+                    tabIndex={-1}
+                    className="font-body font-medium text-body text-text"
+                  >
+                    Configuration preview
+                  </h3>
                   <p className="text-caption text-text">Review field-by-field before running.</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -536,14 +588,21 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
                 </div>
               )}
               {validation && (
-                <div className={clsx('p-3 rounded-lg border', validation.valid ? 'border-energy/30 bg-energy/10' : 'border-violation/30 bg-violation/10')}>
+                <div
+                  role={validation.valid ? 'status' : 'alert'}
+                  className={clsx('p-3 rounded-lg border', validation.valid ? 'border-energy/30 bg-energy/10' : 'border-violation/30 bg-violation/10')}
+                >
                   <div className="flex items-start gap-2 mb-1">
                     {validation.valid ? <CheckCircle className="w-4 h-4 mt-0.5 text-energy" /> : <AlertCircle className="w-4 h-4 mt-0.5 text-violation" />}
                     <p className="font-body font-medium text-body-sm">{validation.valid ? 'Valid — ready to run' : 'Validation failed — fix before running'}</p>
                   </div>
                   {validation.errors.length > 0 && (
                     <ul className="text-caption text-violation/80 mt-1 list-disc list-inside space-y-1">
-                      {validation.errors.map((e) => <li key={e}>{e}</li>)}
+                      {validation.errors.map((e, index) => (
+                        <li key={e} ref={index === 0 ? firstErrorRef : undefined} tabIndex={index === 0 ? -1 : undefined}>
+                          {e}
+                        </li>
+                      ))}
                     </ul>
                   )}
                   {validation.warnings.length > 0 && (
@@ -554,7 +613,11 @@ export function ScenarioGeneratorPageContent({ generateScenario: propGenerate }:
                 </div>
               )}
               {error && (
-                <div className="p-3 rounded-lg border border-violation/30 bg-violation/10">
+                <div
+                  role="alert"
+                  tabIndex={-1}
+                  className="p-3 rounded-lg border border-violation/30 bg-violation/10"
+                >
                   <div className="flex items-start gap-2 mb-1">
                     <AlertCircle className="w-4 h-4 mt-0.5 text-violation" />
                     <p className="font-body font-medium text-body-sm text-violation">{error.field ? `Run rejected — ${error.field}` : 'Run rejected'}</p>
