@@ -1,5 +1,6 @@
 import { ScatterplotLayer } from '@deck.gl/layers';
 import { type Building } from '../../../api/types';
+import { cssVarRgba, DARK, toRgba } from '../../../styles/palette';
 
 interface LMPLayerProps {
   buildings: Building[];
@@ -47,15 +48,18 @@ export function createLMPLayer({
     };
   });
 
-  const getFillColor = (d: any): [number, number, number, number] => {
-    if (d.isSelected) return [0, 192, 239, 255]; // --color-sun (IEEE blue)
+  const lowPrice = toRgba(DARK.rampPrice[0], 1);   // #005d94
+  const highPrice = toRgba(DARK.rampPrice[1], 1);  // #00C0EF
 
-    // IEEE-blue sequential ramp (low -> high price): #005d94 -> #00C0EF
+  const getFillColor = (d: any): [number, number, number, number] => {
+    if (d.isSelected) return cssVarRgba('sevSelected', 1);
+
+    // IEEE-blue sequential ramp (low -> high price): reads palette rampPrice token.
     const t = d.normalizedPrice;
     return [
-      0,                                     // R
-      Math.round(93 * (1 - t) + 192 * t),    // G
-      Math.round(148 * (1 - t) + 239 * t),   // B
+      Math.round(lowPrice[0] * (1 - t) + highPrice[0] * t),
+      Math.round(lowPrice[1] * (1 - t) + highPrice[1] * t),
+      Math.round(lowPrice[2] * (1 - t) + highPrice[2] * t),
       220,
     ];
   };
@@ -84,16 +88,17 @@ export function createLMPLayer({
   });
 }
 
-// Legend helper for LMP layer
+// Legend helper for LMP layer — ramp reads palette rampPrice token.
 export function getLMPColorScale(minPrice: number, maxPrice: number, steps = 5): Array<{ price: number; color: string; label: string }> {
   const scale = [];
+  const low = toRgba(DARK.rampPrice[0], 1);   // #005d94
+  const high = toRgba(DARK.rampPrice[1], 1);  // #00C0EF
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const price = minPrice + (maxPrice - minPrice) * t;
-    // IEEE-blue sequential ramp: #005d94 -> #00C0EF
-    const r = 0;
-    const g = Math.round(93 * (1 - t) + 192 * t);
-    const b = Math.round(148 * (1 - t) + 239 * t);
+    const r = Math.round(low[0] * (1 - t) + high[0] * t);
+    const g = Math.round(low[1] * (1 - t) + high[1] * t);
+    const b = Math.round(low[2] * (1 - t) + high[2] * t);
     scale.push({
       price,
       color: `rgb(${r}, ${g}, ${b})`,

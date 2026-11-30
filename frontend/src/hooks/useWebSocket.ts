@@ -12,6 +12,7 @@ export function useWebSocketConnection(): WebSocketConnectionState {
     lastMessageTime: null,
     stale: false,
     reconnectAttempts: 0,
+    hasConnected: false,
   });
 
   useEffect(() => {

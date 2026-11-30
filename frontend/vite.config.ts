@@ -30,6 +30,24 @@ export default defineConfig({
       },
     },
   },
+  // `vite preview` (npm run serve) does not inherit `server.proxy`, so the
+  // preview build could not reach a local backend at all — every /api call
+  // 404ed and the UI only ever showed its empty/error states.
+  preview: {
+    port: 4173,
+    host: '0.0.0.0',
+    proxy: {
+      '/api': {
+        target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
+        changeOrigin: true,
+      },
+      '/ws': {
+        target: process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:8001',
+        ws: true,
+        changeOrigin: true,
+      },
+    },
+  },
   build: {
     outDir: 'dist',
     sourcemap: true,

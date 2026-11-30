@@ -188,7 +188,7 @@ function SpatialMap({ buildings }: { buildings: ScenarioConfig['buildings'] }) {
 
   return (
     <div className="relative w-full h-full">
-      <div className="absolute inset-0 bg-[#f0f4f8] border border-border/30">
+      <div className="absolute inset-0 bg-surface border border-border/30">
         {locations.map((loc) => {
           const x = ((loc.lon - minLon) / lonSpan) * 100;
           const y = 100 - ((loc.lat - minLat) / latSpan) * 100;
@@ -210,7 +210,7 @@ function SpatialMap({ buildings }: { buildings: ScenarioConfig['buildings'] }) {
           );
         })}
       </div>
-      <div className="absolute bottom-2 left-2 right-2 p-3 bg-white/90 backdrop-blur rounded-lg border border-border/30">
+      <div className="absolute bottom-2 left-2 right-2 p-3 bg-surface/90 backdrop-blur rounded-lg border border-border/30">
         <p className="font-body font-medium text-body-sm text-text">
           {buildingsList.length} building{buildingsList.length !== 1 ? 's' : ''} on map
         </p>
