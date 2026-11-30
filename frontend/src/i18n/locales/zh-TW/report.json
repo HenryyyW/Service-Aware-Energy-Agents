@@ -8,6 +8,7 @@
     "settlement": "結算"
   },
   "layer": {
+    "ariaLabel": "報告層級",
     "run": "執行",
     "community": "社群",
     "asset": "資產"

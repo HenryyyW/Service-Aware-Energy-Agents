@@ -8,6 +8,7 @@
     "settlement": "Settlement"
   },
   "layer": {
+    "ariaLabel": "Report layers",
     "run": "Run",
     "community": "Community",
     "asset": "Asset"

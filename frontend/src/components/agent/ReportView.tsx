@@ -78,7 +78,6 @@ export function ReportView({ report, onDownload }: ReportViewProps) {
       {/* Status Bar */}
       <div className="flex items-center justify-between px-4 py-2 border-t border-border/30 bg-surface/50">
         <div className="flex items-center gap-4 text-caption text-text-muted">
-          <span>{taskReport.length} characters</span>
           <span>{taskReport.split('\n').length} lines</span>
         </div>
         <div className="flex items-center gap-2">

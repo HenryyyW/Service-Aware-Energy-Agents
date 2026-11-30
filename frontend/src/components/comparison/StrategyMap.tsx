@@ -90,7 +90,10 @@ export function StrategyMap({ buildings, violations, className }: StrategyMapPro
         })}
       </div>
 
-      <div className="absolute bottom-2 left-2 right-2 p-2 bg-white/90 backdrop-blur rounded-lg border border-border/30 text-[10px] text-text-muted">
+      {/* The legend surface follows the theme (`--color-surface`), otherwise the
+          light-theme white keeps the dark theme's muted text on a light plate
+          (2.13:1) — a colour-contrast violation. */}
+      <div className="absolute bottom-2 left-2 right-2 p-2 bg-surface/90 backdrop-blur rounded-lg border border-border/30 text-[10px] text-text-muted">
         <div className="flex flex-wrap gap-3">
           <span className="flex items-center gap-1">
             <span className="w-2 h-2 rounded-full bg-energy text-space" />
