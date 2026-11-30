@@ -669,6 +669,54 @@ def test_api_backend_clean_json_applied_with_tokens(monkeypatch, scenario):
     assert captured["requests"][0]["payload"]["model"] == "gpt-4o-mini"
 
 
+def test_generic_agent_validity_is_not_llm_per_step_validity():
+    """The same field name has deliberately different semantics in each block."""
+    from types import SimpleNamespace
+    from src.evaluation.metrics import compute_agent_metrics
+
+    history = [
+        SimpleNamespace(
+            constraint_violations=[],
+            grid_diagnostics={"power_flow_converged": True},
+        )
+        for _ in range(24)
+    ]
+    generic = compute_agent_metrics(history, [], 0, 1.0)
+    assert generic.first_attempt_validity == 1.0
+    synthetic_result = {
+        "agent": {"first_attempt_validity": generic.first_attempt_validity},
+        "controller_config": {"first_attempt_validity": 13 / 24},
+    }
+    assert (
+        synthetic_result["agent"]["first_attempt_validity"]
+        != synthetic_result["controller_config"]["first_attempt_validity"]
+    )
+
+    history[-1].constraint_violations = [{"category": "device_bound"}]
+    generic_with_violation = compute_agent_metrics(history, [], 0, 1.0)
+    assert generic_with_violation.first_attempt_validity == 0.0
+
+
+def test_llm_agent_stats_first_attempt_validity_is_per_step_share(
+    monkeypatch, scenario
+):
+    _install_fake_urlopen(
+        monkeypatch,
+        [_chat_body(CLEAN_ACTIONS) for _ in range(13)]
+        + [_http_error(401, "backend unavailable") for _ in range(11)],
+    )
+    llm = _env_api_controller(monkeypatch, scenario, SAEA_LLM_STRICT_BACKEND_ERRORS="0")
+    for timestep in range(24):
+        llm.get_actions(_observations(), timestep)
+    stats = llm.agent_stats()
+    assert stats["total_steps"] == 24
+    assert stats["llm_calls"] == 24
+    assert stats["first_attempt_validity"] == 13 / 24
+    assert stats["llm_backend_errors"] == 11
+    assert stats["llm_fallback_steps"] == 11
+    assert stats["llm_raw_parse_failures"] == 0
+
+
 def test_api_backend_fenced_output_recorded_and_applied(monkeypatch, scenario):
     fenced = f"```json\n{CLEAN_ACTIONS}\n```"
     _install_fake_urlopen(monkeypatch, [_chat_body(fenced)])
