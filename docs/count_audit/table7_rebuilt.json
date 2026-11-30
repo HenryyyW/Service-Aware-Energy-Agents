@@ -1,0 +1,54 @@
+{
+ "aggregates": {
+  "detection_unverified": {
+   "n": 15,
+   "cost_median": 417.28,
+   "cost_min": 331.33,
+   "cost_max": 418.71,
+   "unrepaired_min": 240,
+   "unrepaired_max": 312,
+   "fallback_min": 0,
+   "fallback_max": 0,
+   "backend_errors_total": 0
+  },
+  "detection_verified": {
+   "n": 15,
+   "cost_median": 165.15,
+   "cost_min": 120.28,
+   "cost_max": 172.66,
+   "unrepaired_min": 0,
+   "unrepaired_max": 0,
+   "fallback_min": 24,
+   "fallback_max": 24,
+   "backend_errors_total": 0
+  },
+  "recovery_unverified": {
+   "n": 15,
+   "cost_median": 417.33,
+   "cost_min": 317.21,
+   "cost_max": 418.66,
+   "unrepaired_min": 240,
+   "unrepaired_max": 312,
+   "fallback_min": 0,
+   "fallback_max": 0,
+   "backend_errors_total": 0
+  },
+  "recovery_verified": {
+   "n": 15,
+   "cost_median": 417.85,
+   "cost_min": 325.93,
+   "cost_max": 421.17,
+   "unrepaired_min": 0,
+   "unrepaired_max": 0,
+   "fallback_min": 0,
+   "fallback_max": 0,
+   "backend_errors_total": 0
+  }
+ },
+ "reference": {
+  "n": 15,
+  "cost_median": 183.03,
+  "cost_min": 117.96,
+  "cost_max": 219.84
+ }
+}

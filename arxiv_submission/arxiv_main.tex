@@ -124,8 +124,9 @@ agreeing 10 of 10), a component result we report at its measured level
 rather than as a platform claim; the repair component's earlier
 ``scaffolded'' status is superseded by this sub-bar measurement. All
 artifacts are reproducible: manifests
-throughout, bit-identical same-seed repeats, and a measured 0.668 median
-CI half-width ratio from five to ten seeds.
+throughout, bit-identical same-seed repeats, and a measured median
+CI half-width ratio of 1.553 from five to ten seeds (ten-seed half-width
+0.644 of the five-seed one).
 \end{abstract}
 
 \keywords{renewable energy communities, virtual simulator, LLM-assisted scenario authoring, multi-agent control, power system simulation, pricing regimes, verification}
@@ -860,8 +861,13 @@ results.
 \centering
 \caption{M2b hostile-proposer study, recomputed from the 60 final cell
 artifacts under CityLearn v3.8.1 (provenance:
-\texttt{paper\_artifacts\_381/m2b/}; per-cell values and the epoch summary:
-\texttt{saea-381-fullepisode-storage/screen/analysis/M2B\_EPOCH\_SUMMARY.md}).
+\texttt{paper\_artifacts\_381/m2b/}; committed per-cell list
+\texttt{docs/reviewer\_response/e1\_cells.csv} and reference cells
+\texttt{docs/reviewer\_response/m2b\_reference\_cells.csv}; audit trail
+\texttt{docs/count\_audit/table7\_rebuilt.md}; epoch summary:
+\texttt{saea-381-fullepisode-storage/screen/analysis/M2B\_EPOCH\_SUMMARY.md};
+the 2026-11-08/09 v3.0.2 provenance is retained as the
+\texttt{*\_legacy\_3.0.2} files under \texttt{docs/}).
 Definitions and denominators, stated once: ``fallback steps'' is the recorded
 \texttt{llm\_fallback\_steps} counter summed over the cell set (denominator =
 24 steps $\times$ cells in the set), ``cost'' is reported as
@@ -1044,7 +1050,8 @@ zero grid violations, re-run KPI-for-KPI identical). (2) \emph{Config
 distinctness}: each scenario has a distinct \texttt{scenario\_config\_sha256}
 per seed. (3) \emph{CI tightening}: moving from 5 to 10 seeds shrinks the
 median 95\% CI half-width by a factor of
-0.668 (median over the 25 scenario $\times$ controller groups of the
+0.644 (median five-seed/ten-seed half-width ratio 1.553; mean 1.693, range
+[1.350, 2.104], over the 25 scenario $\times$ controller groups of the
 pool-TOU leg). Load/PV traces depend only on (seed, filename)
 (Section~\ref{sec:setup}), so residual CI width reflects controller-level
 nondeterminism only (e.g.\ MPC's between-seed cost spread, $\pm 21.93$ USD in
@@ -1063,6 +1070,11 @@ manifest and analyses (cell-level verdicts, epoch $\times$ arm medians, the
 30-pair repeat analysis) live under
 \texttt{Shared/saea-381-fullepisode-storage/screen/}. Raw run directories
 ship as checksummed release artifacts with INDEX.json and SHA256SUMS;
+the M2b per-cell list and reference cells are version-controlled next to this
+paper's sources (\texttt{docs/reviewer\_response/e1\_cells.csv},
+\texttt{docs/reviewer\_response/m2b\_reference\_cells.csv}, audit trail
+\texttt{docs/count\_audit/table7\_rebuilt.md}; the retired v3.0.2 provenance
+is retained as the \texttt{*\_legacy\_3.0.2} files under \texttt{docs/});
 scenario configs, the benchmark matrix definition, and the analysis scripts
 are version-controlled alongside this paper's sources. Install and run
 instructions (dependencies, one-command smoke run, full-matrix
@@ -1171,42 +1183,71 @@ code-repair benchmark against seeded controller defects.
 
 \begin{table}[htbp]
 \centering
-\caption{Per-cell endpoint-degradation detail for the M2b recovery epoch (30 cells; the keep rule is \texttt{llm\_backend\_errors} $\leq 2$ AND \texttt{llm\_calls} $\geq$ steps AND telemetry recorded). Quarantined cells are excluded from headline statistics; their per-cell values are reported here. Raw L1 counts (out-of-bounds proposal values forwarded by the unverified arm; blocked at the proposal layer in the verified arm) are in \texttt{docs/reviewer\_response/e1\_cells.csv}.}
+\caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms $\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the artifact rule: status completed, zero \texttt{llm\_backend\_errors}, zero \texttt{llm\_raw\_parse\_failures}; in the detection epoch the verified arm's 24 fallback steps per cell are the intended fail-safe (every proposal and re-prompt corrupted by design, zero unrepaired violations). The detection-epoch verified cells therefore show 48 calls (24 first attempts + 24 re-prompts) and no repair rate (repair by construction impossible); recovery-epoch verified cells repair 24 of 24. Raw per-cell values (out-of-bounds proposal values forwarded by the unverified arm; blocked at the proposal layer in the verified arm; corrupted-proposal counts; fallback steps) are in \texttt{docs/reviewer\_response/e1\_cells.csv}, and the headline audit trail is in \texttt{docs/count\_audit/table7\_rebuilt.md}.}
 \label{app:cells}
 \begin{tabular}{lllrrrrl}
 \toprule
 Scenario & Seed & Arm & LLM calls & Backend errors & Fallback steps & Repair success & Keep \\
-\midrule
-a & 123 & unverified & 24 & 1 & 1 & -- & KEEP \\
-a & 123 & verified & 47 & 1 & 1 & 0.9565 & KEEP \\
-a & 42 & unverified & 24 & 2 & 2 & -- & KEEP \\
-a & 42 & verified & 47 & 1 & 1 & 0.9565 & KEEP \\
-a & 456 & unverified & 24 & 1 & 1 & -- & KEEP \\
-a & 456 & verified & 48 & 0 & 0 & 1.0 & KEEP \\
+a & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
+a & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
+a & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+a & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
+a & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
+a & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
 b & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-b & 123 & verified & 48 & 0 & 0 & 1.0 & KEEP \\
-b & 42 & unverified & 24 & 2 & 2 & -- & KEEP \\
-b & 42 & verified & 48 & 0 & 0 & 1.0 & KEEP \\
-b & 456 & unverified & 24 & 2 & 2 & -- & KEEP \\
-b & 456 & verified & 47 & 2 & 2 & 0.9166 & KEEP \\
+b & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
+b & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+b & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
+b & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
+b & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
 c & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 123 & verified & 47 & 3 & 3 & 0.88 & quarantine \\
 c & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 42 & verified & 48 & 0 & 0 & 1.0 & KEEP \\
 c & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-c & 456 & verified & 46 & 2 & 2 & 0.9090 & KEEP \\
+c & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
+c & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
+c & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
 d & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 123 & verified & 47 & 1 & 1 & 0.9565 & KEEP \\
-d & 42 & unverified & 24 & 1 & 1 & -- & KEEP \\
-d & 42 & verified & 48 & 0 & 0 & 1.0 & KEEP \\
+d & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
 d & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
-d & 456 & verified & 48 & 0 & 0 & 1.0 & KEEP \\
+d & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
+d & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
+d & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
 e & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 123 & verified & 48 & 0 & 0 & 1.0 & KEEP \\
 e & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
-e & 42 & verified & 48 & 3 & 3 & 0.8888 & quarantine \\
-e & 456 & unverified & 24 & 1 & 2 & -- & KEEP \\
-e & 456 & verified & 47 & 2 & 2 & 0.9166 & KEEP \\
+e & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+e & 123 & verified & 48 & 0 & 24 & -- & KEEP \\
+e & 42 & verified & 48 & 0 & 24 & -- & KEEP \\
+e & 456 & verified & 48 & 0 & 24 & -- & KEEP \\
+a & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
+a & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
+a & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+a & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+a & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+a & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+b & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
+b & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
+b & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+b & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+b & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+b & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+c & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
+c & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
+c & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+c & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+c & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+c & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+d & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
+d & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
+d & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+d & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+d & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+d & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+e & 123 & unverified & 24 & 0 & 0 & -- & KEEP \\
+e & 42 & unverified & 24 & 0 & 0 & -- & KEEP \\
+e & 456 & unverified & 24 & 0 & 0 & -- & KEEP \\
+e & 123 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+e & 42 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
+e & 456 & verified & 48 & 0 & 0 & 1.0000 & KEEP \\
 \bottomrule
 \end{tabular}
 \end{table}
