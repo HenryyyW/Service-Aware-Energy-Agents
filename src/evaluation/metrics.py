@@ -616,6 +616,9 @@ def compute_agent_metrics(
     )
 
     metrics.task_success_rate = 1.0 if valid_steps == total_steps else 0.0
+    # Generic binary constraint flag, not LLM per-step proposal validity. The
+    # latter is controller_config.first_attempt_validity, computed by
+    # LLMAgentController.agent_stats() as first_attempt_valid / total_steps.
     metrics.first_attempt_validity = 1.0 if valid_steps == total_steps else 0.0
     metrics.simulation_success_rate = (
         sim_success / total_steps if total_steps > 0 else 1.0
