@@ -122,6 +122,9 @@ class AgentMetrics(BaseModel):
     """Code agent performance metrics."""
 
     task_success_rate: float = 0.0
+    # Generic binary constraint flag (1.0/0.0), not LLM per-step validity.
+    # For LLM runs use controller_config.first_attempt_validity, which is
+    # first_attempt_valid / total_steps from the controller's agent_stats().
     first_attempt_validity: float = 0.0
     simulation_success_rate: float = 0.0
     repair_success_rate: float = 0.0
