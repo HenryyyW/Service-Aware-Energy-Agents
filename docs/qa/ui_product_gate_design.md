@@ -85,3 +85,10 @@ Environment: clean origin/main worktree (f1434b2), `npm ci && npm run build`,
   sanity test that every semantic token resolves. **4/4 passed.**
 - The fix (give semantic tokens their own values, single-source the canvas
   palette) belongs to FE W0.
+- **Tripwire flipped (2026-11-30):** FE W0 landed the fix on
+  `feature/ui-product-v2` — `--color-warning` now follows `--color-sev-warning`
+  (not `--color-grid`), `--color-success` follows `--color-sev-normal` (not
+  `--color-energy`), `--color-info` follows `--color-asset-ev` (not `--color-ev`).
+  The three assertions were flipped from pinning the bug (`.toBe(true)`) to
+  guarding against regression (`.toBe(false)`) and renamed accordingly, per
+  the flip-me instructions above. **4/4 passed** against the fixed CSS.

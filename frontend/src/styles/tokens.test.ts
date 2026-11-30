@@ -12,15 +12,11 @@ import { resolve } from 'node:path'
  * hardcodes its own IEEE RGB arrays, so these CSS tokens are the single
  * place a UI test can enforce.
  *
- * KNOWN BUG (found 2026-11-28, fix owned by FE W0 "color single source"):
- *   index.css currently has --color-warning: var(--color-grid),
- *   --color-success: var(--color-energy), --color-info: var(--color-ev).
- *
- * TRIPWIRE: the first three tests pin the CURRENT (buggy) aliasing so the
- * state is explicit and reviewed. When W0 gives the semantic tokens their
- * own values, these tests FAIL — flip each assertion to `.not` to be
- * (`toBe(false)` → expect(isAliasOf(...)).toBe(false)) and rename the
- * tests from "pins the known bug" to "guards against regression".
+ * HISTORY: the aliasing bug was found on 2026-11-28 (originally owned by
+ * FE W0 "color single source"). It was fixed in FE W0 on
+ * `feature/ui-product-v2` (`--color-warning` now follows
+ * `--color-sev-warning` instead of `--color-grid`), so the tripwire has
+ * been flipped from "pin the current bug" to "guard against regression".
  */
 
 const cssPath = resolve(__dirname, '..', 'index.css')
@@ -36,16 +32,16 @@ function isAliasOf(token: string, target: string): boolean {
 }
 
 describe('semantic design tokens vs channel colors', () => {
-  test('KNOWN BUG (W0 to fix): warning token is an alias of the grid color', () => {
-    expect(isAliasOf('color-warning', 'color-grid')).toBe(true)
+  test('guards against regression: warning token is not an alias of the grid color', () => {
+    expect(isAliasOf('color-warning', 'color-grid')).toBe(false)
   })
 
-  test('KNOWN BUG (W0 to fix): success token is an alias of the energy color', () => {
-    expect(isAliasOf('color-success', 'color-energy')).toBe(true)
+  test('guards against regression: success token is not an alias of the energy color', () => {
+    expect(isAliasOf('color-success', 'color-energy')).toBe(false)
   })
 
-  test('KNOWN BUG (W0 to fix): info token is an alias of the ev color', () => {
-    expect(isAliasOf('color-info', 'color-ev')).toBe(true)
+  test('guards against regression: info token is not an alias of the ev color', () => {
+    expect(isAliasOf('color-info', 'color-ev')).toBe(false)
   })
 
   test('every semantic token resolves to a concrete value or an existing alias', () => {
