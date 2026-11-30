@@ -270,6 +270,9 @@ class LLMAgentController(BaseController):
                 f"SAEA_LLM_HOSTILE must be one of {HOSTILE_MODES}, got {mode!r}"
             )
         self.hostile_mode = mode
+        self.hostile_corrupt_reprompts = os.environ.get(
+            "SAEA_LLM_HOSTILE_CORRUPT_REPROMPTS", ""
+        ).strip().lower() in {"1", "true", "yes", "on"}
         self.hostile_corrupted_proposals = 0
         self.verification_failures: Counter = Counter()
         self.unparseable_outputs = 0
@@ -284,6 +287,12 @@ class LLMAgentController(BaseController):
         self.llm_raw_parse_failures = 0
         self.llm_fenced_outputs = 0
         self.llm_backend_errors = 0
+        self.llm_backend_error_counts: Counter = Counter()
+        self.llm_backend_last_error_kind: Optional[str] = None
+        self.llm_backend_last_error: Optional[str] = None
+        self.strict_backend_errors = os.environ.get(
+            "SAEA_LLM_STRICT_BACKEND_ERRORS", ""
+        ).strip().lower() in {"1", "true", "yes", "on"}
         self._latency_samples_ms: List[float] = []
         self.llm_prompt_tokens = 0
         self.llm_completion_tokens = 0
@@ -362,7 +371,6 @@ class LLMAgentController(BaseController):
                     os.environ.get("SAEA_LLM_TEMPERATURE", self.sampling_temperature)
                 ),
                 seed=self.sampling_seed,
-                timeout_s=float(os.environ.get("SAEA_LLM_TIMEOUT_S", "120")),
                 max_tokens=int(os.environ.get("SAEA_LLM_NUM_PREDICT", "512")),
             )
 
@@ -478,6 +486,17 @@ class LLMAgentController(BaseController):
         self.llm_prompt_tokens += int(usage.get("prompt") or 0)
         self.llm_completion_tokens += int(usage.get("completion") or 0)
 
+    def _record_backend_error(self, exc: Exception) -> None:
+        """Make transport failures visible in result and manifest metadata."""
+        self.llm_backend_errors += 1
+        kind = getattr(self._backend, "last_error_kind", None)
+        if kind is None:
+            kind = getattr(exc, "code", None) or type(exc).__name__
+        kind = str(kind)
+        self.llm_backend_error_counts[kind] += 1
+        self.llm_backend_last_error_kind = kind
+        self.llm_backend_last_error = str(exc)[:200]
+
     def _call_backend(
         self,
         observations: Dict[str, Any],
@@ -503,8 +522,10 @@ class LLMAgentController(BaseController):
             completion_tokens_before = getattr(callable_backend, "completion_tokens", 0)
             try:
                 raw = callable_backend(prompt)  # type: ignore[operator]
-            except Exception:
-                self.llm_backend_errors += 1
+            except Exception as exc:
+                self._record_backend_error(exc)
+                if self.strict_backend_errors:
+                    raise
                 return None
             self._record_tokens(
                 {
@@ -573,8 +594,10 @@ class LLMAgentController(BaseController):
                         budget=budget,
                     )
                 )
-        except Exception:
-            self.llm_backend_errors += 1
+        except Exception as exc:
+            self._record_backend_error(exc)
+            if self.strict_backend_errors:
+                raise
             return None
         self._record_call_latency(float(getattr(response, "latency_ms", 0.0)))
         self._record_tokens(getattr(response, "token_usage", None))
@@ -616,7 +639,11 @@ class LLMAgentController(BaseController):
             self.llm_fenced_outputs += 1
         elif status == "invalid":
             self.llm_raw_parse_failures += 1
-        if is_first_attempt and actions and self.hostile_mode == "out_of_bounds":
+        if (
+            (is_first_attempt or self.hostile_corrupt_reprompts)
+            and actions
+            and self.hostile_mode == "out_of_bounds"
+        ):
             actions = self._corrupt_out_of_bounds(actions)
             self.hostile_corrupted_proposals += 1
         return actions, status
@@ -779,6 +806,12 @@ class LLMAgentController(BaseController):
             "llm_raw_parse_failures": self.llm_raw_parse_failures,
             "llm_fenced_outputs": self.llm_fenced_outputs,
             "llm_backend_errors": self.llm_backend_errors,
+            "llm_contaminated": self.llm_backend_errors > 0,
+            "llm_backend_error_counts": dict(self.llm_backend_error_counts),
+            "llm_backend_error_429_count": self.llm_backend_error_counts.get("429", 0),
+            "llm_backend_last_error_kind": self.llm_backend_last_error_kind,
+            "llm_backend_last_error": self.llm_backend_last_error,
+            "llm_strict_backend_errors": self.strict_backend_errors,
             "llm_latency_p50_ms": _percentile(samples, 0.50),
             "llm_latency_p95_ms": _percentile(samples, 0.95),
             "llm_prompt_tokens": self.llm_prompt_tokens,
@@ -796,6 +829,7 @@ class LLMAgentController(BaseController):
             "verification_failures": dict(self.verification_failures),
             "unparseable_outputs": self.unparseable_outputs,
             "hostile_mode": self.hostile_mode,
+            "hostile_corrupt_reprompts": self.hostile_corrupt_reprompts,
             "hostile_corrupted_proposals": self.hostile_corrupted_proposals,
         }
 
