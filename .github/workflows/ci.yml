@@ -19,46 +19,6 @@ env:
 
 jobs:
   python-tests:
-    name: Python tests (pytest)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11.17"
-          cache: pip
-          cache-dependency-path: pyproject.toml
-
-      - name: Install package
-        run: |
-          python -m pip install --upgrade pip
-          # citylearn 3.7/3.8 shipped breaking changes (charger-id
-          # uniqueness, action-set renames, time_step_ratio resample
-          # rejection); pin 3.0.2 to match uv.lock. Do not remove casually.
-          pip install -e ".[api]" "citylearn==3.0.2"
-
-      - name: Run test suite
-        run: pytest -q tests --junitxml=reports/pytest.xml
-
-      - name: Upload test report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: pytest-report
-          path: reports/pytest.xml
-
-  # GATED NEXT-PROFILE SUITE — not the default.
-  # Runs the same pytest suite against citylearn 3.8.1 (the candidate next
-  # profile). This job is informational until the flip: the default/paper
-  # profile stays 3.0.2 (jobs above). Flip conditions (all required before
-  # the default changes):
-  #   1. this 3.8.1 suite AND the 3.0.2 suite are both green, and
-  #   2. the migration-parity decision is made by the team.
-  # Do not treat a red run here as a release blocker; do not delete the
-  # 3.0.2 pins above when enabling this job.
-  python-tests-citylearn-381:
     name: Python tests (citylearn 3.8.1)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -71,31 +31,67 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Install package (ephemeral next-profile pin)
+      - name: Install package (default profile)
         run: |
           python -m pip install --upgrade pip
-          # GATED NEXT PROFILE — ephemeral checkout mutation. A plain
-          # `pip install -e ".[api]" "citylearn==3.8.1"` cannot work: the
-          # editable install re-anchors pyproject's ==3.0.2 pin into the
-          # same resolution, so the two exact pins collide
-          # (ResolutionImpossible). This job therefore swaps the pin to
-          # 3.8.1 in ITS OWN checkout only; the tracked default stays
-          # 3.0.2 (pyproject/uv.lock/default jobs above) and this mutation
-          # is never committed.
-          test "$(grep -c 'citylearn==3.0.2' pyproject.toml)" = "1"
-          sed -i 's/citylearn==3.0.2/citylearn==3.8.1/' pyproject.toml
-          grep -q 'citylearn==3.8.1' pyproject.toml
+          # DEFAULT PROFILE: citylearn 3.8.1 — installed through the tracked
+          # pyproject pin (no swap needed post-flip). The legacy 3.0.2 job
+          # below is the ONLY place that mutates the pin, inside its own
+          # checkout (never committed): an explicit second exact pin in the
+          # same pip resolution would collide (ResolutionImpossible).
           pip install -e ".[api]"
 
       - name: Run test suite
-        run: python -m pytest -q tests --junitxml=reports/pytest-381.xml
+        run: pytest -q tests --junitxml=reports/pytest.xml
 
       - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pytest-report-381
-          path: reports/pytest-381.xml
+          name: pytest-report
+          path: reports/pytest.xml
+
+  # LEGACY / PAPER-BASELINE PROFILE — second CI profile. The default is
+  # 3.8.1 (job above); this job keeps CI watching the 3.0.2 baseline that
+  # produced the existing paper numbers, so a regression there is caught.
+  # Same ephemeral pin-swap mechanism, reversed: swap the tracked pin to
+  # 3.0.2 in this job's own checkout (never committed). Do not delete this
+  # job while the paper baseline must stay reproducible.
+  python-tests-citylearn-302-legacy:
+    name: Python tests (citylearn 3.0.2 legacy profile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.17"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install package (legacy profile, ephemeral pin swap)
+        run: |
+          python -m pip install --upgrade pip
+          # LEGACY PROFILE: citylearn 3.0.2 (torch-bearing dependency set).
+          # pyproject tracks ==3.8.1 as the default, so this job swaps the
+          # pin in its own checkout (never committed); installing the
+          # editable project together with an explicit second exact pin in
+          # the same resolution would collide (ResolutionImpossible).
+          test "$(grep -c 'citylearn==3.8.1' pyproject.toml)" = "1"
+          sed -i 's/citylearn==3.8.1/citylearn==3.0.2/' pyproject.toml
+          grep -q 'citylearn==3.0.2' pyproject.toml
+          pip install -e ".[api]"
+
+      - name: Run test suite
+        run: python -m pytest -q tests --junitxml=reports/pytest-legacy.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-report-legacy
+          path: reports/pytest-legacy.xml
           if-no-files-found: ignore
           retention-days: 7
 
@@ -145,13 +141,12 @@ jobs:
           restore-keys: |
             citylearn-datasets-v1-
 
-      - name: Install package
+      - name: Install package (default profile)
         run: |
           python -m pip install --upgrade pip
-          # citylearn 3.7/3.8 shipped breaking changes (charger-id
-          # uniqueness, action-set renames, time_step_ratio resample
-          # rejection); pin 3.0.2 to match uv.lock. Do not remove casually.
-          pip install -e . "citylearn==3.0.2"
+          # DEFAULT PROFILE: citylearn 3.8.1 — installed through the tracked
+          # pyproject pin (no swap needed post-flip).
+          pip install -e .
 
       # Warm the vendored cache so the reproducibility run never hits the
       # CityLearn GitHub API from a rate-limited shared runner IP (the 403

@@ -97,13 +97,12 @@ jobs:
           restore-keys: |
             citylearn-datasets-v1-
 
-      - name: Install package
+      - name: Install package (default profile)
         run: |
           python -m pip install --upgrade pip
-          # citylearn 3.7/3.8 shipped breaking changes (charger-id
-          # uniqueness, action-set renames, time_step_ratio resample
-          # rejection); pin 3.0.2 to match uv.lock. Do not remove casually.
-          pip install -e ".[api]" "citylearn==3.0.2"
+          # DEFAULT PROFILE: citylearn 3.8.1 — installed through the tracked
+          # pyproject pin (no swap needed post-flip).
+          pip install -e ".[api]"
 
       - name: Prefetch CityLearn datasets
         run: |
@@ -249,13 +248,12 @@ jobs:
           restore-keys: |
             citylearn-datasets-v1-
 
-      - name: Install package
+      - name: Install package (default profile)
         run: |
           python -m pip install --upgrade pip
-          # citylearn 3.7/3.8 shipped breaking changes (charger-id
-          # uniqueness, action-set renames, time_step_ratio resample
-          # rejection); pin 3.0.2 to match uv.lock. Do not remove casually.
-          pip install -e . "citylearn==3.0.2"
+          # DEFAULT PROFILE: citylearn 3.8.1 — installed through the tracked
+          # pyproject pin (no swap needed post-flip).
+          pip install -e .
 
       # Vendored-cache determinism gate: run prefetch twice (first may
       # download/vendor, second must be a pure cache hit) and assert the

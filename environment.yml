@@ -12,7 +12,9 @@ dependencies:
   - pyyaml=6.0
   - tqdm=4.66
   - pip:
-    - citylearn==3.0.2
+    # Default profile, matches pyproject/uv.lock/CI (3.8.1). The 3.0.2
+    # paper baseline remains available via the CI legacy-profile job.
+    - citylearn==3.8.1
     - pandapower>=3.0.0
     - gymnasium>=0.29.0
     - pydantic>=2.5.0
