@@ -26,7 +26,7 @@ uses ``rl_single``; both are accepted everywhere a controller name is
 read (``CONTROLLER_ALIASES``).
 
 The run bundle lives outside the repository (default
-``/home/user/OpenBot/Shared/paper_artifacts_381``) and is ~3.5 GB, so it
+the standard Shared layout under the user home directory) and is ~3.5 GB, so it
 is a CLI argument: pass ``--bundle`` to point at another checkout of the
 bundle. When the bundle directory is absent the script prints a clear
 message and exits 0, so CI on a fork or a fresh clone stays green; when
@@ -36,7 +36,7 @@ pattern deviates, the script exits 1.
 Run from the repository root::
 
     python scripts/check_dispatch_regimes.py \\
-        --bundle /home/user/OpenBot/Shared/paper_artifacts_381
+        --bundle "$SAEA_PAPER_BUNDLE"
 """
 
 from __future__ import annotations
@@ -45,6 +45,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -77,7 +78,18 @@ EXPECTED_DIFFER: dict[tuple[str, str], dict[str, str]] = {
 
 SCENARIOS = ("scenario_a", "scenario_b", "scenario_c", "scenario_d", "scenario_e")
 
-DEFAULT_BUNDLE = Path("/home/user/OpenBot/Shared/paper_artifacts_381")
+
+def default_bundle() -> Path:
+    """Default bundle location, without hardcoding a machine-specific path.
+
+    Resolution order: the ``SAEA_PAPER_BUNDLE`` environment variable, then
+    the standard Shared layout under the user's home directory (where the
+    paper bundle is kept on the team's build machine).
+    """
+    from_env = os.environ.get("SAEA_PAPER_BUNDLE")
+    if from_env:
+        return Path(from_env)
+    return Path.home() / "OpenBot" / "Shared" / "paper_artifacts_381"
 
 
 def legs_root(bundle: Path) -> Path:
@@ -202,8 +214,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--bundle",
         type=Path,
-        default=DEFAULT_BUNDLE,
-        help="Path to the paper run bundle (default: %(default)s)",
+        default=default_bundle(),
+        help="Path to the paper run bundle (default: $SAEA_PAPER_BUNDLE or "
+        "~/{OpenBot/Shared/paper_artifacts_381})",
     )
     parser.add_argument(
         "--report",
