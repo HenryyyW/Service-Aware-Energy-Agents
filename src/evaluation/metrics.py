@@ -524,7 +524,7 @@ def compute_service_metrics(
 
 def compute_grid_metrics(
     history: List[SimulationStepResult],
-    timestep_minutes: int = 15,
+    effective_timestep_minutes: int = 60,
     re_dispatch_count: int = 0,
     voltage_violations_detected: int = 0,
     voltage_violations_resolved: int = 0,
@@ -533,7 +533,15 @@ def compute_grid_metrics(
     resolution_rate: float = 0.0,
     avg_resolution_steps: float = 0.0,
 ) -> GridMetrics:
-    """Compute grid feasibility metrics."""
+    """Compute grid feasibility metrics.
+
+    ``effective_timestep_minutes`` is the dataset-native step length, not the
+    configured ``timestep_minutes``: a violation's duration is an energy-like
+    quantity (hours), so it must use the step the simulation actually ran.
+    """
+    timestep_hours = get_timestep_hours(
+        {"effective_timestep_minutes": effective_timestep_minutes}
+    )
     metrics = GridMetrics()
 
     total_steps = len(history)
@@ -557,7 +565,7 @@ def compute_grid_metrics(
             for diag in step.grid_diagnostics.get("diagnostics", []):
                 if diag.get("category") == "voltage":
                     voltage_violations += 1
-                    voltage_violation_duration += timestep_minutes / 60
+                    voltage_violation_duration += timestep_hours
                     v = diag.get("values", {}).get("voltage_pu", 1.0)
                     max_voltage = max(max_voltage, v)
                     min_voltage = min(min_voltage, v)

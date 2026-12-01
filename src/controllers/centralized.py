@@ -4,9 +4,10 @@ from typing import Optional, List, Dict, Any
 
 from src.controllers import BaseController
 from src.schemas.action import RequestedActions, Action, ActionType
-from src.simulation.time_utils import get_hour_of_day, get_hours_per_step
 from src.schemas.scenario import (
     ScenarioConfig,
+    get_hour_of_day,
+    get_timestep_hours,
     BatteryConfig,
     EVConfig,
     FlexibleLoadConfig,
@@ -65,9 +66,7 @@ class CentralizedController(BaseController):
         self._compute_community_totals(observations)
 
         # Get current hour from the dataset-native simulation resolution.
-        hour_of_day = get_hour_of_day(
-            timestep, get_hours_per_step(self.scenario_config)
-        )
+        hour_of_day = get_hour_of_day(self.scenario_config, timestep)
 
         # Determine community PV availability (for better coordination)
         community_has_excess_pv = self.community_pv_total > self.community_load_total
@@ -173,7 +172,7 @@ class CentralizedController(BaseController):
                     + (
                         charge_kw
                         * battery.efficiency_charge
-                        * get_hours_per_step(self.scenario_config)
+                        * get_timestep_hours(self.scenario_config)
                     )
                     / capacity_kwh
                 )
@@ -192,7 +191,7 @@ class CentralizedController(BaseController):
                     deficit, max_power, (current_soc - battery.soc_min) * capacity_kwh
                 )
                 new_soc = current_soc - (
-                    discharge_kw * get_hours_per_step(self.scenario_config)
+                    discharge_kw * get_timestep_hours(self.scenario_config)
                 ) / (capacity_kwh * battery.efficiency_discharge)
                 self.battery_soc[battery_id] = max(new_soc, battery.soc_min)
                 return Action(
@@ -247,7 +246,7 @@ class CentralizedController(BaseController):
         # Energy needed
         energy_needed = (ev.target_soc - current_soc) * capacity_kwh
         required_power = energy_needed / max(
-            hours_remaining, get_hours_per_step(self.scenario_config)
+            hours_remaining, get_timestep_hours(self.scenario_config)
         )
 
         # Determine charge power
@@ -270,7 +269,7 @@ class CentralizedController(BaseController):
         if charge_kw > 0.1:
             new_soc = (
                 current_soc
-                + (charge_kw * ev.efficiency * get_hours_per_step(self.scenario_config))
+                + (charge_kw * ev.efficiency * get_timestep_hours(self.scenario_config))
                 / capacity_kwh
             )
             self.ev_soc[ev_id] = min(new_soc, 1.0)
@@ -315,7 +314,7 @@ class CentralizedController(BaseController):
             # Community has excess PV - more likely to run flexible loads
             if pv_gen > fl.power_kw * 0.3:  # Lower threshold when community has excess
                 power_kw = fl.power_kw
-                energy_this_step = power_kw * get_hours_per_step(self.scenario_config)
+                energy_this_step = power_kw * get_timestep_hours(self.scenario_config)
                 self.flexible_load_progress[fl_id] = progress + energy_this_step
 
                 return Action(
@@ -331,7 +330,7 @@ class CentralizedController(BaseController):
                 pv_gen > fl.power_kw * 0.7
             ):  # Higher threshold when community has deficit
                 power_kw = fl.power_kw
-                energy_this_step = power_kw * get_hours_per_step(self.scenario_config)
+                energy_this_step = power_kw * get_timestep_hours(self.scenario_config)
                 self.flexible_load_progress[fl_id] = progress + energy_this_step
 
                 return Action(

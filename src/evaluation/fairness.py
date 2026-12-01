@@ -8,6 +8,7 @@ from src.schemas.report import PerMemberMetrics, ServiceMetrics
 from src.schemas.action import SimulationStepResult, ActionType
 from src.schemas.scenario import (
     ScenarioConfig,
+    get_hour_of_day,
     get_effective_timestep_minutes,
     get_timestep_hours,
 )
@@ -140,11 +141,11 @@ class FairnessAnalyzer:
         """
         costs: Dict[str, Optional[float]] = {m: 0.0 for m in self.member_ids}
         interrupted: set = set()
-        timestep_hours = self._timestep_minutes / 60.0
+        timestep_hours = get_timestep_hours(self.scenario_config)
 
         for step in history:
             obs = step.observations
-            hour_of_day = (step.timestep * self._timestep_minutes / 60.0) % 24.0
+            hour_of_day = get_hour_of_day(self.scenario_config, step.timestep)
             for member in self.member_ids:
                 if member in interrupted:
                     continue
@@ -261,7 +262,7 @@ class FairnessAnalyzer:
                         member.grid_export_kwh += -net_demand
 
                     # Calculate cost for this building at this step
-                    hour_of_day = (h.timestep * self._timestep_minutes / 60.0) % 24.0
+                    hour_of_day = get_hour_of_day(self.scenario_config, h.timestep)
                     # Determine period
                     if hour_of_day < 7 or hour_of_day >= 23:
                         period = "off_peak"
@@ -349,7 +350,9 @@ class FairnessAnalyzer:
                 ev_departed = False
                 ev_departure_soc = None
                 departure_hour = _time_to_hour(ev.departure_time)
-                departure_timestep = int(departure_hour * 60 / self._timestep_minutes)
+                departure_timestep = int(
+                    departure_hour / get_timestep_hours(self.scenario_config)
+                )
 
                 for h in member_history:
                     # Update EV SOC from observation if available
@@ -448,7 +451,7 @@ class FairnessAnalyzer:
                         member.grid_export_kwh += -net_demand
 
                     # Calculate cost for this building at this step
-                    hour_of_day = (h.timestep * self._timestep_minutes / 60.0) % 24.0
+                    hour_of_day = get_hour_of_day(self.scenario_config, h.timestep)
                     # Determine period
                     if hour_of_day < 7 or hour_of_day >= 23:
                         period = "off_peak"
@@ -536,7 +539,9 @@ class FairnessAnalyzer:
                 ev_departed = False
                 ev_departure_soc = None
                 departure_hour = _time_to_hour(ev.departure_time)
-                departure_timestep = int(departure_hour * 60 / self._timestep_minutes)
+                departure_timestep = int(
+                    departure_hour / get_timestep_hours(self.scenario_config)
+                )
 
                 for h in member_history:
                     # Update EV SOC from observation if available

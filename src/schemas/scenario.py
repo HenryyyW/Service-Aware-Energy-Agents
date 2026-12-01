@@ -254,7 +254,18 @@ def get_timestep_hours(scenario_config: Any) -> float:
     return get_effective_timestep_minutes(scenario_config) / 60.0
 
 
+def hour_of_day_from_step(timestep: int, hours_per_step: float) -> float:
+    """Map a simulation step to its clock hour from an explicit step length.
+
+    Callers that only receive the step duration (the coordination agents get
+    it from the coordinator's context) use this form; callers that hold the
+    scenario config should use :func:`get_hour_of_day` instead.
+    """
+    if hours_per_step <= 0.0:
+        raise ValueError("hours_per_step must be positive")
+    return (timestep * hours_per_step) % 24.0
+
+
 def get_hour_of_day(scenario_config: Any, timestep: int) -> float:
     """Map a simulation step to its clock hour on the native-step basis."""
-    elapsed_hours = timestep * get_timestep_hours(scenario_config)
-    return elapsed_hours % 24.0
+    return hour_of_day_from_step(timestep, get_timestep_hours(scenario_config))

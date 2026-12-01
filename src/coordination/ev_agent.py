@@ -10,7 +10,7 @@ from src.coordination.base import (
 )
 from src.schemas.scenario import EVConfig
 from src.schemas.action import Action, ActionType
-from src.simulation.time_utils import get_hour_of_day
+from src.schemas.scenario import hour_of_day_from_step
 
 
 class EVAgent(CoordinationAgent):
@@ -67,7 +67,7 @@ class EVAgent(CoordinationAgent):
         # Calculate current hour from the real simulation resolution (agents
         # previously assumed 15-min steps, drifting 4x at hourly resolution)
         hours_per_step = float(context["hours_per_step"])
-        hour_of_day = get_hour_of_day(timestep, hours_per_step)
+        hour_of_day = hour_of_day_from_step(timestep, hours_per_step)
 
         # Check connection
         self.connected = self._is_connected(hour_of_day)

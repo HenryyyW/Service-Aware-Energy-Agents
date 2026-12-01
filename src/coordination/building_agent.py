@@ -18,7 +18,7 @@ from src.schemas.scenario import (
     FlexibleLoadConfig,
 )
 from src.schemas.action import Action, ActionType
-from src.simulation.time_utils import get_hour_of_day
+from src.schemas.scenario import hour_of_day_from_step
 
 
 class BuildingAgent(CoordinationAgent):
@@ -245,7 +245,7 @@ class FlexibleLoadAgent(CoordinationAgent):
 
         controller = RuleBasedController.__new__(RuleBasedController)
         hours_per_step = float(context["hours_per_step"])
-        hour_of_day = get_hour_of_day(timestep, hours_per_step)
+        hour_of_day = hour_of_day_from_step(timestep, hours_per_step)
 
         start_hour = controller._time_to_hour(self.config.earliest_start)
         end_hour = controller._time_to_hour(self.config.latest_end)
