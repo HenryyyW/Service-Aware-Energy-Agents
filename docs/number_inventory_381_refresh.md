@@ -179,3 +179,43 @@ PM's authorization):**
 
 **Then:** only edit the tex; every number in sections 0–12 above is replaced by
 the regenerated value, never by hand.
+
+## 15. The mechanical refresh script (built 2026-12-01)
+
+`docs/refresh_paper_numbers.py` implements sections 0–12 of this list as one
+bundle-driven pass:
+
+```bash
+# acceptance test: reproduce today's committed numbers from the 381 bundle
+PYTHONPATH=. python docs/refresh_paper_numbers.py \
+    --bundle /home/user/OpenBot/Shared/paper_artifacts_381 \
+    --revision HEAD --out docs/refresh_out/381 --dry-run
+
+# the real refresh once the new bundle exists
+PYTHONPATH=. python docs/refresh_paper_numbers.py \
+    --bundle /home/user/OpenBot/Shared/paper_artifacts_382 \
+    --revision HEAD --out docs/refresh_out/382
+```
+
+It reads the paper text from git (`git show <rev>:arxiv_submission/arxiv_main.tex`),
+regenerates every bundle-derivable quantity with the statistics protocol the
+tables use (paired per-seed deltas vs `rule_based`, Student-t 95% CI
+half-widths, Holm within scenario), keeps the three energy bases unmixed, reports
+LLM arms as median [min, max] with n, and writes `paper_numbers_*.json`,
+`refresh_report_*.md` and `substitutions_*.json` (the literal-for-literal edit
+list for the tex, so no number is ever typed at the editing stage).
+
+**381 dry-run result (2026-12-01):** 82 bundle-derivable quantities checked;
+80 reproduce the committed paper exactly. The two that do not are paper-vs-bundle
+divergences, now flagged for the refresh to fix mechanically:
+
+| Quantity | Paper (4422c75) | 381 bundle | Note |
+|---|---|---|---|
+| Table 4 (`tab:d-kpis`) MPC EV completion CI | $0.997 \pm 0.007$ | $0.997 \pm 0.006$ | the committed rebuild `docs/d_table_rebuild/d_kpis_pool_tou.md` agrees with the bundle; the paper's 0.007 is the outlier |
+| §4.3 ablation wall time | 16–33 s (median 20.8 s) | 8.5–14.8 s (median 9.1 s) | stale pre-migration figure: the legacy 3.0.2 bundle `Shared/paper_artifacts/ablation` is 14.9–41.6 s (median 19.3 s), so 16–33/20.8 matches neither bundle; re-measure on 382 |
+
+Section 4.5's three tables are emitted by the same script
+(`--recon-derive` / `--recon-file` / `--emit-recon`), so the worked-day tables
+are pipeline output too; see the script docstring for the derivation rules and
+`docs/reviewer_response/cost_basis_paragraph_rewrite.md` for the L378–386
+cost-basis rewrite.
