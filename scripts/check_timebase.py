@@ -230,8 +230,8 @@ def check_run_timebase(run_dir: Path, dataset_step_minutes: int) -> list[str]:
     step_hours = dataset_step_minutes / 60.0
 
     try:
-        import_kw, export_kw, steps, invalid_readings, errors = (
-            _trajectory_energy_kwh(run_dir)
+        import_kw, export_kw, steps, invalid_readings, errors = _trajectory_energy_kwh(
+            run_dir
         )
     except FileNotFoundError as exc:
         violations.append(f"{run_dir}: {exc}")

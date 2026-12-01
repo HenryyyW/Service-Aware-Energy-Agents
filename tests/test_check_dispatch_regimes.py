@@ -188,10 +188,9 @@ class TestDetails:
         compressed.mkdir()
         with gzip.open(compressed / "trajectories.jsonl.gz", "wt") as handle:
             handle.write(json.dumps({"applied_actions": _actions(1.0)}) + "\n")
-        assert (
-            check_dispatch_regimes.action_hash(run_dir)
-            == check_dispatch_regimes.action_hash(compressed)
-        )
+        assert check_dispatch_regimes.action_hash(
+            run_dir
+        ) == check_dispatch_regimes.action_hash(compressed)
 
     def test_missing_trajectory_file_raises(self, tmp_path: Path):
         run_dir = tmp_path / "run"
