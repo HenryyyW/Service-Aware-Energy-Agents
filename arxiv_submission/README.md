@@ -4,7 +4,7 @@
 ```
 arxiv_submission/
 ├── arxiv_main.tex      # Main LaTeX (article class, single column)
-├── arxiv_main.pdf      # compiled output (23 pages)
+├── arxiv_main.pdf      # compiled output (24 pages)
 ├── references.bib      # bibliography (plainnat style)
 └── figures/            # see "Figures" below
 ```
@@ -26,7 +26,7 @@ bibtex arxiv_main
 pdflatex arxiv_main
 pdflatex arxiv_main
 ```
-Output: `arxiv_main.pdf` — **23 pages**, single column (TinyTeX/Linux;
+Output: `arxiv_main.pdf` — **24 pages**, single column (TinyTeX/Linux;
 `pdflatex -> bibtex -> pdflatex x2`; 0 undefined references/citations).
 
 ### CI paper-build check
