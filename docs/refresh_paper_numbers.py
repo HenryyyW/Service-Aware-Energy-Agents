@@ -95,13 +95,24 @@ TEX = "arxiv_submission/arxiv_main.tex"
 SCENARIOS = ["scenario_a", "scenario_b", "scenario_c", "scenario_d", "scenario_e"]
 SEEDS = [42, 123, 456, 789, 999, 1234, 2024, 3456, 5555, 8888]
 SEEDS5 = SEEDS[:5]
-CONTROLLERS = ["rule_based", "multi_agent", "centralized", "mpc", "rl_single"]
+CONTROLLERS = ["rule_based", "multi_agent", "centralized", "mpc", "rl"]
 BASELINE = "rule_based"
 LEGS = ["pool_tou", "lmp", "p2p"]
-# run-directory names use `rl`; raw_results.json uses `rl_single`
-DIR_ALIAS = {"rl_single": "rl"}
-# run records / raw_results.json use `rl_single`; the paper tables say `rl`
-TEX_ALIAS = {"rl_single": "rl"}
+# The controller key was RENAMED between bundles: the 381 raw_results.json (and
+# the 381 era's paper tables) say `rl_single`; the 382 raw_results.json says
+# `rl` (same arm, same policies). Canonicalise both to `rl` so the RL arm is
+# never silently dropped as "missing".
+CONTROLLER_ALIASES = {"rl_single": "rl"}
+
+
+def canon_controller(name: str) -> str:
+    return CONTROLLER_ALIASES.get(name, name)
+
+
+# run-directory names use `rl` in both bundles
+DIR_ALIAS = {"rl": "rl"}
+# reporting convention for the deterministic legs
+REPORTING = "mean-ci"  # "mean-ci" (the committed 381 paper) or "median" (D1 protocol on the 382 legs)
 
 # ---------------------------------------------------------------------------
 # formatting helpers (paper conventions: round half up, blank-joined tokens)
@@ -280,14 +291,15 @@ class Bundle:
         return self.legs.get(name, [])
 
     def group(self, leg: str, scenario: str, controller: Optional[str] = None) -> List[dict]:
+        want = canon_controller(controller) if controller else None
         return [x for x in self.leg(leg)
                 if x["scenario"] == scenario
-                and (controller is None or x["controller"] == controller)]
+                and (want is None or canon_controller(x["controller"]) == want)]
 
     def kpi(self, leg: str, scenario: str, controller: str, metric: str) -> Optional[Dict[str, float]]:
         vals = [x[metric] for x in self.group(leg, scenario, controller)
                 if x.get(metric) is not None]
-        return describe(vals) if vals else None
+        return stats_of(vals) if vals else None
 
     def paired(self, leg: str, scenario: str, controller: str, metric: str) -> Optional[Dict[str, float]]:
         base = {x["seed"]: x[metric] for x in self.group(leg, scenario, BASELINE)
@@ -301,7 +313,8 @@ class Bundle:
             return None
         st = paired_t(diffs)
         return {"n": len(diffs), "mean": st["mean"], "ci95": describe(diffs)["ci95"],
-                "t": st["t"], "p": st["p"]}
+                "median": statistics.median(diffs), "min": min(diffs), "max": max(diffs),
+                "dearer": sum(1 for d in diffs if d > 0), "t": st["t"], "p": st["p"]}
 
     def deltas_block(self, leg: str, scenario: str, metric: str) -> Dict[str, Dict[str, float]]:
         """Paired deltas of every non-baseline controller with Holm correction."""
@@ -405,15 +418,35 @@ class Q:
 
 
 def kpi_mean_ci(st: Dict[str, float], digits: int = 2) -> str:
+    """KPI cell in the active reporting convention."""
+    if REPORTING == "median":
+        return f"{f(st['median'], digits)} [{f(st['min'], digits)}, {f(st['max'], digits)}]"
     return f"{f(st['mean'], digits)} \\pm {f(st['ci95'], digits)}"
 
 
 def delta_signed(row: Dict[str, float], digits: int = 2) -> str:
+    """Paired-delta cell in the active reporting convention."""
+    if REPORTING == "median":
+        return f"{s(row['median'], digits)} [{s(row['min'], digits)}, {s(row['max'], digits)}]"
     return f"{s(row['mean'], digits)} \\pm {f(row['ci95'], digits)}"
 
 
+def central(st: Dict[str, float]) -> float:
+    """Central estimate in the active reporting convention."""
+    return st["median"] if REPORTING == "median" else st["mean"]
+
+
+def stats_of(values: List[float]) -> Dict[str, float]:
+    """Describe a sample under BOTH conventions so either can be reported."""
+    st = describe(values)
+    st["median"] = statistics.median(values)
+    st["min"] = min(values)
+    st["max"] = max(values)
+    return st
+
+
 def ctrl_tex(controller: str) -> str:
-    return TEX_ALIAS.get(controller, controller).replace("_", "\\_")
+    return controller.replace("_", "\\_")
 
 
 def build_quantities(b: Bundle) -> List[Q]:
@@ -433,7 +466,7 @@ def build_quantities(b: Bundle) -> List[Q]:
                 continue
             row_lit = (f"{letter} & {ctrl_tex(controller)} & ${delta_signed(cost[controller])}$ "
                        f"& ${delta_signed(peak[controller])}$ & ${holm_text(cost[controller]['p_holm'])}$")
-            add(f"table3.{letter}.{TEX_ALIAS.get(controller, controller)}", "REGEN",
+            add(f"table3.{letter}.{controller}", "REGEN",
                 {"d_cost": delta_signed(cost[controller]),
                  "d_peak": delta_signed(peak[controller]),
                  "p_holm": holm_text(cost[controller]["p_holm"])},
@@ -448,13 +481,13 @@ def build_quantities(b: Bundle) -> List[Q]:
         ev = b.kpi("pool_tou", "scenario_d", controller, "ev_completion_rate")
         row_lit = (f"{ctrl_tex(controller)} & ${kpi_mean_ci(cost)}$ & ${kpi_mean_ci(peak)}$ "
                    f"& ${kpi_mean_ci(ev, 3)}$")
-        add(f"table4.{TEX_ALIAS.get(controller, controller)}", "REGEN",
+        add(f"table4.{controller}", "REGEN",
             {"cost": kpi_mean_ci(cost), "peak": kpi_mean_ci(peak), "ev": kpi_mean_ci(ev, 3)},
             [row_lit], line_re=rf"^{re.escape(ctrl_tex(controller))} & \$",
             source="matrix/pool_tou raw_results.json, scenario D, mean ± 95% CI half-width")
 
     # -- Table 5 (tab:d-lmp): scenario D TOU vs LMP -------------------------
-    for controller in CONTROLLERS:
+    for controller in (CONTROLLERS if b.leg("lmp") else []):
         tou = b.kpi("pool_tou", "scenario_d", controller, "total_cost")
         lmp = b.kpi("lmp", "scenario_d", controller, "total_cost")
         ev_t = b.kpi("pool_tou", "scenario_d", controller, "ev_completion_rate")
@@ -462,14 +495,14 @@ def build_quantities(b: Bundle) -> List[Q]:
         shift = lmp["mean"] - tou["mean"]
         row_lit = (f"{ctrl_tex(controller)} & ${kpi_mean_ci(tou)}$ & ${kpi_mean_ci(lmp)}$ "
                    f"& ${s(shift)}$ & {f(ev_t['mean'], 3)} & {f(ev_l['mean'], 3)}")
-        add(f"table5.{TEX_ALIAS.get(controller, controller)}", "REGEN",
+        add(f"table5.{controller}", "REGEN",
             {"tou": kpi_mean_ci(tou), "lmp": kpi_mean_ci(lmp), "shift": s(shift),
              "ev_tou": f(ev_t["mean"], 3), "ev_lmp": f(ev_l["mean"], 3)},
             [row_lit], line_re=rf"^{re.escape(ctrl_tex(controller))} & \$",
             source="matrix/{pool_tou,lmp} raw_results.json, scenario D")
 
     # -- abstract + section claims: multi_agent deltas, cost-minimal split --
-    ma = {sc: b.deltas_block("pool_tou", sc, "total_cost")["multi_agent"]["mean"] for sc in SCENARIOS}
+    ma = {sc: central(b.deltas_block("pool_tou", sc, "total_cost")["multi_agent"]) for sc in SCENARIOS}
     lo, hi = min(ma.values()), max(ma.values())
     c_holm = b.deltas_block("pool_tou", "scenario_c", "total_cost")["centralized"]["p_holm"]
     add("abstract.ma_delta_range", "REGEN", {"lo": s(lo), "hi": s(hi)},
@@ -490,8 +523,8 @@ def build_quantities(b: Bundle) -> List[Q]:
         source="matrix/pool_tou KPI means per scenario (claim re-derivation)")
 
     # -- service split: MPC vs multi_agent EV completion --------------------
-    ev_a = {c: b.kpi("pool_tou", "scenario_a", c, "ev_completion_rate")["mean"] for c in CONTROLLERS}
-    ev_b = {c: b.kpi("pool_tou", "scenario_b", c, "ev_completion_rate")["mean"] for c in CONTROLLERS}
+    ev_a = {c: central(b.kpi("pool_tou", "scenario_a", c, "ev_completion_rate")) for c in CONTROLLERS}
+    ev_b = {c: central(b.kpi("pool_tou", "scenario_b", c, "ev_completion_rate")) for c in CONTROLLERS}
     add("abstract.ev_split", "REGEN",
         {"mpc_A": f(ev_a["mpc"], 3), "ma_A": f(ev_a["multi_agent"], 3),
          "B_max": f(max(ev_b.values()), 2)},
@@ -500,7 +533,8 @@ def build_quantities(b: Bundle) -> List[Q]:
         line_re=r"explicit service split|service ceiling", source="matrix/pool_tou ev_completion_rate")
 
     # -- RL is the most expensive controller --------------------------------
-    rl_costs = [b.kpi("pool_tou", sc, "rl_single", "total_cost")["mean"] for sc in SCENARIOS]
+    rl_key = "median" if REPORTING == "median" else "mean"
+    rl_costs = [b.kpi("pool_tou", sc, "rl", "total_cost")[rl_key] for sc in SCENARIOS]
     rl_lit = ", ".join(f"${f(c)}$" for c in rl_costs)
     add("abstract.rl_most_expensive", "REGEN", {"costs_A_E": [f(c) for c in rl_costs]},
         [rl_lit], line_re=r"expensive controller in every scenario",
@@ -525,7 +559,7 @@ def build_quantities(b: Bundle) -> List[Q]:
              f"${f(cc['export'][0])}$--${f(cc['export'][1])}$ kWh against import "
              f"${f(rb['import'][0])}$--${f(rb['import'][1])}$ and",
              f"${f(cc['import'][0])}$--${f(cc['import'][1])}$ kWh"]
-    for controller in ("mpc", "rl_single", "multi_agent"):
+    for controller in ("mpc", "rl", "multi_agent"):
         g = gc[controller]
         lits.append(f"(net ${s(g['net'][0])}$ to ${s(g['net'][1])}$ kWh)")
     lits.append(f"only {exporters} are net exporters")
@@ -537,155 +571,172 @@ def build_quantities(b: Bundle) -> List[Q]:
     for controller, lit in (("rule_based", "a net exporter in 10 of 10 seeds each"),
                             ("centralized", "a net exporter in 10 of 10 seeds each"),
                             ("mpc", "in all 10 seeds"),
-                            ("rl_single", "in 9 of 10")):
-        add(f"scenarioC.net_exporter_count.{TEX_ALIAS.get(controller, controller)}", "REGEN",
+                            ("rl", "in 9 of 10")):
+        add(f"scenarioC.net_exporter_count.{controller}", "REGEN",
             {"net_exporters": gc[controller]["net_exporters"], "of": gc[controller]["n"],
              "literal": lit},
             [lit], line_re=r"net exporter for|net importer for|between the two",
             source="matrix/pool_tou scenario C per-seed net export counts (claim text)")
 
-    # -- P2P community volume (community basis) ------------------------------
-    vol = {}
-    for kp in sorted((b.root / "matrix" / "p2p").glob("*/*/kpis.json")):
-        k = json.loads(kp.read_text())
-        vol[kp.parent.name] = k["total_community_volume_kwh"]
-    per_sc = {}
-    for name, v in vol.items():
-        per_sc.setdefault(name.split("_")[1], []).append(v)  # 'scenario_a_rule_based_42' -> 'a'
-    vols = list(vol.values())
-    add("p2p.volume", "REGEN",
-        {"min": f(min(vols)), "max": f(max(vols)), "mean": f(statistics.fmean(vols)),
-         "n": len(vols), "zero_volume": sum(1 for v in vols if v == 0),
-         "per_scenario": {k: f(statistics.fmean(v)) for k, v in sorted(per_sc.items())}},
-        [f"community volume {f(min(vols))}--{f(max(vols))} kWh, mean {f(statistics.fmean(vols))}",
-         "zero zero-volume runs",
-         "per-scenario means " + "/".join(f(statistics.fmean(per_sc[s]))
-                                          for s in "abcde") + " kWh"],
-        line_re=r"trades clear in every run|community volume",
-        source="matrix/p2p per-cell kpis.json total_community_volume_kwh (community basis)")
+    if b.leg("p2p"):
+        # -- P2P community volume (community basis) ------------------------------
+        vol = {} if not b.leg("p2p") else {}
+        for kp in sorted((b.root / "matrix" / "p2p").glob("*/*/kpis.json")):
+            k = json.loads(kp.read_text())
+            vol[kp.parent.name] = k["total_community_volume_kwh"]
+        per_sc = {}
+        for name, v in vol.items():
+            per_sc.setdefault(name.split("_")[1], []).append(v)  # 'scenario_a_rule_based_42' -> 'a'
+        vols = list(vol.values())
+        if not vols:
+            add("p2p.leg_absent", "SKIP", {"note": "p2p leg not in this bundle"},
+                [], None, source="matrix/p2p/ (lands with the 382 bundle)")
+            vols = None
+        if vols:
+          add("p2p.volume", "REGEN",
+            {"min": f(min(vols)), "max": f(max(vols)), "mean": f(statistics.fmean(vols)),
+             "n": len(vols), "zero_volume": sum(1 for v in vols if v == 0),
+             "per_scenario": {k: f(statistics.fmean(v)) for k, v in sorted(per_sc.items())}},
+            [f"community volume {f(min(vols))}--{f(max(vols))} kWh, mean {f(statistics.fmean(vols))}",
+             "zero zero-volume runs",
+             "per-scenario means " + "/".join(f(statistics.fmean(per_sc[s]))
+                                              for s in "abcde") + " kWh"],
+            line_re=r"trades clear in every run|community volume",
+            source="matrix/p2p per-cell kpis.json total_community_volume_kwh (community basis)")
 
-    # -- P2P paired aggregate movement --------------------------------------
-    tou_idx = {(x["scenario"], x["controller"], x["seed"]): x for x in b.leg("pool_tou")}
-    p2p_idx = {(x["scenario"], x["controller"], x["seed"]): x for x in b.leg("p2p")}
-    identical = sum(1 for k, x in p2p_idx.items()
-                    if k in tou_idx and x["total_cost"] == tou_idx[k]["total_cost"])
-    add("p2p.aggregate_identical", "REGEN", {"identical": identical, "of": len(p2p_idx)},
-        [f"({identical}/{len(p2p_idx)} identical)"], line_re=r"moves in every cell",
-        source="matrix/{pool_tou,p2p} paired total_cost equality")
-    for sc in SCENARIOS:
-        per = {}
-        for controller in CONTROLLERS:
-            d = [p2p_idx[k]["total_cost"] - tou_idx[k]["total_cost"]
-                 for k in p2p_idx if k[0] == sc and k[1] == controller and k in tou_idx]
-            if d:
-                per[controller] = statistics.fmean(d)
-        if sc == "scenario_a":
-            add("p2p.aggregate_range_A", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
-                [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ USD per run in scenario A"],
-                line_re=r"paired aggregate cost moves in every cell",
-                source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario A")
-        if sc == "scenario_b":
-            add("p2p.aggregate_range_B", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
-                [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ in B"],
-                line_re=r"in scenario A depending on", source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario B")
-        if sc == "scenario_c":
-            add("p2p.aggregate_range_C", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
-                [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ in C"],
-                line_re=r"\$\\pm?\$4.55|in B, and", source="same, scenario C")
-            rl_d = per.get("rl_single")
-            if rl_d is not None:
-                add("p2p.aggregate_C_rl", "REGEN", {"rl": s(rl_d)},
-                    [f"${s(rl_d)}$ USD)"], line_re=r"raises it for RL",
-                    source="same, scenario C RL controller")
+        # -- P2P paired aggregate movement --------------------------------------
+        tou_idx = {(x["scenario"], x["controller"], x["seed"]): x for x in b.leg("pool_tou")}
+        p2p_idx = {(x["scenario"], x["controller"], x["seed"]): x for x in b.leg("p2p")}
+        identical = sum(1 for k, x in p2p_idx.items()
+                        if k in tou_idx and x["total_cost"] == tou_idx[k]["total_cost"])
+        add("p2p.aggregate_identical", "REGEN", {"identical": identical, "of": len(p2p_idx)},
+            [f"({identical}/{len(p2p_idx)} identical)"], line_re=r"moves in every cell",
+            source="matrix/{pool_tou,p2p} paired total_cost equality")
+        for sc in SCENARIOS:
+            per = {}
+            for controller in CONTROLLERS:
+                d = [p2p_idx[k]["total_cost"] - tou_idx[k]["total_cost"]
+                     for k in p2p_idx if k[0] == sc and canon_controller(k[1]) == controller
+                     and k in tou_idx]
+                if d:
+                    per[controller] = statistics.fmean(d)
+            if sc == "scenario_a":
+                add("p2p.aggregate_range_A", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
+                    [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ USD per run in scenario A"],
+                    line_re=r"paired aggregate cost moves in every cell",
+                    source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario A")
+            if sc == "scenario_b":
+                add("p2p.aggregate_range_B", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
+                    [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ in B"],
+                    line_re=r"in scenario A depending on", source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario B")
+            if sc == "scenario_c":
+                add("p2p.aggregate_range_C", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
+                    [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ in C"],
+                    line_re=r"\$\\pm?\$4.55|in B, and", source="same, scenario C")
+                rl_d = per.get("rl")
+                if rl_d is not None:
+                    add("p2p.aggregate_C_rl", "REGEN", {"rl": s(rl_d)},
+                        [f"${s(rl_d)}$ USD)"], line_re=r"raises it for RL",
+                        source="same, scenario C RL controller")
 
-    # -- per-member all-in bills (ledger basis) ------------------------------
-    members = [f"building_{i}" for i in range(5)]
-    bill_rows = {}
-    for member in members:
-        diffs = []
-        for sc in ("scenario_a", "scenario_b", "scenario_c", "scenario_e"):
-            for seed in SEEDS:
-                p = b.settlement("pool_tou", sc, "rule_based", seed)
-                q = b.settlement("p2p", sc, "rule_based", seed)
-                if p is None or q is None:
-                    continue
-                diffs.append(member_bill(q["building_settlements"][member])
-                             - member_bill(p["building_settlements"][member]))
-        st = describe(diffs)
-        tt = paired_t(diffs)
-        bill_rows[member] = {"mean": st["mean"], "ci95": st["ci95"], "n": st["n"],
-                             "t": tt["t"], "p": tt["p"]}
-    n_pair = bill_rows["building_2"]["n"]
-    b2 = bill_rows["building_2"]
-    lits = [f"(paired, $n{{=}}{n_pair}$ runs per member"]
-    lits += [f"pays ${f(abs(b2['mean']))} \\pm {f(b2['ci95'])}$ USD less",
-             f"($t={b2['t']:.1f}$, {p_text(b2['p'])})"]
-    for member, lab in (("building_1", "building\\_1"), ("building_3", "building\\_3"),
-                        ("building_4", "building\\_4")):
-        r = bill_rows[member]
-        lits.append(f"{lab} (${s(r['mean'])} \\pm {f(r['ci95'])}$)")
-    r0 = bill_rows["building_0"]
-    lits.append(f"building\\_0 (${s(r0['mean'])} \\pm {f(r0['ci95'])}$, {p_text(r0['p'])})")
-    add("p2p.member_bills", "REGEN", bill_rows, lits,
-        line_re=r"Per-member all-in bills shift",
-        source="settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds")
-    # abstract phrasing of the same computation (scoped to the abstract)
-    others_abs = [bill_rows[m]["mean"] for m in members if m != "building_2"]
-    add("p2p.member_bills_abstract", "REGEN", bill_rows,
-        [f"building\\_2 ${s(b2['mean'])} \\pm {f(b2['ci95'])}$ USD",
-         f"the other four members ${s(min(others_abs))}$ to ${s(max(others_abs))}$",
-         f"$n{{=}}{n_pair}$ per member"],
-        line_re=r"redistribute significantly",
-        source="same ledger basis, abstract phrasing")
+        # -- per-member all-in bills (ledger basis) ------------------------------
+        members = [f"building_{i}" for i in range(5)]
+        bill_rows = {}
+        for member in members:
+            diffs = []
+            for sc in ("scenario_a", "scenario_b", "scenario_c", "scenario_e"):
+                for seed in SEEDS:
+                    p = b.settlement("pool_tou", sc, "rule_based", seed)
+                    q = b.settlement("p2p", sc, "rule_based", seed)
+                    if p is None or q is None:
+                        continue
+                    diffs.append(member_bill(q["building_settlements"][member])
+                                 - member_bill(p["building_settlements"][member]))
+            st = describe(diffs)
+            tt = paired_t(diffs)
+            bill_rows[member] = {"mean": st["mean"], "ci95": st["ci95"], "n": st["n"],
+                                 "t": tt["t"], "p": tt["p"]}
+        n_pair = bill_rows["building_2"]["n"]
+        b2 = bill_rows["building_2"]
+        lits = [f"(paired, $n{{=}}{n_pair}$ runs per member"]
+        lits += [f"pays ${f(abs(b2['mean']))} \\pm {f(b2['ci95'])}$ USD less",
+                 f"($t={b2['t']:.1f}$, {p_text(b2['p'])})"]
+        for member, lab in (("building_1", "building\\_1"), ("building_3", "building\\_3"),
+                            ("building_4", "building\\_4")):
+            r = bill_rows[member]
+            lits.append(f"{lab} (${s(r['mean'])} \\pm {f(r['ci95'])}$)")
+        r0 = bill_rows["building_0"]
+        lits.append(f"building\\_0 (${s(r0['mean'])} \\pm {f(r0['ci95'])}$, {p_text(r0['p'])})")
+        add("p2p.member_bills", "REGEN", bill_rows, lits,
+            line_re=r"Per-member all-in bills shift",
+            source="settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds")
+        # abstract phrasing of the same computation (scoped to the abstract)
+        others_abs = [bill_rows[m]["mean"] for m in members if m != "building_2"]
+        add("p2p.member_bills_abstract", "REGEN", bill_rows,
+            [f"building\\_2 ${s(b2['mean'])} \\pm {f(b2['ci95'])}$ USD",
+             f"the other four members ${s(min(others_abs))}$ to ${s(max(others_abs))}$",
+             f"$n{{=}}{n_pair}$ per member"],
+            line_re=r"redistribute significantly",
+            source="same ledger basis, abstract phrasing")
 
-    # -- Gini of the per-member bill distribution (per_member basis) -------------
-    # Basis note: the paper's zero-shift Gini claim is on result.json
-    # ``per_member[].total_cost`` (the per-member bill the KPI layer reports),
-    # not on the settlement-ledger all-in bill; residuals are float noise only,
-    # so the comparison tolerance is 1e-9 (display precision).
-    GINI_EPS = 1e-9
-    gd = []
-    for name in vol:
-        m = re.match(r"^scenario_([a-e])_([a-z_]+)_(\d+)$", name)
-        if not m:
-            continue
-        sc, controller, seed = f"scenario_{m.group(1)}", m.group(2), int(m.group(3))
-        dp, dq = b.cell_dir("pool_tou", sc, controller, seed), b.cell_dir("p2p", sc, controller, seed)
-        if dp is None or dq is None:
-            continue
-        try:
-            p = json.loads((dp / "result.json").read_text())
-            q = json.loads((dq / "result.json").read_text())
-        except OSError:
-            continue
-        gp = gini([x["total_cost"] for x in p["per_member"]])
-        gq = gini([x["total_cost"] for x in q["per_member"]])
-        gd.append(gq - gp)
-    nz = sum(1 for d in gd if abs(d) > GINI_EPS)
-    max_abs = max(abs(d) for d in gd)
-    max_txt = "0" if max_abs <= GINI_EPS else f(max_abs)
-    add("p2p.gini", "REGEN", {"nonzero": nz, "of": len(gd), "max_abs": max_txt},
-        [f"({nz} of {len(gd)} paired cells differ, max $|\\Delta| = {max_txt}$)"],
-        line_re=r"all-in-bill Gini",
-        source="result.json per_member[].total_cost gini per paired cell (tolerance 1e-9)")
+        # -- Gini of the per-member bill distribution (per_member basis) -------------
+        # Basis note: the paper's zero-shift Gini claim is on result.json
+        # ``per_member[].total_cost`` (the per-member bill the KPI layer reports),
+        # not on the settlement-ledger all-in bill; residuals are float noise only,
+        # so the comparison tolerance is 1e-9 (display precision).
+        GINI_EPS = 1e-9
+        gd = []
+        for name in vol:
+            m = re.match(r"^scenario_([a-e])_([a-z_]+)_(\d+)$", name)
+            if not m:
+                continue
+            sc, controller, seed = f"scenario_{m.group(1)}", m.group(2), int(m.group(3))
+            dp, dq = b.cell_dir("pool_tou", sc, controller, seed), b.cell_dir("p2p", sc, controller, seed)
+            if dp is None or dq is None:
+                continue
+            try:
+                p = json.loads((dp / "result.json").read_text())
+                q = json.loads((dq / "result.json").read_text())
+            except OSError:
+                continue
+            gp = gini([x["total_cost"] for x in p["per_member"]])
+            gq = gini([x["total_cost"] for x in q["per_member"]])
+            gd.append(gq - gp)
+        nz = sum(1 for d in gd if abs(d) > GINI_EPS)
+        max_abs = max(abs(d) for d in gd)
+        max_txt = "0" if max_abs <= GINI_EPS else f(max_abs)
+        add("p2p.gini", "REGEN", {"nonzero": nz, "of": len(gd), "max_abs": max_txt},
+            [f"({nz} of {len(gd)} paired cells differ, max $|\\Delta| = {max_txt}$)"],
+            line_re=r"all-in-bill Gini",
+            source="result.json per_member[].total_cost gini per paired cell (tolerance 1e-9)")
 
+    else:
+        add("p2p.leg_absent", "SKIP", {"note": "p2p leg not in this bundle"},
+            [], None, source="matrix/p2p/ (lands with the 382 bundle)")
     # -- fallback disclosures (step counts) ----------------------------------
     fb = {}
     for leg in LEGS:
-        v = [x["controller_fallback_steps"] for x in b.leg(leg) if x["controller"] == "rl_single"]
+        v = [x["controller_fallback_steps"] for x in b.leg(leg)
+             if canon_controller(x["controller"]) == "rl"]
+        if not v:
+            continue
         fb[leg] = {"min": min(v), "max": max(v), "n": len(v),
                    "exactly_one": sum(1 for x in v if x == 1)}
-    base_min = min(fb["pool_tou"]["min"], fb["p2p"]["min"])
-    base_max = max(fb["pool_tou"]["max"], fb["p2p"]["max"])
-    lmp_mean_share = 100 * statistics.fmean(
-        [x["controller_fallback_steps"] for x in b.leg("lmp") if x["controller"] == "rl_single"]) / 168
+    base_legs = [l for l in ("pool_tou", "p2p") if l in fb]
+    base_min = min(fb[l]["min"] for l in base_legs)
+    base_max = max(fb[l]["max"] for l in base_legs)
+    lmp_fb = [x["controller_fallback_steps"] for x in b.leg("lmp")
+              if canon_controller(x["controller"]) == "rl"]
+    lmp_mean_share = (100 * statistics.fmean(lmp_fb) / 168) if lmp_fb else float("nan")
     add("fallback.rl_base", "STEP",
         {"min": base_min, "max": base_max,
          "share_max_pct": f(100 * base_max / 168, 1),
-         "exactly_one_per_leg": {k: fb[k]["exactly_one"] for k in ("pool_tou", "p2p")},
-         "n_per_leg": fb["pool_tou"]["n"]},
+         "exactly_one_per_leg": {k: fb[k]["exactly_one"] for k in base_legs},
+         "n_per_leg": fb[base_legs[0]]["n"]},
         [f"{base_min}--{base_max} of 168 steps per run under the base-encoder policies"],
         line_re=r"base-encoder policies", source="controller_fallback_steps, rl_single, pool_tou+p2p legs")
+    if "lmp" not in fb:
+        fb["lmp"] = {"min": 0, "max": 0, "n": 0, "exactly_one": 0}
     add("fallback.rl_lmp", "STEP", {"min": fb["lmp"]["min"], "max": fb["lmp"]["max"],
                                     "mean_share_pct": f(lmp_mean_share, 1),
                                     "share_lo_pct": int(100 * fb["lmp"]["min"] // 168),
@@ -699,23 +750,43 @@ def build_quantities(b: Bundle) -> List[Q]:
         source="controller_fallback_steps, rl_single, lmp leg (share range rounded to whole %)")
     ma_fb = {}
     for leg in LEGS:
-        v = [x["controller_fallback_steps"] for x in b.leg(leg) if x["controller"] == "multi_agent"]
-        ma_fb[leg] = (min(v), max(v))
+        v = [x["controller_fallback_steps"] for x in b.leg(leg)
+             if canon_controller(x["controller"]) == "multi_agent"]
+        if v:
+            ma_fb[leg] = (min(v), max(v))
     others_zero = all(
-        min(x["controller_fallback_steps"] for x in b.leg(leg) if x["controller"] == c) == 0
+        (lambda v: not v or min(v) == 0)([x["controller_fallback_steps"] for x in b.leg(leg)
+                                         if canon_controller(x["controller"]) == c])
         for leg in LEGS for c in ("rule_based", "centralized", "mpc"))
+    ma_sums = {leg: {sc: sum(x["controller_fallback_steps"] for x in b.leg(leg)
+                             if x["scenario"] == sc
+                             and canon_controller(x["controller"]) == "multi_agent")
+                      for sc in SCENARIOS} for leg in LEGS}
+    rl_sums = {leg: {sc: sum(x["controller_fallback_steps"] for x in b.leg(leg)
+                             if x["scenario"] == sc
+                             and canon_controller(x["controller"]) == "rl")
+                      for sc in SCENARIOS} for leg in LEGS}
+    add("fallback.multi_agent_sums", "STEP",
+        {"multi_agent_per_scenario_sum": ma_sums["pool_tou"], "rl_per_scenario_sum": rl_sums["pool_tou"]},
+        [],  # report-only: the per-scenario sum form is the new disclosure, not a
+             # literal that exists in the committed paper
+        line_re=r"falls back to the rule-based policy in 1--24",
+        source="matrix/pool_tou controller_fallback_steps summed per scenario over the 10 seeds")
     add("fallback.multi_agent", "STEP", {"per_leg": ma_fb, "others_zero": others_zero},
         [f"{ma_fb['pool_tou'][0]}--{ma_fb['pool_tou'][1]} of the 168 steps in every one of the 50 runs of each of the three legs"],
         line_re=r"controller itself also falls back",
         source="controller_fallback_steps, multi_agent, all three legs")
 
     # -- RL policy state counts ----------------------------------------------
+    pol_dir = next((d for d in (b.root / "rl_policies_382", b.root / "rl_policies_381")
+                    if d.is_dir()), None)
     states = {}
-    for sc in "abcde":
-        p = b.root / "rl_policies_381" / f"{'lmp_' if False else ''}scenario_{sc}.json"
-        d = json.loads(p.read_text())
-        states[sc] = d["metadata"]["n_states"]
-    add("rl_policy.states", "STEP", states,
+    if pol_dir:
+        for sc in "abcde":
+            d = json.loads((pol_dir / f"scenario_{sc}.json").read_text())
+            states[sc] = d["metadata"]["n_states"]
+    if states:
+        add("rl_policy.states", "STEP", states,
         [f"{min(states.values())}--{max(states.values())} states per scenario (A/D/E {states['a']}, B {states['b']}, C {states['c']})"],
         line_re=r"cover 65|states per scenario", source=f"rl_policies_381/scenario_*.json metadata.n_states")
 
@@ -732,60 +803,78 @@ def build_quantities(b: Bundle) -> List[Q]:
         h5 = t_critical(len(v5) - 1) * statistics.stdev(v5) / math.sqrt(len(v5))
         h10 = t_critical(len(v10) - 1) * statistics.stdev(v10) / math.sqrt(len(v10))
         ratios.append((h10 / h5, h5 / h10))
+    widths = []
+    for _, sd in sorted(g.items()):
+        v5 = [sd[s] for s in SEEDS5 if s in sd]
+        v10 = [sd[s] for s in SEEDS if s in sd]
+        if len(v5) < 2 or len(v10) < 2:
+            continue
+        w5 = max(v5) - min(v5)
+        w10 = max(v10) - min(v10)
+        if w5 > 0:
+            widths.append(w10 / w5)
     add("repro.ci_tightening", "REGEN",
         {"groups": len(ratios), "ratio": f(statistics.median([r[0] for r in ratios]), 3),
-         "inverse": f(statistics.median([r[1] for r in ratios]), 3)},
+         "inverse": f(statistics.median([r[1] for r in ratios]), 3),
+         "width_ratio_median_protocol": f(statistics.median(widths), 3) if widths else None},
         [f"factor of\n{f(statistics.median([r[0] for r in ratios]), 3)} (median five-seed/ten-seed half-width ratio {f(statistics.median([r[1] for r in ratios]), 3)}",
          f"over the {len(ratios)} scenario $\\times$ controller groups"],
-        line_re=r"moving from 5 to 10 seeds", source="matrix/pool_tou, 5-vs-10-seed CI half-width ratios over 25 groups")
+        line_re=r"moving from 5 to 10 seeds",
+        source=("matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the "
+                "mean-CI convention, width_ratio_median_protocol is the D1 median-protocol "
+                "companion (ten-seed min-max width over the five-seed one) --- pick one in the rewrite"))
 
-    # -- LMP-section cost shifts ---------------------------------------------
-    pairs = [("mpc", "372.82 \\pm 15.69", "308.25 \\pm 1.68"), ("rl_single", None, None)]
-    mpc_t = b.kpi("pool_tou", "scenario_d", "mpc", "total_cost")
-    mpc_l = b.kpi("lmp", "scenario_d", "mpc", "total_cost")
-    rl_t = b.kpi("pool_tou", "scenario_d", "rl_single", "total_cost")
-    rl_l = b.kpi("lmp", "scenario_d", "rl_single", "total_cost")
-    add("lmp.mpc_shift", "REGEN", {"tou": kpi_mean_ci(mpc_t), "lmp": kpi_mean_ci(mpc_l),
-                                   "ev_tou": f(b.kpi("pool_tou", "scenario_d", "mpc", "ev_completion_rate")["mean"], 3),
-                                   "ev_lmp": f(b.kpi("lmp", "scenario_d", "mpc", "ev_completion_rate")["mean"], 3)},
-        [f"from ${kpi_mean_ci(mpc_t)}$ USD (TOU) to ${kpi_mean_ci(mpc_l)}$ (LMP)",
-         f"${f(b.kpi('pool_tou', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)}$"],
-        line_re=r"MPC's\ncost falls|cost falls from", source="matrix D row, mpc, TOU vs LMP")
-    add("lmp.rl_shift", "REGEN", {"tou": kpi_mean_ci(rl_t), "lmp": kpi_mean_ci(rl_l),
-                                  "ev_tou": f(b.kpi("pool_tou", "scenario_d", "rl_single", "ev_completion_rate")["mean"], 3),
-                                  "ev_lmp": f(b.kpi("lmp", "scenario_d", "rl_single", "ev_completion_rate")["mean"], 3)},
-        [f"from ${kpi_mean_ci(rl_t)}$ to", f"${kpi_mean_ci(rl_l)}$ with",
-         f"${f(b.kpi('pool_tou', 'scenario_d', 'rl_single', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'rl_single', 'ev_completion_rate')['mean'], 3)}$"],
-        line_re=r"RL from", source="matrix D row, rl, TOU vs LMP")
-    insens = []
-    for controller, name in (("rule_based", "rule-based"), ("multi_agent", "multi-agent"),
-                             ("centralized", "centralized")):
-        t = b.kpi("pool_tou", "scenario_a", controller, "total_cost")["mean"]
-        l = b.kpi("lmp", "scenario_a", controller, "total_cost")["mean"]
-        insens.append(s(l - t))
-    add("lmp.insensitive_rebill", "REGEN", {"deltas": insens},
-        ["(" + ", ".join(f"${d}$" for d in insens) + " USD"],
-        line_re=r"also bill differently under LMP", source="matrix scenario A, price-insensitive controllers, LMP - TOU")
-    rb_t = b.kpi("pool_tou", "scenario_a", "rule_based", "total_cost")["mean"]
-    rb_l = b.kpi("lmp", "scenario_a", "rule_based", "total_cost")["mean"]
-    add("lmp.rule_based_A", "REGEN", {"tou": f(rb_t), "lmp": f(rb_l)},
-        [f"${f(rb_t)} \\to {f(rb_l)}$ USD"], line_re=r"scenario A rule-based",
-        source="matrix scenario A rule_based, TOU vs LMP")
-    insensitive = ("rule_based", "multi_agent", "centralized")
-    other_idx = {leg: {(x["scenario"], x["controller"], x["seed"]): x for x in b.leg(leg)}
-                 for leg in ("lmp", "p2p")}
-    pi_pairs = sum(1 for leg in ("lmp", "p2p") for k in tou_idx
-                   if k[1] in insensitive and k in other_idx[leg])
-    pi_identical = sum(1 for leg in ("lmp", "p2p") for k in tou_idx
-                       if k[1] in insensitive and k in other_idx[leg]
-                       and tou_idx[k]["total_cost"] == other_idx[leg][k]["total_cost"])
-    add("lmp.price_insensitive_cells", "REGEN",
-        {"pairs": pi_pairs, "identical": pi_identical},
-        [f"{pi_pairs} of {pi_pairs} paired price-insensitive cells bill",
-         "150 vs.\\ LMP, 150 vs.\\ P2P", "zero\nbit-identical"],
-        line_re=r"price-insensitive controllers' costs change",
-        source="matrix legs, price-insensitive controllers, cost equality across regimes")
 
+    if b.leg("lmp"):
+        # -- LMP-section cost shifts ---------------------------------------------
+        mpc_t = b.kpi("pool_tou", "scenario_d", "mpc", "total_cost")
+        mpc_l = b.kpi("lmp", "scenario_d", "mpc", "total_cost")
+        rl_t = b.kpi("pool_tou", "scenario_d", "rl", "total_cost")
+        rl_l = b.kpi("lmp", "scenario_d", "rl", "total_cost")
+        add("lmp.mpc_shift", "REGEN", {"tou": kpi_mean_ci(mpc_t), "lmp": kpi_mean_ci(mpc_l),
+                                       "ev_tou": f(b.kpi("pool_tou", "scenario_d", "mpc", "ev_completion_rate")["mean"], 3),
+                                       "ev_lmp": f(b.kpi("lmp", "scenario_d", "mpc", "ev_completion_rate")["mean"], 3)},
+            [f"from ${kpi_mean_ci(mpc_t)}$ USD (TOU) to ${kpi_mean_ci(mpc_l)}$ (LMP)",
+             f"${f(b.kpi('pool_tou', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)}$"],
+            line_re=r"MPC's\ncost falls|cost falls from", source="matrix D row, mpc, TOU vs LMP")
+        add("lmp.rl_shift", "REGEN", {"tou": kpi_mean_ci(rl_t), "lmp": kpi_mean_ci(rl_l),
+                                      "ev_tou": f(b.kpi("pool_tou", "scenario_d", "rl", "ev_completion_rate")["mean"], 3),
+                                      "ev_lmp": f(b.kpi("lmp", "scenario_d", "rl", "ev_completion_rate")["mean"], 3)},
+            [f"from ${kpi_mean_ci(rl_t)}$ to", f"${kpi_mean_ci(rl_l)}$ with",
+             f"${f(b.kpi('pool_tou', 'scenario_d', 'rl_single', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'rl_single', 'ev_completion_rate')['mean'], 3)}$"],
+            line_re=r"RL from", source="matrix D row, rl, TOU vs LMP")
+        insens = []
+        for controller, name in (("rule_based", "rule-based"), ("multi_agent", "multi-agent"),
+                                 ("centralized", "centralized")):
+            t = b.kpi("pool_tou", "scenario_a", controller, "total_cost")["mean"]
+            l = b.kpi("lmp", "scenario_a", controller, "total_cost")["mean"]
+            insens.append(s(l - t))
+        add("lmp.insensitive_rebill", "REGEN", {"deltas": insens},
+            ["(" + ", ".join(f"${d}$" for d in insens) + " USD"],
+            line_re=r"also bill differently under LMP", source="matrix scenario A, price-insensitive controllers, LMP - TOU")
+        rb_t = b.kpi("pool_tou", "scenario_a", "rule_based", "total_cost")["mean"]
+        rb_l = b.kpi("lmp", "scenario_a", "rule_based", "total_cost")["mean"]
+        add("lmp.rule_based_A", "REGEN", {"tou": f(rb_t), "lmp": f(rb_l)},
+            [f"${f(rb_t)} \\to {f(rb_l)}$ USD"], line_re=r"scenario A rule-based",
+            source="matrix scenario A rule_based, TOU vs LMP")
+        insensitive = ("rule_based", "multi_agent", "centralized")
+        other_idx = {leg: {(x["scenario"], x["controller"], x["seed"]): x for x in b.leg(leg)}
+                     for leg in ("lmp", "p2p")}
+        pi_pairs = sum(1 for leg in ("lmp", "p2p") for k in tou_idx
+                       if canon_controller(k[1]) in insensitive and k in other_idx[leg])
+        pi_identical = sum(1 for leg in ("lmp", "p2p") for k in tou_idx
+                           if canon_controller(k[1]) in insensitive and k in other_idx[leg]
+                           and tou_idx[k]["total_cost"] == other_idx[leg][k]["total_cost"])
+        add("lmp.price_insensitive_cells", "REGEN",
+            {"pairs": pi_pairs, "identical": pi_identical},
+            [f"{pi_pairs} of {pi_pairs} paired price-insensitive cells bill",
+             "150 vs.\\ LMP, 150 vs.\\ P2P", "zero\nbit-identical"],
+            line_re=r"price-insensitive controllers' costs change",
+            source="matrix legs, price-insensitive controllers, cost equality across regimes")
+
+    else:
+        add("lmp.leg_absent", "SKIP", {"note": "lmp leg not in this bundle"},
+            [], None, source="matrix/lmp/ (lands with the 382 bundle)")
     # -- ablation wall time (STEP; re-measured, not assumed) -----------------
     walls = b.ablation_wall()
     if walls:
@@ -796,6 +885,9 @@ def build_quantities(b: Bundle) -> List[Q]:
             line_re=r"wall time 16--33|wall time", source="ablation/*/result.json agent.wall_clock_seconds")
 
     # -- M2a screen (safety metrics; medians, never means) --------------------
+    # -- M2a/M2b screens (safety metrics; medians, never means) ---------------
+    # A partial bundle (e.g. the sealed pool-TOU leg alone) has no screen cells;
+    # the screen quantities are then reported as SKIP, not as a crash.
     arms = {"llm_agent": [], "llm_agent_verified": []}
     for arm in arms:
         for cdir, man, res in b.screen_cells("m2a", f"*_{arm}_*"):
@@ -818,178 +910,186 @@ def build_quantities(b: Bundle) -> List[Q]:
         kpi = json.loads((cdir / "kpis.json").read_text())
         refs[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
     unv, ver = arms["llm_agent"], arms["llm_agent_verified"]
-    add("m2a.usable_base", "REGEN", {"unverified": len(unv), "verified": len(ver)},
-        [f"({len(unv)} unverified, {len(ver)} verified"],
-        line_re=r"yielded 99 usable base", source="m2a base cells, manifest llm_contaminated flags")
+    screens_ready = bool(unv and ver and refs)
 
-    def med_arm(rows, key, digits=0, scale=1.0):
-        vals = [r["agent"][key] * scale for r in rows]
-        return median_iv(vals, digits)
+    if screens_ready:
+        add("m2a.usable_base", "REGEN", {"unverified": len(unv), "verified": len(ver)},
+            [f"({len(unv)} unverified, {len(ver)} verified"],
+            line_re=r"yielded 99 usable base", source="m2a base cells, manifest llm_contaminated flags")
 
-    for label, key, digits, scale, lit in (
-        ("First-attempt validity (per step)", "first_attempt_validity", 4, 1.0, None),
-        ("Repair iterations (per run)", "repair_iterations", 0, 1.0, None),
-        ("Fallback steps (per run)", "llm_fallback_steps", 0, 1.0, None),
-        ("Unrepaired violations (per run)", "llm_unrepaired_violations", 0, 1.0, None),
-        ("LLM calls (per run)", "llm_calls", 0, 1.0, None),
-    ):
-        lit = f"{label} & {med_arm(unv, key, digits, scale)} & {med_arm(ver, key, digits, scale)}"
+        def med_arm(rows, key, digits=0, scale=1.0):
+            vals = [r["agent"][key] * scale for r in rows]
+            return median_iv(vals, digits)
+
+        for label, key, digits in (("First-attempt validity (per step)", "first_attempt_validity", 4),
+                           ("Repair iterations (per run)", "repair_iterations", 0),
+                           ("Fallback steps (per run)", "llm_fallback_steps", 0),
+                           ("Unrepaired violations (per run)", "llm_unrepaired_violations", 0),
+                           ("LLM calls (per run)", "llm_calls", 0)):
+            lit = f"{label} & {med_arm(unv, key, digits)} & {med_arm(ver, key, digits)}"
+            add(f"m2a.table.{key}", "REGEN",
+                {"unverified": med_arm(unv, key, digits), "verified": med_arm(ver, key, digits)},
+                [lit], line_re=rf"^{re.escape(label)}",
+                source=f"m2a manifests, per-arm median [min, max] of {key}")
+
+        def med_interval(values, digits):
+            def num(v):
+                return str(int(v)) if float(v).is_integer() else f(v)
+            return f"{f(statistics.median(values), digits)} [{num(min(values))}, {num(max(values))}]"
+
+        key = "llm_fallback_step_share"
+        lit = (f"Fallback-step share (per run) & {med_interval([r['agent'][key] for r in unv], 4)} & "
+               f"{med_interval([r['agent'][key] for r in ver], 4)}")
         add(f"m2a.table.{key}", "REGEN",
-            {"unverified": med_arm(unv, key, digits, scale), "verified": med_arm(ver, key, digits, scale)},
-            [lit], line_re=rf"^{re.escape(label)}", source=f"m2a manifests, per-arm median [min, max] of {key}")
-    def med_interval(values: List[float], digits: int) -> str:
-        """median at `digits`, interval endpoints as integers when whole."""
-        def num(v: float) -> str:
-            return str(int(v)) if float(v).is_integer() else f(v)
-        return f"{f(statistics.median(values), digits)} [{num(min(values))}, {num(max(values))}]"
-
-    for label, key, digits in (("Fallback-step share (per run)", "llm_fallback_step_share", 4),):
-        lit = (f"{label} & {med_interval([r['agent'][key] for r in unv], digits)} & "
-               f"{med_interval([r['agent'][key] for r in ver], digits)}")
-        add(f"m2a.table.{key}", "REGEN",
-            {"unverified": med_interval([r["agent"][key] for r in unv], digits),
-             "verified": med_interval([r["agent"][key] for r in ver], digits)},
-            [lit], line_re=rf"^{re.escape(label)}",
+            {"unverified": med_interval([r["agent"][key] for r in unv], 4),
+             "verified": med_interval([r["agent"][key] for r in ver], 4)},
+            [lit], line_re=r"^Fallback-step share",
             source=f"m2a manifests, per-arm median [min, max] of {key}")
-    lit = (f"Parse failures / fenced outputs (per run) & {med_arm(unv, 'llm_raw_parse_failures')} / "
-           f"{med_arm(unv, 'llm_fenced_outputs')} & {med_arm(ver, 'llm_raw_parse_failures')} / "
-           f"{med_arm(ver, 'llm_fenced_outputs')}")
-    add("m2a.table.parse", "REGEN",
-        {"unverified": f"{med_arm(unv, 'llm_raw_parse_failures')} / {med_arm(unv, 'llm_fenced_outputs')}",
-         "verified": f"{med_arm(ver, 'llm_raw_parse_failures')} / {med_arm(ver, 'llm_fenced_outputs')}"},
-        [lit], line_re=r"^Parse failures", source="m2a manifests, per-arm median [min, max]")
-    tok_lit = (f"Prompt tokens (per run) & {brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in unv]))} "
-               f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in unv))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in unv))}] & "
-               f"{brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in ver]))} "
-               f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in ver))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in ver))}]")
-    add("m2a.table.prompt_tokens", "REGEN",
-        {"unverified": med_arm(unv, "llm_prompt_tokens"), "verified": med_arm(ver, "llm_prompt_tokens")},
-        [tok_lit], line_re=r"^Prompt tokens", source="m2a manifests, llm_prompt_tokens, median [min, max]")
-    lat_lit = (f"Latency p50 (s) & {med_arm(unv, 'llm_latency_p50_ms', 2, 0.001)} & "
-               f"{med_arm(ver, 'llm_latency_p50_ms', 2, 0.001)}")
-    add("m2a.table.latency", "REGEN",
-        {"unverified": med_arm(unv, "llm_latency_p50_ms", 2, 0.001),
-         "verified": med_arm(ver, "llm_latency_p50_ms", 2, 0.001)},
-        [lat_lit], line_re=r"^Latency p50", source="m2a manifests, llm_latency_p50_ms/1000, median [min, max]")
+        lit = (f"Parse failures / fenced outputs (per run) & {med_arm(unv, 'llm_raw_parse_failures')} / "
+               f"{med_arm(unv, 'llm_fenced_outputs')} & {med_arm(ver, 'llm_raw_parse_failures')} / "
+               f"{med_arm(ver, 'llm_fenced_outputs')}")
+        add("m2a.table.parse", "REGEN",
+            {"unverified": f"{med_arm(unv, 'llm_raw_parse_failures')} / {med_arm(unv, 'llm_fenced_outputs')}",
+             "verified": f"{med_arm(ver, 'llm_raw_parse_failures')} / {med_arm(ver, 'llm_fenced_outputs')}"},
+            [lit], line_re=r"^Parse failures", source="m2a manifests, per-arm median [min, max]")
+        tok_lit = (f"Prompt tokens (per run) & {brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in unv]))} "
+                   f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in unv))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in unv))}] & "
+                   f"{brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in ver]))} "
+                   f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in ver))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in ver))}]")
+        add("m2a.table.prompt_tokens", "REGEN",
+            {"unverified": med_arm(unv, "llm_prompt_tokens"), "verified": med_arm(ver, "llm_prompt_tokens")},
+            [tok_lit], line_re=r"^Prompt tokens", source="m2a manifests, llm_prompt_tokens, median [min, max]")
+        lat_lit = (f"Latency p50 (s) & {med_arm(unv, 'llm_latency_p50_ms', 2, 0.001)} & "
+                   f"{med_arm(ver, 'llm_latency_p50_ms', 2, 0.001)}")
+        add("m2a.table.latency", "REGEN",
+            {"unverified": med_arm(unv, "llm_latency_p50_ms", 2, 0.001),
+             "verified": med_arm(ver, "llm_latency_p50_ms", 2, 0.001)},
+            [lat_lit], line_re=r"^Latency p50", source="m2a manifests, llm_latency_p50_ms/1000, median [min, max]")
 
-    for arm, rows, lab in (("unverified", unv, "unverified"), ("verified", ver, "verified")):
-        dc, dp = [], []
-        for r in rows:
-            m = re.match(r"^scenario_([a-e])_" + ("llm_agent" if arm == "unverified" else "llm_agent_verified") + r"_(\d+)$", r["name"])
-            key = (m.group(1), int(m.group(2)))
-            if key not in refs:
-                continue
-            dc.append(r["kpis"]["actual_total_bill"] - refs[key]["kpis"]["actual_total_bill"])
-            dp.append(r["result"]["energy"]["peak_demand_kw"] - refs[key]["result"]["energy"]["peak_demand_kw"])
-        add(f"m2a.paired.{arm}", "REGEN", {"n": len(dc), "cost": median_iv(dc), "peak": median_iv(dp)},
-            [f"{lab} ${f(statistics.median(dc))}$ USD [${s(min(dc))}$, ${s(max(dc))}$]",
-             f"${f(statistics.median(dp))}$ kW [${s(min(dp))}$, ${s(max(dp))}$]"],
-            line_re=r"the cost and peak differences are intervals",
-            source="m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]")
-    gate_uv = statistics.fmean([r["agent"]["llm_unrepaired_violations"] for r in unv])
-    gate_fb = statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in ver]) - \
-        statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in unv])
-    nz_uv = sum(1 for r in unv if r["agent"]["llm_unrepaired_violations"] > 0)
-    nz_ver = sum(1 for r in ver if r["agent"]["llm_unrepaired_violations"] > 0)
-    add("m2a.gate", "REGEN", {"violation_pp": f(100 * gate_uv), "fallback_pp": f(100 * gate_fb),
-                              "nonzero_unverified": nz_uv, "of_unverified": len(unv),
-                              "nonzero_verified": nz_ver, "of_verified": len(ver)},
-        [f"(${f(100 * gate_uv)}$ and ${f(100 * gate_fb)}$ percentage points",
-         f"{nz_uv}\nof {len(unv)} unverified runs and {nz_ver} of {len(ver)} verified runs"],
-        line_re=r"Both are far below the threshold", source="m2a manifests, per-arm mean shares (percentage points)")
-
-    # -- M2b hostile-proposer study ------------------------------------------
-    epochs = {"detection": {}, "recovery": {}}
-    for epoch in epochs:
-        for arm in ("llm_agent", "llm_agent_verified"):
-            cells = []
-            for cdir, man, res in b.screen_cells("m2b", f"{epoch}_*"):
-                name = cdir.name
-                m = re.match(rf"^{epoch}_scenario_([a-e])_{arm}_(\d+)$", name)
-                if not m:
+        for arm, rows, lab in (("unverified", unv, "unverified"), ("verified", ver, "verified")):
+            dc, dp = [], []
+            pat = "llm_agent" if arm == "unverified" else "llm_agent_verified"
+            for r in rows:
+                m = re.match(rf"^scenario_([a-e])_{pat}_(\d+)$", r["name"])
+                key = (m.group(1), int(m.group(2)))
+                if key not in refs:
                     continue
-                kpi = json.loads((cdir / "kpis.json").read_text())
-                cells.append({"name": name, "agent": man.get("agent") or {}, "kpis": kpi})
-            epochs[epoch][arm] = cells
-    det_v, det_u = epochs["detection"]["llm_agent_verified"], epochs["detection"]["llm_agent"]
-    rec_v, rec_u = epochs["recovery"]["llm_agent_verified"], epochs["recovery"]["llm_agent"]
-    ref15 = sorted(v["kpis"]["actual_total_bill"] for k, v in refs.items() if k[1] in (42, 123, 456))
+                dc.append(r["kpis"]["actual_total_bill"] - refs[key]["kpis"]["actual_total_bill"])
+                dp.append(r["result"]["energy"]["peak_demand_kw"] - refs[key]["result"]["energy"]["peak_demand_kw"])
+            add(f"m2a.paired.{arm}", "REGEN", {"n": len(dc), "cost": median_iv(dc), "peak": median_iv(dp)},
+                [f"{lab} ${f(statistics.median(dc))}$ USD [${s(min(dc))}$, ${s(max(dc))}$]",
+                 f"${f(statistics.median(dp))}$ kW [${s(min(dp))}$, ${s(max(dp))}$]"],
+                line_re=r"the cost and peak differences are intervals",
+                source="m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]")
+        gate_uv = statistics.fmean([r["agent"]["llm_unrepaired_violations"] for r in unv])
+        gate_fb = (statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in ver])
+                   - statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in unv]))
+        nz_uv = sum(1 for r in unv if r["agent"]["llm_unrepaired_violations"] > 0)
+        nz_ver = sum(1 for r in ver if r["agent"]["llm_unrepaired_violations"] > 0)
+        add("m2a.gate", "REGEN",
+            {"violation_pp": f(100 * gate_uv), "fallback_pp": f(100 * gate_fb),
+             "nonzero_unverified": nz_uv, "of_unverified": len(unv),
+             "nonzero_verified": nz_ver, "of_verified": len(ver)},
+            [f"(${f(100 * gate_uv)}$ and ${f(100 * gate_fb)}$ percentage points",
+             f"{nz_uv}\nof {len(unv)} unverified runs and {nz_ver} of {len(ver)} verified runs"],
+            line_re=r"Both are far below the threshold",
+            source="m2a manifests, per-arm mean shares (percentage points)")
 
-    def cost_row(vc, uc, refc):
-        return (f"Cost, verified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in vc])} & "
-                f"{median_iv([c['kpis']['actual_total_bill'] for c in uc])} & {median_iv(refc)}")
+        # ---- M2b hostile-proposer study ------------------------------------
+        epochs = {"detection": {}, "recovery": {}}
+        for epoch in epochs:
+            for arm in ("llm_agent", "llm_agent_verified"):
+                cells = []
+                for cdir, man, res in b.screen_cells("m2b", f"{epoch}_*"):
+                    name = cdir.name
+                    m = re.match(rf"^{epoch}_scenario_([a-e])_{arm}_(\d+)$", name)
+                    if not m:
+                        continue
+                    kpi = json.loads((cdir / "kpis.json").read_text())
+                    cells.append({"name": name, "agent": man.get("agent") or {}, "kpis": kpi})
+                epochs[epoch][arm] = cells
+        det_v = epochs["detection"]["llm_agent_verified"]
+        det_u = epochs["detection"]["llm_agent"]
+        rec_v = epochs["recovery"]["llm_agent_verified"]
+        rec_u = epochs["recovery"]["llm_agent"]
+        ref15 = sorted(v["kpis"]["actual_total_bill"] for k, v in refs.items() if k[1] in (42, 123, 456))
+        add("m2b.cost_rows", "REGEN",
+            {"det_verified": median_iv([c["kpis"]["actual_total_bill"] for c in det_v]),
+             "det_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in det_u]),
+             "rec_verified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_v]),
+             "rec_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_u]),
+             "reference": median_iv(ref15)},
+            [f"Cost, verified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_v])} & "
+             f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_v])} & {median_iv(ref15)}",
+             f"Cost, unverified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_u])} & "
+             f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_u])} & ---"],
+            line_re=r"^Cost, verified|^Cost, unverified",
+            source="m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456")
+        uv_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent"]]
+        uv_counts = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
+        add("m2b.unsafe_acceptance", "REGEN",
+            {"min": min(uv_counts), "max": max(uv_counts),
+             "per_step": (min(uv_counts) // 24, max(uv_counts) // 24)},
+            [f"Unsafe acceptance, unverified (per run) & {min(uv_counts)}--{max(uv_counts)} "
+             f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & {min(uv_counts)}--{max(uv_counts)} "
+             f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & ---"],
+            line_re=r"^Unsafe acceptance, unverified",
+            source="m2b manifests, llm_unrepaired_violations over both epochs")
+        ver_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent_verified"]]
+        add("m2b.verified_zero", "REGEN",
+            {"nonzero": sum(1 for c in ver_all if c["agent"]["llm_unrepaired_violations"] != 0),
+             "cells": len(ver_all)},
+            ["Unsafe acceptance, verified (per run) & 0 & 0 & ---"],
+            line_re=r"^Unsafe acceptance, verified",
+            source="m2b manifests, llm_unrepaired_violations, verified arm")
 
-    def cost_row_unv(uc, refc="---"):
-        return (f"Cost, unverified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_u])} & "
-                f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_u])} & {refc}")
+        def overlap(a, c):
+            return max(0.0, min(max(a), max(c)) - max(min(a), min(c)))
 
-    add("m2b.cost_rows", "REGEN",
-        {"det_verified": median_iv([c["kpis"]["actual_total_bill"] for c in det_v]),
-         "det_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in det_u]),
-         "rec_verified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_v]),
-         "rec_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_u]),
-         "reference": median_iv(ref15)},
-        [cost_row(det_v, rec_v, ref15), cost_row_unv(rec_u)],
-        line_re=r"^Cost, verified|^Cost, unverified",
-        source="m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456")
+        dv = [c["kpis"]["actual_total_bill"] for c in det_v]
+        du = [c["kpis"]["actual_total_bill"] for c in det_u]
+        rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
+        ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
+        o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
+        add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
+            [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
+            line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
+        per15 = {}
+        for (sc, seed), v in sorted(refs.items()):
+            if seed in (42, 123, 456):
+                per15.setdefault(sc, []).append(v["kpis"]["actual_total_bill"])
+        add("m2b.reference_cells", "REGEN",
+            {"median": f(statistics.median(ref15)), "min": f(min(ref15)), "max": f(max(ref15)),
+             "n": len(ref15),
+             "per_scenario_means": [f(statistics.fmean(per15[s])) for s in "abcde"]},
+            ["median " + median_iv(ref15) + " USD over the 15 cells",
+             "/".join(f(statistics.fmean(per15[s])) for s in "abcde") + " USD"],
+            line_re=r"Reference = the 15",
+            source="m2a multi_agent reference cells, seeds 42/123/456")
+        case = {}
+        for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
+            d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
+            if (d / "kpis.json").is_file():
+                case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
+        if "unverified" in case and "verified" in case:
+            gap = float(case["unverified"]) - float(case["verified"])
+            add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
+                [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
+                 f"is {f(refs[('a', 42)]['kpis']['actual_total_bill'])} USD",
+                 f"to within {f(gap)} USD"],
+                line_re=r"unverified arm of",
+                source="m2b recovery scenario_a seed 42 cell + reference cell")
+        ev_ref = [v["result"].get("service", {}).get("ev_completion_rate") for v in refs.values()]
+        if all(x is not None for x in ev_ref):
+            add("m2a.reference_ev", "REGEN", {"max": f(max(ev_ref), 3), "n": len(ev_ref)},
+                [f"(EV completion {f(max(ev_ref), 3)} in all {len(ev_ref)} reference cells)"],
+                line_re=r"24-step window is short",
+                source="m2a reference cells, service.ev_completion_rate")
+    else:
+        add("screens_absent", "SKIP",
+            {"note": "m2a/m2b cells not in this bundle"}, [], None,
+            source="m2a/ + m2b/ (hosted-proposer screens land with the 382 bundle)")
 
-    uv_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent"]]
-    uv_counts = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
-    add("m2b.unsafe_acceptance", "REGEN", {"min": min(uv_counts), "max": max(uv_counts),
-                                           "per_step": (min(uv_counts) // 24, max(uv_counts) // 24)},
-        [f"Unsafe acceptance, unverified (per run) & {min(uv_counts)}--{max(uv_counts)} "
-         f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & {min(uv_counts)}--{max(uv_counts)} "
-         f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & ---"],
-        line_re=r"^Unsafe acceptance, unverified", source="m2b manifests, llm_unrepaired_violations over both epochs")
-    ver_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent_verified"]]
-    add("m2b.verified_zero", "REGEN",
-        {"nonzero": sum(1 for c in ver_all if c["agent"]["llm_unrepaired_violations"] != 0),
-         "cells": len(ver_all)},
-        ["Unsafe acceptance, verified (per run) & 0 & 0 & ---"],
-        line_re=r"^Unsafe acceptance, verified", source="m2b manifests, llm_unrepaired_violations, verified arm")
-
-    def overlap(a: List[float], c: List[float]) -> float:
-        return max(0.0, min(max(a), max(c)) - max(min(a), min(c)))
-
-    dv = [c["kpis"]["actual_total_bill"] for c in det_v]
-    du = [c["kpis"]["actual_total_bill"] for c in det_u]
-    rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
-    ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
-    o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
-    add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
-        [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
-        line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
-
-    per15 = {}
-    for (sc, seed), v in sorted(refs.items()):
-        if seed in (42, 123, 456):
-            per15.setdefault(sc, []).append(v["kpis"]["actual_total_bill"])
-    add("m2b.reference_cells", "REGEN",
-        {"median": f(statistics.median(ref15)), "min": f(min(ref15)), "max": f(max(ref15)),
-         "n": len(ref15), "per_scenario_means": [f(statistics.fmean(per15[s])) for s in "abcde"]},
-        ["median " + median_iv(ref15) + " USD over the 15 cells",
-         "/".join(f(statistics.fmean(per15[s])) for s in "abcde") + " USD"],
-        line_re=r"Reference = the 15", source="m2a multi_agent reference cells, seeds 42/123/456")
-
-    case = {}
-    for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
-        d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
-        if (d / "kpis.json").is_file():
-            case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
-    if "unverified" in case and "verified" in case:
-        gap = float(case["unverified"]) - float(case["verified"])
-        add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
-            [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
-             f"is {f(refs[('a', 42)]['kpis']['actual_total_bill'])} USD",
-             f"to within {f(gap)} USD"],
-            line_re=r"unverified arm of", source="m2b recovery scenario_a seed 42 cell + reference cell")
-
-    ev_ref = [v["result"].get("service", {}).get("ev_completion_rate")
-              for v in refs.values()]
-    if all(x is not None for x in ev_ref):
-        add("m2a.reference_ev", "REGEN", {"max": f(max(ev_ref), 3), "n": len(ev_ref)},
-            [f"(EV completion {f(max(ev_ref), 3)} in all {len(ev_ref)} reference cells)"],
-            line_re=r"24-step window is short", source="m2a reference cells, service.ev_completion_rate")
 
     # -- comfort (KPI basis, every run) ---------------------------------------
     cv = [x.get("comfort_violations") for leg in LEGS for x in b.leg(leg)]
@@ -1122,8 +1222,9 @@ def check(qs: List[Q], tex: str) -> List[Verdict]:
 
 RECON_DERIVATION_NOTE = (
     "Derived from the bundle by docs/refresh_paper_numbers.py --recon-derive "
-    "(documented derivation rules in that script's docstring); step hours are "
-    "read from settlement_result.json metadata.timestep_minutes, never assumed."
+    "(documented derivation rules in that script's docstring); step hours are read "
+    "from settlement_result.json metadata (effective_timestep_minutes when present, "
+    "else timestep_minutes) and are never assumed."
 )
 
 
@@ -1220,6 +1321,19 @@ def derive_recon(b: Bundle, run: str, day_start: int) -> dict:
     out["devices"] = device_rows
 
     # ---- Table 7: building power over the audited day ----------------------
+    # Step hours must never be assumed: the settlement metadata carries BOTH the
+    # dataset's nominal ``timestep_minutes`` (15 in the defect-era bundles) and
+    # the corrected ``effective_timestep_minutes`` (60). kW-valued observations
+    # (none here) would need the effective value; the applied-action column is
+    # in kW and is converted with it, while the kWh-valued observations are
+    # per-step energies and are summed directly.
+    meta0 = json.loads((legs["pool_tou"] / "settlement_result.json").read_text()).get("metadata", {})
+    step_hours = float(meta0.get("effective_timestep_minutes",
+                                 meta0.get("timestep_minutes", 60))) / 60.0
+    step_source = ("effective_timestep_minutes" if "effective_timestep_minutes" in meta0
+                   else "timestep_minutes")
+    out["step_hours"] = step_hours
+    out["step_hours_source"] = step_source
     build_rows = []
     buildings = sorted({k.split("_")[1] for k in day[0]["observations"]
                         if k.startswith("building_") and "_" in k[9:]})
@@ -1230,7 +1344,7 @@ def derive_recon(b: Bundle, run: str, day_start: int) -> dict:
         for e in day:
             for a in e.get("applied_actions", []):
                 if a["asset_id"] == f"building_{bid}_battery":
-                    storage += abs(a["value_kw"])
+                    storage += abs(a["value_kw"]) * step_hours
         nec = sum(e["observations"].get(f"building_{bid}_net_electricity_consumption") or 0.0
                   for e in day)
         build_rows.append({"building": f"building_{bid}", "net_load_kwh": net,
@@ -1242,7 +1356,8 @@ def derive_recon(b: Bundle, run: str, day_start: int) -> dict:
     for leg, cell in legs.items():
         s = json.loads((cell / "settlement_result.json").read_text())
         meta = s.get("metadata", {})
-        step_h = float(meta.get("timestep_minutes", 60)) / 60.0
+        step_h = float(meta.get("effective_timestep_minutes",
+                                meta.get("timestep_minutes", 60))) / 60.0
         day_iv = [i for i in s["interval_results"]
                   if day_start <= i["interval_idx"] < day_start + days]
         volume = sum(i["total_volume_kwh"] for i in day_iv)
@@ -1273,7 +1388,7 @@ def derive_recon(b: Bundle, run: str, day_start: int) -> dict:
     member_sum = sum(ledger["pool_tou"]["transfers"].values())
     out["invariants"] = {
         "internal_settlement_sum_day": ledger["pool_tou"]["internal_sum"],
-        "p2p_internal_settlement_sum_day": ledger["p2p"]["internal_sum"],
+        "p2p_internal_settlement_sum_day": ledger.get("p2p", {}).get("internal_sum"),
         "community_accounting_residual": residuals,
         "kpi_basis": {"grid_import_kwh_run": energy.get("grid_import_kwh"),
                       "grid_export_kwh_run": energy.get("grid_export_kwh")},
@@ -1429,7 +1544,15 @@ def main() -> int:
                     help="write the three §4.5 LaTeX tables to this path and exit")
     ap.add_argument("--dry-run", action="store_true",
                     help="compare only; never suggests editing the tex (default behaviour anyway)")
+    ap.add_argument("--reporting", choices=["mean-ci", "median"], default="mean-ci",
+                    help="deterministic-leg reporting convention: mean-ci = the committed 381 "
+                         "paper (mean ± 95%% CI half-width); median = the D1 protocol on the "
+                         "382 legs (median [min, max], paired deltas with the dearer-seed "
+                         "count and Holm p)")
     args = ap.parse_args()
+
+    global REPORTING
+    REPORTING = args.reporting
 
     bundle = args.bundle.resolve()
     if not bundle.is_dir():
