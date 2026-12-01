@@ -108,21 +108,40 @@ def canonical_controller(name: str) -> str:
     return CONTROLLER_ALIASES.get(name, name)
 
 
+def trajectory_path(run_dir: Path) -> Path | None:
+    """Locate a run's trajectory file: compressed bundle or raw output.
+
+    The bundle stores ``trajectories.jsonl.gz``; a raw protected run
+    directory carries the uncompressed ``trajectories.jsonl``. Both are
+    accepted.
+    """
+    for name in ("trajectories.jsonl.gz", "trajectories.jsonl"):
+        candidate = run_dir / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def action_hash(run_dir: Path) -> str:
     """Stable hash of the per-step applied actions of one run.
 
-    Reads ``trajectories.jsonl.gz`` (the bundle stores trajectories
-    compressed; the uncompressed path referenced by result.json does not
-    exist). Each step contributes the sorted set of
+    Reads ``trajectories.jsonl.gz`` or the uncompressed
+    ``trajectories.jsonl`` (a raw protected run directory carries the
+    latter). Each step contributes the sorted set of
     ``(asset_id, action_type, value_kw)`` tuples; the step count is part
     of the hash so a truncated trajectory can never masquerade as an
     equal one. Uses sha256 (not ``hash()``) so the result is stable
     across processes regardless of PYTHONHASHSEED.
     """
-    trajectory = run_dir / "trajectories.jsonl.gz"
+    trajectory = trajectory_path(run_dir)
+    if trajectory is None:
+        raise FileNotFoundError(
+            f"neither trajectories.jsonl.gz nor trajectories.jsonl found in {run_dir}"
+        )
+    opener = gzip.open if trajectory.suffix == ".gz" else open
     digest = hashlib.sha256()
     steps = 0
-    with gzip.open(trajectory, "rt") as handle:
+    with opener(trajectory, "rt") as handle:  # type: ignore[operator]
         for line in handle:
             record = json.loads(line)
             actions = record.get("applied_actions") or []
@@ -155,7 +174,7 @@ def paired_action_hashes(
             continue
         if not run_dir.name.startswith(f"{scenario}_{controller}_"):
             continue
-        if not (run_dir / "trajectories.jsonl.gz").is_file():
+        if trajectory_path(run_dir) is None:
             continue
         seed = run_dir.name.rsplit("_", 1)[-1]
         hashes[seed] = action_hash(run_dir)

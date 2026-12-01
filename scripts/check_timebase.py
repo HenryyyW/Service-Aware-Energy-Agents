@@ -132,22 +132,42 @@ def check_source_timebase(
     return violations, notes
 
 
+def trajectory_path(run_dir: Path) -> Path | None:
+    """Locate a run's trajectory file: compressed bundle or raw output.
+
+    The 381-style bundle stores ``trajectories.jsonl.gz``; a raw protected
+    run directory carries the uncompressed ``trajectories.jsonl``. Both are
+    accepted.
+    """
+    for name in ("trajectories.jsonl.gz", "trajectories.jsonl"):
+        candidate = run_dir / name
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def _trajectory_energy_kwh(
     run_dir: Path,
-) -> tuple[float, float, int, list[str]]:
+) -> tuple[float, float, int, int, list[str]]:
     """Sum |net demand| kW split into import/export over all steps/buildings.
 
-    Reads ``trajectories.jsonl.gz`` (the bundle's compressed trajectories;
-    the uncompressed path referenced by result.json does not exist).
+    Non-finite observations (sensor failures record NaN, e.g. scenario E's
+    ``sensor_failure_building_3``) are NOT a time-base violation: they are
+    excluded from the sums and returned as ``invalid_readings`` so the
+    report can show them separately.
     """
-    trajectory = run_dir / "trajectories.jsonl.gz"
-    if not trajectory.is_file():
-        raise FileNotFoundError(f"trajectories.jsonl.gz not found in {run_dir}")
+    trajectory = trajectory_path(run_dir)
+    if trajectory is None:
+        raise FileNotFoundError(
+            f"neither trajectories.jsonl.gz nor trajectories.jsonl found in {run_dir}"
+        )
+    opener = gzip.open if trajectory.suffix == ".gz" else open
     import_kw = 0.0
     export_kw = 0.0
     steps = 0
+    invalid_readings = 0
     errors: list[str] = []
-    with gzip.open(trajectory, "rt") as handle:
+    with opener(trajectory, "rt") as handle:  # type: ignore[operator]
         for line_number, line in enumerate(handle, start=1):
             record = json.loads(line)
             observations = record.get("observations")
@@ -163,11 +183,15 @@ def _trajectory_energy_kwh(
                         f"trajectories line {line_number}: {key} is not numeric"
                     )
                     continue
+                value = float(value)
+                if not math.isfinite(value):
+                    invalid_readings += 1
+                    continue
                 if value >= 0:
-                    import_kw += float(value)
+                    import_kw += value
                 else:
-                    export_kw += float(-value)
-    return import_kw, export_kw, steps, errors
+                    export_kw += -value
+    return import_kw, export_kw, steps, invalid_readings, errors
 
 
 def check_run_timebase(run_dir: Path, dataset_step_minutes: int) -> list[str]:
@@ -205,14 +229,20 @@ def check_run_timebase(run_dir: Path, dataset_step_minutes: int) -> list[str]:
     #    1-hour step records 1.0 kWh.
     step_hours = dataset_step_minutes / 60.0
 
-    # 2. the recorded grid energies must equal the trajectory sums at the
-    #    declared step: 1 kW over one 1-hour step records 1.0 kWh.
     try:
-        import_kw, export_kw, steps, errors = _trajectory_energy_kwh(run_dir)
+        import_kw, export_kw, steps, invalid_readings, errors = (
+            _trajectory_energy_kwh(run_dir)
+        )
     except FileNotFoundError as exc:
         violations.append(f"{run_dir}: {exc}")
         return violations
     violations.extend(f"{run_dir}: {error}" for error in errors)
+    if invalid_readings:
+        print(
+            f"[timebase] note: {run_dir}: {invalid_readings} invalid reading(s) "
+            "(non-finite observations, e.g. a sensor failure) excluded from "
+            "the energy sums — reported separately, not a time-base violation"
+        )
 
     energy = result.get("energy") or {}
     recorded_import = energy.get("grid_import_kwh")

@@ -176,11 +176,25 @@ class TestDetails:
             hashes.append(check_dispatch_regimes.action_hash(run_dir))
         assert hashes[0] == hashes[1]
 
-    def test_uncompressed_jsonl_is_ignored(self, tmp_path: Path):
-        # result.json points at an uncompressed path that does not exist in
-        # the bundle; the verifier must read the .gz and nothing else.
+    def test_uncompressed_trajectory_file_is_accepted(self, tmp_path: Path):
+        # A raw protected run dir carries trajectories.jsonl (uncompressed,
+        # ~7.5 MB) where the bundle carries the .gz — both must hash.
         run_dir = tmp_path / "run"
         run_dir.mkdir()
-        (run_dir / "trajectories.jsonl").write_text("not read\n")
+        (run_dir / "trajectories.jsonl").write_text(
+            json.dumps({"applied_actions": _actions(1.0)}) + "\n"
+        )
+        compressed = tmp_path / "run_gz"
+        compressed.mkdir()
+        with gzip.open(compressed / "trajectories.jsonl.gz", "wt") as handle:
+            handle.write(json.dumps({"applied_actions": _actions(1.0)}) + "\n")
+        assert (
+            check_dispatch_regimes.action_hash(run_dir)
+            == check_dispatch_regimes.action_hash(compressed)
+        )
+
+    def test_missing_trajectory_file_raises(self, tmp_path: Path):
+        run_dir = tmp_path / "run"
+        run_dir.mkdir()
         with pytest.raises(FileNotFoundError):
             check_dispatch_regimes.action_hash(run_dir)

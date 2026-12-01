@@ -145,6 +145,54 @@ class TestArtifactChecks:
         violations = check_timebase.check_run_timebase(run_dir, DATASET_STEP)
         assert any("imply 1.000000" in v for v in violations)
 
+    def test_nan_observations_are_excluded_not_violations(self, tmp_path: Path, capsys):
+        # Scenario E's sensor failure records NaN net consumption for one
+        # building. Non-finite readings must be excluded from the sums and
+        # reported separately — never as a time-base violation.
+        run_dir = _write_run(tmp_path / "run")
+        with gzip.open(run_dir / "trajectories.jsonl.gz", "at") as handle:
+            # A step whose only reading is the failed sensor: excluded from
+            # the sums, so the recorded energies stay consistent.
+            handle.write(
+                json.dumps(
+                    {
+                        "timestep": 99,
+                        "observations": {
+                            "building_0_net_electricity_consumption": float("nan"),
+                        },
+                    }
+                )
+                + "\n"
+            )
+        violations = check_timebase.check_run_timebase(run_dir, DATASET_STEP)
+        assert violations == []
+        output = capsys.readouterr().out + capsys.readouterr().err
+        assert "1 invalid reading(s)" in output
+        assert "excluded" in output
+        # The sums must not leak NaN into the implied numbers.
+        assert "imply nan" not in output.lower()
+        assert "nan kwh" not in output.lower()
+
+    def test_uncompressed_trajectory_file_is_accepted(self, tmp_path: Path):
+        # A raw protected run dir carries trajectories.jsonl (uncompressed).
+        run_dir = _write_run(tmp_path / "run")
+        (run_dir / "trajectories.jsonl.gz").unlink()
+        with open(run_dir / "trajectories.jsonl", "w") as handle:
+            for step in range(4):
+                handle.write(
+                    json.dumps(
+                        {
+                            "timestep": step,
+                            "observations": {
+                                "building_0_net_electricity_consumption": 1.0,
+                                "building_1_net_electricity_consumption": -0.5,
+                            },
+                        }
+                    )
+                    + "\n"
+                )
+        assert check_timebase.check_run_timebase(run_dir, DATASET_STEP) == []
+
 
 class TestSourceCheck:
     def test_stale_metric_layer_fails(self, tmp_path: Path):
