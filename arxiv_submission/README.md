@@ -29,6 +29,38 @@ pdflatex arxiv_main
 Output: `arxiv_main.pdf` — **23 pages**, single column (TinyTeX/Linux;
 `pdflatex -> bibtex -> pdflatex x2`; 0 undefined references/citations).
 
+### CI paper-build check
+
+The `Paper build (LaTeX)` job in `.github/workflows/ci.yml` compiles this
+directory on every pull request and every push to `main`, then runs
+`scripts/check_paper_build.py` against the build log and the PDF. It fails on:
+
+- any unresolved `\ref` / `\cite` (0 required),
+- a page count outside the accepted window (20–26; the accepted PDF is 23),
+- more than 5 overfull hboxes wider than 20pt (the accepted paper has 3, all
+  pre-existing: 131.86pt, 158.24pt, 165.63pt),
+- a hard LaTeX error (a `! ` line in the log),
+- a missing or malformed PDF.
+
+TeX Live is pinned to the monthly TinyTeX release **v2026.11** (the release the
+accepted PDF was built with) so the overfull-box baseline does not drift with
+upstream TeX Live changes. The job uploads both the check report and the
+compiled PDF as workflow artifacts.
+
+To reproduce the check locally:
+```bash
+cd arxiv_submission
+pdflatex -interaction=nonstopmode -halt-on-error arxiv_main
+bibtex arxiv_main
+pdflatex -interaction=nonstopmode -halt-on-error arxiv_main
+pdflatex -interaction=nonstopmode -halt-on-error arxiv_main
+cd ..
+python scripts/check_paper_build.py \
+  --log arxiv_submission/arxiv_main.log \
+  --pdf arxiv_submission/arxiv_main.pdf \
+  --min-pages 20 --max-pages 26 --max-overfull 5 --overfull-pt 20
+```
+
 ## Provenance of the reported results (CityLearn v3.8.1)
 
 All paper numbers come from the CityLearn **v3.8.1** legs of record

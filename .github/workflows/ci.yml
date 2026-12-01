@@ -196,3 +196,77 @@ jobs:
 
       - name: Reject generated/large artifacts in git
         run: python scripts/check_artifacts.py
+
+  # PAPER BUILD JOB — the arXiv PDF is a release artefact, so a LaTeX source
+  # error must not be able to reach main unnoticed. This job compiles
+  # arxiv_submission/ from source on every PR and every main push and then
+  # trips on: unresolved \ref/\cite, a page count outside the accepted
+  # window, a runaway overfull box, or a hard LaTeX error.
+  #
+  # TeX Live is PINNED to the monthly TinyTeX release (v2026.11) rather than
+  # the daily build: the accepted PDF was produced with that same release, so
+  # the overfull-box baseline in scripts/check_paper_build.py is stable
+  # instead of drifting with upstream TeX Live changes.
+  paper-build:
+    name: Paper build (LaTeX)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: arxiv_submission
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install TinyTeX (pinned TeX Live)
+        uses: r-lib/actions/setup-tinytex@v2
+        env:
+          TINYTEX_INSTALLER: TinyTeX
+          TINYTEX_VERSION: "2026.11"
+
+      # The paper uses booktabs, caption/subcaption, natbib, microtype, xcolor
+      # and hyperref; cm-super is required by microtype for scalable Type 1
+      # fonts (without it pdflatex falls back to bitmap fonts and the layout
+      # shifts). `tlmgr update --self` first so the package manager matches
+      # the pinned repository snapshot.
+      - name: Install LaTeX packages
+        run: |
+          tlmgr update --self
+          tlmgr install \
+            amsmath amssymb booktabs caption subcaption natbib geometry \
+            microtype xcolor hyperref cm-super ec
+
+      - name: Compile paper
+        run: |
+          pdflatex -interaction=nonstopmode -halt-on-error arxiv_main
+          bibtex arxiv_main
+          pdflatex -interaction=nonstopmode -halt-on-error arxiv_main
+          pdflatex -interaction=nonstopmode -halt-on-error arxiv_main
+
+      - name: Check build health (undefined refs, page count, overfull boxes)
+        run: |
+          python ../scripts/check_paper_build.py \
+            --log arxiv_main.log \
+            --pdf arxiv_main.pdf \
+            --min-pages 20 \
+            --max-pages 26 \
+            --max-overfull 5 \
+            --overfull-pt 20 \
+            --report ../reports/paper_build.json
+
+      - name: Upload paper build report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-build-report
+          path: reports/paper_build.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload compiled PDF
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-build-pdf
+          path: arxiv_submission/arxiv_main.pdf
+          if-no-files-found: ignore
+          retention-days: 7
