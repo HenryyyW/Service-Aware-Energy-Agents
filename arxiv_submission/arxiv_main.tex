@@ -445,7 +445,7 @@ the re-run's validator names \texttt{battery.soc\_min} and
 \texttt{battery.soc\_max}. Two failures are likewise reported inside the
 batch rather than smoothed over. The weather domain (c07) passes because a
 Singapore weather file is now resolvable
-(\texttt{data/weather\_files/singapore.csv}, 8{,}761 hourly rows in CityLearn
+(\texttt{data/weather\_files/singapore.csv}, 8{,}760 hourly rows in CityLearn
 format); it is a synthetic tropical profile generated for this environment,
 not measured data, so the pass is reported as synthetic-data resolvability
 with the provenance disclosed (Limitations), not as measured coverage. And
@@ -593,9 +593,22 @@ expensive controller in every scenario ($396.67$, $341.92$, $443.79$,
 $396.67$, $396.67$ USD) and its retrained tabular policy leaves its
 observation coverage at most once per episode (unseen states in 0--1 of 168
 steps across the 50 RL runs; the RL fallback disclosure below) so the RL rows
-are read as near-pure-policy results with that disclosure. Scenario C remains a net energy exporter under the
-repaired PV path (grid export 245--253 vs.\ import 138--148 kWh per run), but
-no cell's total cost is negative, so no export-credit flagging applies.
+are read as near-pure-policy results with that disclosure. Under the
+repaired PV path the direction of Scenario C's grid exchange is
+controller-dependent rather than a property of the scenario: on the
+whole-building basis of the pool-TOU leg it is a net exporter for
+\agent{rule\_based} and \agent{centralized} (export $267.08$--$273.17$ and
+$252.88$--$259.90$ kWh against import $154.12$--$195.76$ and
+$138.45$--$177.12$ kWh; a net exporter in 10 of 10 seeds each) and a net
+importer for \agent{mpc} in all 10 seeds (net $-91.64$ to $-3.14$ kWh) and for
+\agent{rl} in 9 of 10 (net $-95.88$ to $+1.37$ kWh), with
+\agent{multi\_agent} between the two (net $-82.42$ to $+2.42$ kWh); across
+the 50 pool-TOU Scenario-C cells only 22 are net exporters. The P2P leg
+reproduces the same per-controller directions (dispatch is identical under
+bilateral clearing), whereas the LMP leg's different dispatch makes
+\agent{rl} a net exporter in 10 of 10 seeds and \agent{mpc} in 8 of 10. No
+cell's total cost is negative in Scenario C (0 of 50 cells on each of the
+three regime legs), so no export-credit flagging applies.
 
 \textbf{Scenario D on the re-run basis.} D's rows come from the full pool-TOU
 re-run leg (\texttt{paper\_artifacts\_381/matrix/pool\_tou}), on which \texttt{total\_cost} is
@@ -696,12 +709,13 @@ per-step action hashes equal --- the P2P market type does not change the
 tariff series the controllers condition on), and trades clear in every run
 (community volume 53.15--181.63 kWh, mean 86.39 over all 250 P2P cells,
 zero zero-volume runs; per-scenario means 80.77/72.37/117.93/80.77/80.08 kWh
-for A--E, scenario C the net exporter with the largest volumes). The
+for A--E, scenario C trading the largest bilateral volume). The
 community aggregate, however, is \emph{not} bit-identical to pool clearing on
 these legs: paired aggregate cost moves in every cell (0/250 identical),
 $+4.36$ to $+8.62$ USD per run in scenario A depending on
 controller, $+4.55$ to $+12.90$ in B, and $-13.60$ to $+1.30$ in C (the
-net-exporter scenario, where bilateral clearing lowers the bill for four of
+scenario with the largest bilateral volume, where bilateral clearing lowers
+the mean bill for four of
 five controllers but raises it for RL, whose paired aggregate moves
 $+1.30$ USD), with D
 bit-identical to A and E close to A. The pre-repair record's
@@ -1085,7 +1099,11 @@ provenance is retained as the \texttt{*\_legacy\_3.0.2} files under
 \texttt{docs/}), and the LLM-screen analysis reports
 (\texttt{docs/screen\_analysis\_381/}: the final screen report, the per-arm
 summary, the 30-pair repeat analysis and the M2b epoch summary) are archived
-in the repository as well;
+in the repository as well; the Scenario-C grid-exchange numbers quoted in
+Section~4 are re-derived from the 3.8.1 bundle by
+\texttt{docs/scenario\_c\_grid\_exchange.py}, which reports both accounting
+bases (whole-building and post-settlement community) per controller and per
+leg rather than carrying hand-entered ranges;
 scenario configs, the benchmark matrix definition, and the analysis scripts
 are version-controlled alongside this paper's sources. Install and run
 instructions (dependencies, one-command smoke run, full-matrix
@@ -1113,7 +1131,7 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     \item \textbf{Synthetic weather file (authoring acceptance)}: the weather
     item of the authoring corpus (c07) passes because a Singapore weather
     file is resolvable in the environment
-    (\texttt{data/weather\_files/singapore.csv}, 8{,}761 hourly rows in
+    (\texttt{data/weather\_files/singapore.csv}, 8{,}760 hourly rows in
     CityLearn format). That file is a synthetic tropical profile authored for
     this acceptance test, not measured data: no measured Singapore weather
     ships with the CityLearn datasets in this environment (each dataset
