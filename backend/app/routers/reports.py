@@ -122,8 +122,8 @@ def _generate_report(run: dict) -> str:
     scenario_config = run.get("scenario_config", {})
     buildings = scenario_config.get("buildings", [])
     timestep_minutes = scenario_config.get("timestep_minutes", 15)
-    effective_timestep = scenario_config.get(
-        "effective_timestep_minutes", timestep_minutes
+    effective_timestep = (
+        scenario_config.get("effective_timestep_minutes") or timestep_minutes
     )
 
     lines = [

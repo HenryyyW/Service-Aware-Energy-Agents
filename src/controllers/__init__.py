@@ -7,6 +7,8 @@ import numpy as np
 from src.schemas.action import RequestedActions, Action, ActionType, ControllerOutput
 from src.schemas.scenario import (
     ScenarioConfig,
+    get_hour_of_day,
+    get_timestep_hours,
     BuildingConfig,
     EVConfig,
     BatteryConfig,
@@ -116,8 +118,7 @@ class RuleBasedController(BaseController):
                 + (
                     charge_kw
                     * battery.efficiency_charge
-                    * self.scenario_config.timestep_minutes
-                    / 60
+                    * get_timestep_hours(self.scenario_config)
                 )
                 / capacity_kwh
             )
@@ -135,7 +136,7 @@ class RuleBasedController(BaseController):
                 deficit, max_power, (current_soc - battery.soc_min) * capacity_kwh
             )
             new_soc = current_soc - (
-                discharge_kw * self.scenario_config.timestep_minutes / 60
+                discharge_kw * get_timestep_hours(self.scenario_config)
             ) / (capacity_kwh * battery.efficiency_discharge)
             self.battery_soc[battery_id] = max(new_soc, battery.soc_min)
             return Action(
@@ -188,7 +189,9 @@ class RuleBasedController(BaseController):
 
         # Energy needed
         energy_needed = (ev.target_soc - current_soc) * capacity_kwh
-        required_power = energy_needed / max(hours_remaining, 0.25)
+        required_power = energy_needed / max(
+            hours_remaining, get_timestep_hours(self.scenario_config)
+        )
 
         # Determine charge power
         charge_kw = min(required_power, max_charge)
@@ -205,12 +208,7 @@ class RuleBasedController(BaseController):
         if charge_kw > 0.1:
             new_soc = (
                 current_soc
-                + (
-                    charge_kw
-                    * ev.efficiency
-                    * self.scenario_config.timestep_minutes
-                    / 60
-                )
+                + (charge_kw * ev.efficiency * get_timestep_hours(self.scenario_config))
                 / capacity_kwh
             )
             self.ev_soc[ev_id] = min(new_soc, 1.0)
@@ -252,7 +250,7 @@ class RuleBasedController(BaseController):
         # Run when PV is high
         if pv_gen > fl.power_kw * 0.5:
             power_kw = fl.power_kw
-            energy_this_step = power_kw * self.scenario_config.timestep_minutes / 60
+            energy_this_step = power_kw * get_timestep_hours(self.scenario_config)
             self.flexible_load_progress[fl_id] = progress + energy_this_step
 
             return Action(
@@ -363,9 +361,8 @@ class RuleBasedController(BaseController):
         self.timestep = timestep
         actions = []
 
-        # Get current hour for time-of-use decisions
-        current_hour = (timestep * self.scenario_config.timestep_minutes) / 60
-        hour_of_day = current_hour % 24
+        # Get current hour from the dataset-native simulation resolution.
+        hour_of_day = get_hour_of_day(self.scenario_config, timestep)
 
         for building in self.scenario_config.buildings:
             bid = building.building_id

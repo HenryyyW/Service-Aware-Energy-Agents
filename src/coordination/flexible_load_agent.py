@@ -10,6 +10,7 @@ from src.coordination.base import (
 )
 from src.schemas.scenario import FlexibleLoadConfig
 from src.schemas.action import Action, ActionType
+from src.schemas.scenario import hour_of_day_from_step
 
 
 class FlexibleLoadAgent(CoordinationAgent):
@@ -52,8 +53,8 @@ class FlexibleLoadAgent(CoordinationAgent):
         pv_generation = context.get("pv_generation", 0)
 
         # Calculate current hour
-        hours_per_step = float(context.get("hours_per_step", 0.25))
-        hour_of_day = (timestep * hours_per_step) % 24
+        hours_per_step = float(context["hours_per_step"])
+        hour_of_day = hour_of_day_from_step(timestep, hours_per_step)
 
         # Check if within operating window
         in_window = self._in_window(hour_of_day)

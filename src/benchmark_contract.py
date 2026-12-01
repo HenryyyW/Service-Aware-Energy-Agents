@@ -1703,7 +1703,11 @@ def validate_settlement_artifact(
     interval_timesteps = metadata.get("settlement_interval_timesteps")
     if interval_timesteps is not None and not _is_safe_int(interval_timesteps):
         errors.append("metadata.settlement_interval_timesteps must be a safe integer")
-    settings_timestep = metadata.get("timestep_minutes")
+    settings_timestep = metadata.get("effective_timestep_minutes")
+    if settings_timestep is None:
+        # Backward compatibility for artifacts written before the native step
+        # was recorded explicitly.
+        settings_timestep = metadata.get("timestep_minutes")
     if timestep_minutes is None and _is_safe_int(settings_timestep):
         timestep_minutes = int(settings_timestep)
     if timestep_minutes is None:
@@ -1713,7 +1717,7 @@ def validate_settlement_artifact(
             _number_errors(timestep_minutes, "timestep_minutes", positive=True)
         )
         if _is_safe_int(settings_timestep) and settings_timestep != timestep_minutes:
-            errors.append("metadata.timestep_minutes does not match the run")
+            errors.append("metadata effective timestep does not match the run")
     market_type = metadata.get("market_type")
     if not isinstance(market_type, str) or market_type not in SUPPORTED_MARKET_TYPES:
         errors.append("settlement.metadata.market_type is invalid")
@@ -2241,7 +2245,9 @@ def validate_result_artifact(
     if expected_market_type is not None and sharing_market != expected_market_type:
         errors.append("energy_sharing.market_type does not match expected")
 
-    sharing_timestep = energy_sharing.get("timestep_minutes")
+    sharing_timestep = energy_sharing.get("effective_timestep_minutes")
+    if sharing_timestep is None:
+        sharing_timestep = energy_sharing.get("timestep_minutes")
     if not _is_safe_int(sharing_timestep) or sharing_timestep <= 0:
         errors.append("result.energy_sharing.timestep_minutes must be positive")
 
@@ -2404,6 +2410,15 @@ def _manifest_comparison_errors(
         if _is_safe_int(manifest.get("timestep_minutes")) and _is_safe_int(timestep):
             if manifest["timestep_minutes"] != timestep:
                 errors.append("manifest.timestep_minutes does not match result")
+        effective = energy_sharing.get("effective_timestep_minutes")
+        manifest_effective = manifest.get("effective_timestep_minutes")
+        if effective is not None or manifest_effective is not None:
+            if not _is_safe_int(effective) or effective <= 0:
+                errors.append("result effective_timestep_minutes must be positive")
+            if not _is_safe_int(manifest_effective) or manifest_effective <= 0:
+                errors.append("manifest effective_timestep_minutes must be positive")
+            if effective != manifest_effective:
+                errors.append("manifest effective timestep does not match result")
     if manifest.get("run_id") != result.get("run_id"):
         errors.append("manifest.run_id does not match result")
     return errors

@@ -226,3 +226,46 @@ class ScenarioConfig(BaseModel):
     random_seed: int = 42
     timestep_minutes: int = 15
     effective_timestep_minutes: Optional[int] = None
+
+
+def get_effective_timestep_minutes(scenario_config: Any) -> int:
+    """Return the dataset-native step length used by the simulation.
+
+    ``timestep_minutes`` is the configured value and may be stale relative to
+    the dataset. The adapter writes ``effective_timestep_minutes`` once it has
+    resolved the dataset; before that resolution, the configured value is the
+    only available fallback. Both model and ``model_dump()`` inputs are
+    accepted because accounting runs on both forms.
+    """
+    if isinstance(scenario_config, dict):
+        effective = scenario_config.get("effective_timestep_minutes")
+        configured = scenario_config.get("timestep_minutes", 15)
+    else:
+        effective = getattr(scenario_config, "effective_timestep_minutes", None)
+        configured = getattr(scenario_config, "timestep_minutes", 15)
+    minutes = int(effective if effective is not None else configured)
+    if minutes <= 0:
+        raise ValueError("Effective timestep must be positive")
+    return minutes
+
+
+def get_timestep_hours(scenario_config: Any) -> float:
+    """Return hours per simulation step on the dataset-native basis."""
+    return get_effective_timestep_minutes(scenario_config) / 60.0
+
+
+def hour_of_day_from_step(timestep: int, hours_per_step: float) -> float:
+    """Map a simulation step to its clock hour from an explicit step length.
+
+    Callers that only receive the step duration (the coordination agents get
+    it from the coordinator's context) use this form; callers that hold the
+    scenario config should use :func:`get_hour_of_day` instead.
+    """
+    if hours_per_step <= 0.0:
+        raise ValueError("hours_per_step must be positive")
+    return (timestep * hours_per_step) % 24.0
+
+
+def get_hour_of_day(scenario_config: Any, timestep: int) -> float:
+    """Map a simulation step to its clock hour on the native-step basis."""
+    return hour_of_day_from_step(timestep, get_timestep_hours(scenario_config))

@@ -5,7 +5,13 @@ from typing import Dict, List, Optional, Any
 from collections import defaultdict
 import numpy as np
 
-from src.schemas.scenario import ScenarioConfig, EnergySharingConfig
+from src.schemas.scenario import (
+    ScenarioConfig,
+    EnergySharingConfig,
+    get_effective_timestep_minutes,
+    get_hour_of_day,
+    get_timestep_hours,
+)
 from .market import MarketClearingResult, create_market_engine, BuildingEnergyState
 
 
@@ -81,6 +87,9 @@ class SettlementEngine:
         self.config = energy_sharing_config
         self.building_ids = [b.building_id for b in scenario_config.buildings]
         self.timestep_minutes = scenario_config.timestep_minutes
+        self.effective_timestep_minutes = get_effective_timestep_minutes(
+            scenario_config
+        )
         self.settlement_interval = self._parse_interval(
             energy_sharing_config.settlement_interval
         )
@@ -106,8 +115,7 @@ class SettlementEngine:
 
     def _timestep_to_period(self, timestep: int) -> str:
         """Convert timestep to tariff period (on_peak, mid_peak, off_peak)."""
-        current_hour = (timestep * self.scenario_config.timestep_minutes) / 60.0
-        hour_of_day = current_hour % 24.0
+        hour_of_day = get_hour_of_day(self.scenario_config, timestep)
         if hour_of_day < 7 or hour_of_day >= 23:
             return "off_peak"
         elif hour_of_day < 12 or (hour_of_day >= 18 and hour_of_day < 21):
@@ -145,7 +153,7 @@ class SettlementEngine:
         else:
             minutes = 15  # Default 15 minutes
 
-        return max(1, minutes // self.timestep_minutes)
+        return max(1, minutes // self.effective_timestep_minutes)
 
     def process_timestep(
         self,
@@ -163,7 +171,7 @@ class SettlementEngine:
         )
 
         # Update building settlement tracking
-        timestep_hours = self.scenario_config.timestep_minutes / 60.0
+        timestep_hours = get_timestep_hours(self.scenario_config)
         for bid, settlement in self.building_settlements.items():
             trade_kw = market_result.trades.get(bid, 0.0)
             trade_kwh = trade_kw * timestep_hours
@@ -283,7 +291,7 @@ class SettlementEngine:
                 for trade in self.interval_trades[ts].values()
             )
             / 2.0
-            * (self.timestep_minutes / 60.0)
+            * get_timestep_hours(self.scenario_config)
         )
 
         interval_result = IntervalSettlementResult(
@@ -335,6 +343,7 @@ class SettlementEngine:
                 "num_intervals": len(self.interval_results),
                 "settlement_interval_timesteps": self.settlement_interval,
                 "timestep_minutes": self.timestep_minutes,
+                "effective_timestep_minutes": self.effective_timestep_minutes,
                 "market_type": self.config.market_type,
             },
         )

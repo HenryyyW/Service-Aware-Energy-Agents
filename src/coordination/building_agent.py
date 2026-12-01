@@ -18,6 +18,7 @@ from src.schemas.scenario import (
     FlexibleLoadConfig,
 )
 from src.schemas.action import Action, ActionType
+from src.schemas.scenario import hour_of_day_from_step
 
 
 class BuildingAgent(CoordinationAgent):
@@ -91,7 +92,7 @@ class BuildingAgent(CoordinationAgent):
                 "timestep": self.current_timestep,
                 "building_net_demand": net_demand,
                 "pv_generation": pv_generation,
-                "hours_per_step": context.get("hours_per_step", 0.25),
+                "hours_per_step": context["hours_per_step"],
             }
             battery_msg = self.battery_agent.propose(battery_ctx)
             battery_proposal = battery_msg.payload.get("proposal")
@@ -104,7 +105,7 @@ class BuildingAgent(CoordinationAgent):
                 "timestep": self.current_timestep,
                 "building_net_demand": net_demand,
                 "pv_generation": pv_generation,
-                "hours_per_step": context.get("hours_per_step", 0.25),
+                "hours_per_step": context["hours_per_step"],
             }
             ev_msg = ev_agent.propose(ev_ctx)
             ev_proposal = ev_msg.payload.get("proposal")
@@ -118,7 +119,7 @@ class BuildingAgent(CoordinationAgent):
                 "observations": self.current_observations,
                 "timestep": self.current_timestep,
                 "pv_generation": pv_generation,
-                "hours_per_step": context.get("hours_per_step", 0.25),
+                "hours_per_step": context["hours_per_step"],
             }
             fl_msg = fl_agent.propose(fl_ctx)
             fl_proposal = fl_msg.payload.get("proposal")
@@ -243,8 +244,8 @@ class FlexibleLoadAgent(CoordinationAgent):
         from src.controllers import RuleBasedController
 
         controller = RuleBasedController.__new__(RuleBasedController)
-        hours_per_step = float(context.get("hours_per_step", 0.25))
-        hour_of_day = (timestep * hours_per_step) % 24
+        hours_per_step = float(context["hours_per_step"])
+        hour_of_day = hour_of_day_from_step(timestep, hours_per_step)
 
         start_hour = controller._time_to_hour(self.config.earliest_start)
         end_hour = controller._time_to_hour(self.config.latest_end)

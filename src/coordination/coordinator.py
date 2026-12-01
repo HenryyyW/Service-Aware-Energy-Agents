@@ -12,7 +12,7 @@ from src.coordination.base import (
 )
 from src.coordination.building_agent import create_building_agents
 from src.coordination.aggregator_agent import CommunityAggregator
-from src.schemas.scenario import ScenarioConfig
+from src.schemas.scenario import ScenarioConfig, get_timestep_hours
 
 
 class MultiAgentCoordinator:
@@ -118,7 +118,7 @@ class MultiAgentCoordinator:
             # (the dataset adapter overrides the scenario to hourly, and any
             # scenario may differ; the hardcoded 0.25 h/step drifted every
             # agent clock 4x off the simulator's actual departures).
-            "hours_per_step": self.scenario_config.timestep_minutes / 60.0,
+            "hours_per_step": get_timestep_hours(self.scenario_config),
         }
 
         proposals = {}
