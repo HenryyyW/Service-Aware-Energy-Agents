@@ -175,7 +175,8 @@ class EnergySharingMetrics(BaseModel):
 
     market_type: str = "uniform_price"
     settlement_interval_timesteps: int = 0
-    timestep_minutes: int = 0
+    timestep_minutes: int = 0  # configured value, retained for provenance
+    effective_timestep_minutes: Optional[int] = None  # dataset-native basis
     total_community_volume_kwh: float = 0.0
     total_community_revenue: float = 0.0
     baseline_grid_bill: float = 0.0

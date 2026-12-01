@@ -6,7 +6,11 @@ import numpy as np
 from dataclasses import dataclass
 from datetime import datetime
 
-from src.schemas.scenario import ScenarioConfig
+from src.schemas.scenario import (
+    ScenarioConfig,
+    get_effective_timestep_minutes,
+    get_timestep_hours,
+)
 from src.schemas.action import (
     RequestedActions,
     SimulationStepResult,
@@ -1142,7 +1146,9 @@ class SimulationCoupler:
         cl_kpis = self.citylearn.get_kpis()
 
         # Get enhanced grid KPIs from pandapower adapter
-        grid_kpis = self.pandapower.get_enhanced_kpis()
+        grid_kpis = self.pandapower.get_enhanced_kpis(
+            timestep_hours=get_timestep_hours(self.scenario_config)
+        )
 
         # Add LMP OPF fallback counter
         grid_kpis["lmp_opf_fallback_steps"] = self.pandapower.lmp_opf_fallback_steps
@@ -1240,7 +1246,7 @@ class SimulationCoupler:
         of truth for the product UI. Falls back to observation-based computation
         when building contributions are unavailable (e.g., power flow skipped).
         """
-        dt_hours = self.scenario_config.timestep_minutes / 60.0
+        dt_hours = get_timestep_hours(self.scenario_config)
 
         grid_import_kwh = 0.0
         grid_export_kwh = 0.0
@@ -1408,10 +1414,7 @@ class SimulationCoupler:
 
         # Export CityLearn trajectories
         trajectories = []
-        effective_timestep = (
-            self.scenario_config.effective_timestep_minutes
-            or self.scenario_config.timestep_minutes
-        )
+        effective_timestep = get_effective_timestep_minutes(self.scenario_config)
         for h in self.co_sim_history:
             traj = {
                 "timestep": h.timestep,

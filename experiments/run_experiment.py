@@ -16,6 +16,7 @@ from src.schemas.scenario import (
     ScenarioConfig,
     EnergySharingConfig,
     DynamicPricingConfig,
+    get_effective_timestep_minutes,
 )
 from src.schemas.report import (
     ExperimentResult,
@@ -555,7 +556,7 @@ class ExperimentRunner:
         end = self.scenario_config.buildings[0].simulation_end
         # Approximate
         days = (datetime.fromisoformat(end) - datetime.fromisoformat(start)).days
-        return days * 24 * 60 // self.scenario_config.timestep_minutes
+        return days * 24 * 60 // get_effective_timestep_minutes(self.scenario_config)
 
     def _create_result(self) -> ExperimentResult:
         """Create ExperimentResult from history."""
@@ -699,6 +700,9 @@ class ExperimentRunner:
                     "settlement_interval_timesteps", 0
                 ),
                 timestep_minutes=settlement_result.metadata.get("timestep_minutes", 0),
+                effective_timestep_minutes=settlement_result.metadata.get(
+                    "effective_timestep_minutes"
+                ),
                 total_community_volume_kwh=settlement_result.total_community_volume_kwh,
                 total_community_revenue=settlement_result.total_community_revenue,
                 baseline_grid_bill=sum(
@@ -1044,7 +1048,12 @@ class ExperimentRunner:
             "git_dirty": release_provenance["git_dirty"],
             "python": platform.python_version(),
             "packages": versions,
+            # Keep the configured value for provenance, and record the actual
+            # dataset-native step used for every energy and clock conversion.
             "timestep_minutes": self.scenario_config.timestep_minutes,
+            "effective_timestep_minutes": get_effective_timestep_minutes(
+                self.scenario_config
+            ),
             "history_steps": len(self.history),
         }
         if versions["citylearn"] != "3.0.2":

@@ -7,7 +7,13 @@ from enum import Enum
 import logging
 import numpy as np
 
-from src.schemas.scenario import ScenarioConfig, EnergySharingConfig, TariffConfig
+from src.schemas.scenario import (
+    ScenarioConfig,
+    EnergySharingConfig,
+    TariffConfig,
+    get_hour_of_day,
+    get_timestep_hours,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -307,7 +313,7 @@ class UniformPriceClearing(MarketClearingEngine):
         trades = self._validate_trades_balanced(trades, actual_cleared)
 
         # Convert kW to kWh: multiply by timestep_hours
-        timestep_hours = self.scenario_config.timestep_minutes / 60.0
+        timestep_hours = get_timestep_hours(self.scenario_config)
         total_volume_kwh = sum(abs(t) for t in trades.values()) / 2.0 * timestep_hours
 
         # Apply kWh conversion to trades for settlement calculation
@@ -333,8 +339,7 @@ class UniformPriceClearing(MarketClearingEngine):
 
     def _timestep_to_period(self, timestep: int) -> str:
         """Convert timestep to tariff period (on_peak, mid_peak, off_peak)."""
-        current_hour = (timestep * self.scenario_config.timestep_minutes) / 60.0
-        hour_of_day = current_hour % 24.0
+        hour_of_day = get_hour_of_day(self.scenario_config, timestep)
         if hour_of_day < 7 or hour_of_day >= 23:
             return "off_peak"
         elif hour_of_day < 12 or (hour_of_day >= 18 and hour_of_day < 21):
@@ -442,7 +447,7 @@ class WeightedClearing(MarketClearingEngine):
 
         trades = self._validate_trades(trades)
 
-        timestep_hours = self.scenario_config.timestep_minutes / 60.0
+        timestep_hours = get_timestep_hours(self.scenario_config)
         total_volume_kwh = sum(abs(t) for t in trades.values()) / 2.0 * timestep_hours
         trades_kwh = {b: t * timestep_hours for b, t in trades.items()}
         clearing_price = base_result.clearing_price
@@ -583,7 +588,7 @@ class CarbonAwareClearing(UniformPriceClearing):
 
         trades = self._validate_trades(trades)
 
-        timestep_hours = self.scenario_config.timestep_minutes / 60.0
+        timestep_hours = get_timestep_hours(self.scenario_config)
         total_volume_kwh = sum(abs(t) for t in trades.values()) / 2.0 * timestep_hours
         trades_kwh = {b: t * timestep_hours for b, t in trades.items()}
         settlements = self._calculate_settlements(
@@ -641,19 +646,24 @@ class FairnessAwareClearing(UniformPriceClearing):
         # We adjust allocations to reduce inequality
 
         trades = base_result.trades.copy()
+        timestep_hours = get_timestep_hours(self.scenario_config)
 
-        # Calculate each building's net benefit from market
+        # Calculate each building's net benefit from market in USD.
         net_benefits: Dict[str, float] = {}
         for bid, trade in trades.items():
             state = building_states[bid]
             if trade > 0:  # Buyer
                 # Benefit = avoided grid cost - community cost
                 grid_price = self._get_bid_price(state, timestep)
-                net_benefits[bid] = trade * (grid_price - base_result.clearing_price)
+                net_benefits[bid] = (
+                    trade * timestep_hours * (grid_price - base_result.clearing_price)
+                )
             elif trade < 0:  # Seller
                 # Benefit = community revenue - avoided grid revenue
                 grid_price = self._get_ask_price(state, timestep)
-                net_benefits[bid] = -trade * (base_result.clearing_price - grid_price)
+                net_benefits[bid] = (
+                    -trade * timestep_hours * (base_result.clearing_price - grid_price)
+                )
             else:
                 net_benefits[bid] = 0.0
 
@@ -702,7 +712,6 @@ class FairnessAwareClearing(UniformPriceClearing):
 
         trades = self._validate_trades(trades)
 
-        timestep_hours = self.scenario_config.timestep_minutes / 60.0
         total_volume_kwh = sum(abs(t) for t in trades.values()) / 2.0 * timestep_hours
         trades_kwh = {b: t * timestep_hours for b, t in trades.items()}
         settlements = self._calculate_settlements(
@@ -864,7 +873,7 @@ class LmpClearing(UniformPriceClearing):
         trades = self._validate_trades_balanced(trades, actual_cleared)
 
         # Convert kW to kWh: multiply by timestep_hours
-        timestep_hours = self.scenario_config.timestep_minutes / 60.0
+        timestep_hours = get_timestep_hours(self.scenario_config)
         total_volume_kwh = sum(abs(t) for t in trades.values()) / 2.0 * timestep_hours
 
         # Apply kWh conversion to trades for settlement calculation
@@ -944,7 +953,7 @@ class P2PClearing(MarketClearingEngine):
                         side=self.P2POrderSide.BUY,
                         price_per_kwh=max_price,
                         quantity_kwh=max_qty
-                        * (self.scenario_config.timestep_minutes / 60.0),
+                        * (get_timestep_hours(self.scenario_config)),
                         timestamp=timestep,
                     )
             elif state.net_demand_kw < -1e-3:  # Net seller
@@ -967,7 +976,7 @@ class P2PClearing(MarketClearingEngine):
                         side=self.P2POrderSide.SELL,
                         price_per_kwh=min_price,
                         quantity_kwh=max_qty
-                        * (self.scenario_config.timestep_minutes / 60.0),
+                        * (get_timestep_hours(self.scenario_config)),
                         timestamp=timestep,
                     )
 
@@ -995,7 +1004,7 @@ class P2PClearing(MarketClearingEngine):
 
         # Convert trades to market clearing format
         trades = {b: 0.0 for b in building_states}
-        timestep_hours = self.scenario_config.timestep_minutes / 60.0
+        timestep_hours = get_timestep_hours(self.scenario_config)
 
         for trade in p2p_result.trades:
             # Positive = buying, Negative = selling (in kW)
