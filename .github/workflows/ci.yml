@@ -41,6 +41,9 @@ jobs:
           # same pip resolution would collide (ResolutionImpossible).
           pip install -e ".[api]"
 
+      - name: Check OpenAPI schema drift
+        run: python scripts/check_openapi_drift.py
+
       - name: Run test suite
         run: pytest -q tests --junitxml=reports/pytest.xml
 
