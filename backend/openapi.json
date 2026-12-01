@@ -30,6 +30,29 @@
             "title": "Execution Log",
             "type": "array"
           },
+          "masked_violation_detected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Masked Violation Detected"
+          },
+          "metrics_comparison": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics Comparison"
+          },
           "plan": {
             "anyOf": [
               {
@@ -156,6 +179,30 @@
       },
       "ComparisonResult": {
         "properties": {
+          "controller_fallback_a": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controller Fallback A"
+          },
+          "controller_fallback_b": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controller Fallback B"
+          },
           "controller_type_a": {
             "title": "Controller Type A",
             "type": "string"
@@ -375,6 +422,17 @@
             "title": "Controller Type",
             "type": "string"
           },
+          "max_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Steps"
+          },
           "parameters": {
             "anyOf": [
               {
@@ -386,6 +444,17 @@
               }
             ],
             "title": "Parameters"
+          },
+          "random_seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Random Seed"
           },
           "run_description": {
             "anyOf": [
@@ -432,6 +501,22 @@
               }
             ],
             "title": "Config Hash"
+          },
+          "controller_fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Controller Fallback Reason"
+          },
+          "controller_fallback_steps": {
+            "default": 0,
+            "title": "Controller Fallback Steps",
+            "type": "integer"
           },
           "controller_type": {
             "title": "Controller Type",
@@ -556,6 +641,18 @@
               }
             ],
             "title": "Run Name"
+          },
+          "scenario_config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Config"
           },
           "scenario_id": {
             "title": "Scenario Id",
@@ -689,8 +786,26 @@
         ]
       },
       "post": {
-        "description": "Create a new agent task.",
+        "description": "Create a new agent task with idempotency support.",
         "operationId": "create_agent_task_api_agent_tasks_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -808,7 +923,7 @@
     },
     "/api/agent/tasks/{task_id}/retry": {
       "post": {
-        "description": "Retry a failed agent task.",
+        "description": "Retry a failed agent task with retry tracking.",
         "operationId": "retry_agent_task_api_agent_tasks__task_id__retry_post",
         "parameters": [
           {
@@ -950,6 +1065,96 @@
         "summary": "Compare Runs Detailed",
         "tags": [
           "comparison"
+        ]
+      }
+    },
+    "/api/fix-proposals/{proposal_id}": {
+      "get": {
+        "description": "A proposal with its live before/after verification, computed on demand\nfrom the original run and the proposal's re-run - real data, no estimate.",
+        "operationId": "get_fix_proposal_api_fix_proposals__proposal_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Fix Proposal Api Fix Proposals  Proposal Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Fix Proposal",
+        "tags": [
+          "simulations"
+        ]
+      }
+    },
+    "/api/fix-proposals/{proposal_id}/approve": {
+      "post": {
+        "description": "Approve a fix proposal: apply the change, re-run the scenario, verify.\n\nThe proposal's expected change is applied to the scenario configuration,\nthe simulation is re-run, and the before/after KPIs and violation counts\nare reported. The verification condition from the proposal is checked\nagainst the re-run; an unmet condition is reported, not smoothed over.",
+        "operationId": "approve_fix_proposal_api_fix_proposals__proposal_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Fix Proposal Api Fix Proposals  Proposal Id  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Fix Proposal",
+        "tags": [
+          "simulations"
         ]
       }
     },
@@ -1263,6 +1468,52 @@
         ]
       }
     },
+    "/api/scenarios/generate": {
+      "post": {
+        "description": "NL -> executable scenario config through the verified pipeline.\n\nThe planner (LLM with the rule-based fallback) + coder + executor +\nverifier run here; the response carries the config for the confirm step\nAND the provenance (plan_source) plus any named rejections, so the UI can\nshow a degraded 'preview' mode instead of pretending it is the agent.",
+        "operationId": "generate_scenario_api_scenarios_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Request",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Generate Scenario Api Scenarios Generate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate Scenario",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
     "/api/scenarios/{scenario_id}": {
       "delete": {
         "description": "Delete a scenario.",
@@ -1504,6 +1755,52 @@
         ]
       }
     },
+    "/api/simulations/strategy-comparison": {
+      "post": {
+        "description": "Start (or reuse) the four strategies of record on ONE community config,\nsame seed. Returns the run ids immediately; the runs execute as background\ntasks and the caller polls GET /simulations/{run_id} for status and\nmetrics - a run that has not finished is 'pending', never estimated.",
+        "operationId": "strategy_comparison_api_simulations_strategy_comparison_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Request",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Strategy Comparison Api Simulations Strategy Comparison Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Strategy Comparison",
+        "tags": [
+          "simulations"
+        ]
+      }
+    },
     "/api/simulations/{run_id}": {
       "get": {
         "description": "Get a specific simulation run.",
@@ -1583,6 +1880,96 @@
           }
         },
         "summary": "Cancel Simulation",
+        "tags": [
+          "simulations"
+        ]
+      }
+    },
+    "/api/simulations/{run_id}/diagnostics": {
+      "get": {
+        "description": "Read-only diagnosis of a completed run: what breached, when, and why -\nwith the evidence (values, limits, buses) and a recommended next step.\nInterpretation only: no repair proposal is made here (the repair loop is\nmeasured at 5/9 vs its 7/9 bar and is not claimed by this endpoint).",
+        "operationId": "get_diagnostics_api_simulations__run_id__diagnostics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Diagnostics Api Simulations  Run Id  Diagnostics Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Diagnostics",
+        "tags": [
+          "simulations"
+        ]
+      }
+    },
+    "/api/simulations/{run_id}/fix-proposals": {
+      "post": {
+        "description": "Create fix proposals for a completed run (awaiting approval).\n\nProposals are rule-based and evidence-linked; nothing is applied until a\nproposal is approved. The LLM strategy-modification component (measured\n5 of 9 vs its pre-registered 7 of 9) is not claimed by this endpoint.",
+        "operationId": "create_fix_proposals_api_simulations__run_id__fix_proposals_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Fix Proposals Api Simulations  Run Id  Fix Proposals Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Fix Proposals",
         "tags": [
           "simulations"
         ]
@@ -1767,6 +2154,39 @@
           }
         },
         "summary": "Health Check"
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Metrics"
+      }
+    },
+    "/ready": {
+      "get": {
+        "description": "Readiness check endpoint.",
+        "operationId": "ready_check_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready Check"
       }
     }
   }
