@@ -95,3 +95,56 @@ jobs:
           path: reports/timebase.json
           if-no-files-found: ignore
           retention-days: 7
+
+  release-completeness:
+    name: Release completeness (merge_leg_status)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        phase: [pooltou, lmp, p2p]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.17"
+
+      # Asserts, per phase, that BOTH required subsets (main + d_audit)
+      # carry a valid completed receipt at the canonical location —
+      # scripts/merge_leg_status.py reports phase_complete only then.
+      # Skip-by-default: the approval root and the 382 plan file live on
+      # the machine that ran the protected release; on a runner without
+      # them this job exits 0 with a clear skip message.
+      - name: Assert phase_complete for both subsets
+        env:
+          APPROVAL_ROOT: /home/user/.saea-approvals
+          PLAN_FILE: /home/user/.saea-approvals/timebase_382_2026-12-01/run_plan.json
+          REVIEWED_COMMIT: 9672d8915dbca893981e3049e423213032562ffb
+        run: |
+          if [ ! -f "$PLAN_FILE" ]; then
+            echo "[completeness] plan file not found: $PLAN_FILE — skipping (forks and fresh clones stay green)"
+            exit 0
+          fi
+          phase_root="$APPROVAL_ROOT/primary/${{ matrix.phase }}"
+          if [ ! -d "$phase_root" ]; then
+            echo "[completeness] phase root not found: $phase_root — skipping"
+            exit 0
+          fi
+          out="$RUNNER_TEMP/merge-status-${{ matrix.phase }}"
+          python scripts/merge_leg_status.py \
+            --plan primary \
+            --phase "${{ matrix.phase }}" \
+            --subset-root "main=$phase_root/main" \
+            --subset-root "d_audit=$phase_root/d_audit" \
+            --plan-file "$PLAN_FILE" \
+            --reviewed-commit "$REVIEWED_COMMIT" \
+            --output-dir "$out"
+          python - "$out/merge_status.json" <<'EOF'
+          import json, sys
+          status = json.load(open(sys.argv[1]))
+          if not status.get("phase_complete"):
+              print(f"[completeness] FAIL: phase_complete is false for {sys.argv[1]}", json.dumps(status.get("subsets", {}), indent=2))
+              sys.exit(1)
+          print(f"[completeness] OK: phase_complete=true")
+          EOF
