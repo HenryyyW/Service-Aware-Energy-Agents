@@ -540,7 +540,7 @@ E & rl & $+204.73 \pm 15.13$ & $+30.50 \pm 2.56$ & $< 0.0001$ \\
 
 \begin{table}[htbp]
 \centering
-\caption{Scenario D KPI comparison (pool TOU regime, $n{=}10$, leg of record \texttt{paper\_artifacts\_381/matrix/pool\_tou}, CityLearn v3.8.1). Total cost is the community bill including settlement. Under the regime recipe D's community runs the same settlement configuration as A, so D's rows are bit-identical to A's at equal seed. The RL row (policy retrained under v3.8.1) encounters unseen states in at most 1 of 168 steps per run across the leg; the RL fallback disclosure below.}
+\caption{Scenario D KPI comparison (pool TOU regime, $n{=}10$, leg of record \texttt{paper\_artifacts\_381/matrix/pool\_tou}, CityLearn v3.8.1). Total cost is the community bill including settlement. Under the regime recipe D's community runs the same settlement configuration as A, so D's rows are bit-identical to A's at equal seed. The RL row (policy retrained under v3.8.1) encounters unseen states in at most 1 of 168 steps per run across the leg; the RL fallback disclosure below. The \agent{multi\_agent} row itself falls back to the rule-based policy in 1--24 of 168 steps per run in all 50 runs of this leg (reason string \texttt{fallback\_to\_rule\_based}); because the fallback action is semantically equivalent to the rule-based battery action, the paired cost delta of this row against \agent{rule\_based} is partly rule-based dispatch. \textbf{Provisional}: the fallback counts are step counts and are unaffected by the accounting-layer re-verification now in progress, but they will be re-measured on the new bundle.}
 \label{tab:d-kpis}
 \begin{tabular}{lccc}
 \toprule
@@ -704,6 +704,22 @@ LMP-leg runs --- the LMP RL rows are therefore half-fallback by construction
 and are read with that caveat; the fallback reason is recorded per cell in the
 run record.
 
+\textbf{Multi-agent controller-level fallback (provisional).} The
+\agent{multi\_agent} controller itself also falls back to the rule-based
+policy: \texttt{controller\_fallback\_steps} is 1--24 of the 168 steps in
+every one of the 50 runs of each of the three legs, with reason string
+\texttt{fallback\_to\_rule\_based} (the rule-based, centralized and mpc
+controllers record 0 in all runs). The trigger is a semantic battery-action
+match --- the fallback action is semantically equivalent to the rule-based
+action rather than a degraded dispatch --- and no behavioural fallback path
+can be switched off. The paired cost delta of the \agent{multi\_agent} row
+against \agent{rule\_based} ($+49.08$ to $+100.01$ USD across the five
+scenarios) therefore contains a rule-based component on those steps, while
+the delta persists because the EV and flexible-load actions differ from
+rule-based on the same steps. These are step counts, so they are unaffected
+by the accounting-layer re-verification now in progress, but they will be
+re-measured on the new bundle before the numbers are relied upon.
+
 \subsection{P2P Regime: Bilateral Clearing Moves Aggregates and Redistributes (A/B/C/E)}
 \label{sec:p2p}
 
@@ -754,15 +770,12 @@ community trades under the accounting invariant.
 \label{sec:reconciliation}
 
 Matrix-level KPIs are aggregates; this subsection audits the accounting chain
-for a single day of a single run so a reader can follow every unit from the
-controller's dispatched action to the member bill. The worked day is taken
-from the pool-TOU leg (settlement active, so the reported cost is the community
-bill) and, where the numbers are available, the same day is audited under P2P
-clearing to show the member redistribution. The chain has five links: device
-actions (requested versus applied, per asset), building power (net demand plus
-PV and storage), grid exchange at the community boundary, the settlement ledger
-(internal trades, uniform clearing price, member bills) and the resulting
-cost. Tables~\ref{tab:recon-devices}--\ref{tab:recon-ledger} give the skeleton;
+for a single day of a single run, from the controller's dispatched action
+through device power, building power, grid exchange and the settlement ledger
+to the member bill. The worked day is taken from the pool-TOU leg (settlement
+active, so the reported cost is the community bill) and, where available, the
+same day is audited under P2P clearing to show the member redistribution.
+Tables~\ref{tab:recon-devices}--\ref{tab:recon-ledger} give the skeleton;
 the numeric cells are the audited values produced by the reconciliation
 measurement and are pending at the time of writing.
 
@@ -789,9 +802,10 @@ per-building net demand, PV generation, storage throughput, and the community
 import/export at the boundary. \textbf{Values pending the reconciliation
 measurement.}}
 \label{tab:recon-buildings}
+\small
 \begin{tabular}{lrrrr}
 \toprule
-Building & Net demand (kWh) & PV (kWh) & Storage (kWh) & Boundary import (kWh) \\
+Building & Net (kWh) & PV (kWh) & Storage (kWh) & Import (kWh) \\
 \midrule
 {[PENDING]} & [PENDING] & [PENDING] & [PENDING] & [PENDING] \\
 \bottomrule
@@ -805,6 +819,7 @@ trades, the uniform clearing price, member bills under the pool-TOU leg and
 under P2P clearing for the same day, and the resulting community cost.
 \textbf{Values pending the reconciliation measurement.}}
 \label{tab:recon-ledger}
+\small
 \begin{tabular}{lrr}
 \toprule
 Quantity & Pool TOU (USD) & P2P (USD) \\
@@ -1286,6 +1301,7 @@ disjoint (overlap 0.00 USD), detection-epoch verified vs the reference
 overlap by 52.38 USD, and recovery-epoch verified vs unverified overlap by
 92.73 USD.}
 \label{tab:m2b}
+\small
 \begin{tabular}{p{2.5cm}p{3.5cm}p{3.3cm}p{3.4cm}}
 \toprule
  & Detection epoch & Recovery epoch & Reference \\
@@ -1340,13 +1356,28 @@ first attempt past its limit, so the metric measures the injected corruption,
 not agent validity; it is not comparable with the M2a screen's validity column
 and is not a keep-condition. A cell is kept under the artifact rule
 implemented by the screen runner (\texttt{docs/screen\_runner\_archive/run\_screen\_serial.py}):
-status completed, zero \texttt{llm\_backend\_errors}, zero
-\texttt{llm\_raw\_parse\_failures}, and --- in the detection epoch --- zero
-\texttt{llm\_unrepaired\_violations} with the deterministic replacement
-recorded. Under that rule all 60 cells of the final study are CLEAN: every
-cell records \texttt{llm\_backend\_errors} $=0$ and
-\texttt{llm\_backend\_error\_429\_count} $=0$ (per-cell counts for all 60
-cells are in Appendix~\ref{app:cells}). Endpoint-side intermittency belongs to
+status \texttt{completed}; zero \texttt{llm\_backend\_errors}; zero
+\texttt{llm\_raw\_parse\_failures}; zero \texttt{llm\_fallback\_steps}
+\emph{outside} the detection-epoch fail-safe; and --- inside the detection
+epoch --- zero \texttt{llm\_unrepaired\_violations} with the deterministic
+replacement recorded. The fail-safe arm of the rule is: hostile mode
+\texttt{out\_of\_bounds} with re-prompts corrupted
+(\texttt{hostile\_corrupt\_reprompts}), \texttt{llm\_fallback\_steps} $> 0$,
+and zero errors, parse failures and unrepaired violations --- the
+deterministic replacement after the repair budget is the intended outcome
+there, not contamination; outside it, any fallback step or backend error
+makes the cell CONTAMINATED, and a parse failure is contamination too unless
+the hostile mode is \texttt{malformed} (never the case in this study). Applied
+to \texttt{docs/reviewer\_response/e1\_cells.csv} the rule classifies all 60
+rows CLEAN and reproduces from the CSV alone: every row is
+\texttt{completed} with zero \texttt{llm\_backend\_errors},
+\texttt{llm\_backend\_error\_429\_count} and
+\texttt{llm\_raw\_parse\_failures}; \texttt{llm\_fallback\_steps} is $0$ in 45
+rows and $24$ only in the 15 detection-epoch verified rows carrying
+\texttt{hostile\_corrupt\_reprompts} (with
+\texttt{llm\_unrepaired\_violations} $=0$) --- exactly the fail-safe arm; and
+\texttt{hostile\_mode} is \texttt{out\_of\_bounds} in all 60 rows, so the
+\texttt{malformed} carve-out never applies. Endpoint-side intermittency belongs to
 the contamination narrative, not to a per-cell result of this study: the NIM
 free tier's 429s contaminated an earlier screen generation and those cells
 were quarantined and re-run (Section~\ref{sec:limitations}); the final M2b
@@ -1358,8 +1389,10 @@ run experienced none.
 
 \begin{table}[htbp]
 \centering
-\caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms $\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the artifact rule (the Keep column is dropped for space): status completed, zero \texttt{llm\_backend\_errors}, zero \texttt{llm\_raw\_parse\_failures}; in the detection epoch the verified arm's 24 fallback steps per cell are the intended fail-safe (every proposal and re-prompt corrupted by design, zero unrepaired violations). The detection-epoch verified cells therefore show 48 calls (24 first attempts + 24 re-prompts) and a recorded repair-success field of 0.5 --- a replacement rate (every step ends on the deterministic dispatch), not a recovery-style repair rate, which is why Table~\ref{tab:m2b} reads it as replacement rather than recovery; recovery-epoch verified cells repair 24 of 24 (1.0000). Raw per-cell values (out-of-bounds proposal values forwarded by the unverified arm; blocked at the proposal layer in the verified arm; corrupted-proposal counts; fallback steps) are in \texttt{docs/reviewer\_response/e1\_cells.csv}, and the headline audit trail is in \texttt{docs/count\_audit/table7\_rebuilt.md}.}
+\caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms $\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the artifact rule (the Keep column is dropped for space): status completed, zero \texttt{llm\_backend\_errors}, zero \texttt{llm\_raw\_parse\_failures}, and zero \texttt{llm\_fallback\_steps} outside the detection-epoch fail-safe; in the detection epoch the verified arm's 24 fallback steps per cell are the intended fail-safe (every proposal and re-prompt corrupted by design, zero unrepaired violations). The detection-epoch verified cells therefore show 48 calls (24 first attempts + 24 re-prompts) and a recorded repair-success field of 0.5 --- a replacement rate (every step ends on the deterministic dispatch), not a recovery-style repair rate, which is why Table~\ref{tab:m2b} reads it as replacement rather than recovery; recovery-epoch verified cells repair 24 of 24 (1.0000). Raw per-cell values (out-of-bounds proposal values forwarded by the unverified arm; blocked at the proposal layer in the verified arm; corrupted-proposal counts; fallback steps) are in \texttt{docs/reviewer\_response/e1\_cells.csv}, and the headline audit trail is in \texttt{docs/count\_audit/table7\_rebuilt.md}.}
 \label{app:cells}
+\small
+\footnotesize
 \begin{tabular}{llllrrrrl}
 \toprule
 Epoch & Scenario & Seed & Arm & Calls & Errors & Fallback & Repair \\
