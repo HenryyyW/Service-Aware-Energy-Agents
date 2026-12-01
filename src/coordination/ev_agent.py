@@ -10,6 +10,7 @@ from src.coordination.base import (
 )
 from src.schemas.scenario import EVConfig
 from src.schemas.action import Action, ActionType
+from src.simulation.time_utils import get_hour_of_day
 
 
 class EVAgent(CoordinationAgent):
@@ -65,8 +66,8 @@ class EVAgent(CoordinationAgent):
 
         # Calculate current hour from the real simulation resolution (agents
         # previously assumed 15-min steps, drifting 4x at hourly resolution)
-        hours_per_step = float(context.get("hours_per_step", 0.25))
-        hour_of_day = (timestep * hours_per_step) % 24  # assuming 15-min steps
+        hours_per_step = float(context["hours_per_step"])
+        hour_of_day = get_hour_of_day(timestep, hours_per_step)
 
         # Check connection
         self.connected = self._is_connected(hour_of_day)
@@ -137,6 +138,9 @@ class EVAgent(CoordinationAgent):
         if message.phase == CoordinationPhase.FINAL_ALLOCATION:
             allocation = message.payload.get("allocation")
             if allocation and allocation.ev_id == self.ev_id:
+                # A zero/disconnected allocation must not replay the previous
+                # step's charge action.
+                self.last_action = None
                 # Create action for simulation
                 if allocation.requested_power_kw > 0:
                     self.last_action = Action(
