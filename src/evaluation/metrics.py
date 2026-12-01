@@ -5,6 +5,11 @@ import math
 import numpy as np
 
 from src.schemas.action import SimulationStepResult, ActionType
+from src.schemas.scenario import (
+    get_effective_timestep_minutes,
+    get_hour_of_day,
+    get_timestep_hours,
+)
 from src.schemas.report import (
     EnergyMetrics,
     ServiceMetrics,
@@ -26,6 +31,7 @@ def compute_energy_metrics(
 ) -> EnergyMetrics:
     """Compute energy and cost metrics from simulation history."""
     metrics = EnergyMetrics()
+    timestep_hours = get_timestep_hours(scenario_config)
 
     total_cost = 0.0
     grid_import = 0.0
@@ -87,12 +93,8 @@ def compute_energy_metrics(
                     step_export += -net_demand_kw
 
                 # Calculate cost for this building at this step
-                timestep_hours = scenario_config.get("timestep_minutes", 15) / 60.0
                 energy_kwh = net_demand_kw * timestep_hours
-                current_hour = (
-                    step.timestep * scenario_config.get("timestep_minutes", 15)
-                ) / 60.0
-                hour_of_day = current_hour % 24.0
+                hour_of_day = get_hour_of_day(scenario_config, step.timestep)
                 # Determine period
                 if hour_of_day < 7 or hour_of_day >= 23:
                     period = "off_peak"
@@ -165,10 +167,9 @@ def compute_energy_metrics(
                 ActionType.BATTERY_CHARGE,
                 ActionType.BATTERY_DISCHARGE,
             ]:
-                battery_throughput += abs(action.value_kw)
+                battery_throughput += abs(action.value_kw) * timestep_hours
 
-    # Convert to kWh (assuming timestep in minutes)
-    timestep_hours = scenario_config.get("timestep_minutes", 15) / 60
+    # Convert power accumulations to energy on the dataset-native basis.
     grid_import *= timestep_hours
     grid_export *= timestep_hours
     pv_gen_total *= timestep_hours
@@ -302,7 +303,7 @@ def _compute_ev_metrics_fallback(
     ev_departure_soc = {}
     ev_departed = {}
 
-    timestep_minutes = scenario_config.get("timestep_minutes", 15)
+    timestep_minutes = get_effective_timestep_minutes(scenario_config)
     steps_per_hour = 60 // timestep_minutes
 
     # Extract EV configs from scenario
@@ -389,8 +390,8 @@ def compute_service_metrics(
             ev_target_soc[ev_id] = ev.get("target_soc", 0.8)
             arrival_hour = _time_to_hour(ev.get("arrival_time", "00:00"))
             departure_hour = _time_to_hour(ev.get("departure_time", "07:00"))
-            # Convert to timestep
-            timestep_minutes = scenario_config.get("timestep_minutes", 15)
+            # Convert to timestep on the dataset-native clock.
+            timestep_minutes = get_effective_timestep_minutes(scenario_config)
             arrival_timestep = int(arrival_hour * 60 / timestep_minutes)
             departure_timestep = int(departure_hour * 60 / timestep_minutes)
             ev_departures[ev_id] = departure_timestep
@@ -442,7 +443,7 @@ def compute_service_metrics(
 
     # Comfort violations: use indoor dry bulb temperature per building
     comfort_violations = 0.0
-    timestep_hours = scenario_config.get("timestep_minutes", 15) / 60.0
+    timestep_hours = get_timestep_hours(scenario_config)
     for step in history:
         obs = step.observations
         for building in scenario_config.get("buildings", []):
@@ -484,11 +485,7 @@ def compute_service_metrics(
                 fl_id = action.asset_id
                 if fl_id in fl_progress:
                     # Energy added this timestep
-                    energy_added = (
-                        abs(action.value_kw)
-                        * scenario_config.get("timestep_minutes", 15)
-                        / 60
-                    )
+                    energy_added = abs(action.value_kw) * timestep_hours
                     fl_progress[fl_id] = min(
                         fl_progress.get(fl_id, 0.0) + energy_added,
                         fl_target.get(fl_id, 0.0),
@@ -690,7 +687,7 @@ def compute_all_metrics(
         "service": service,
         "grid": compute_grid_metrics(
             history,
-            scenario_config.get("timestep_minutes", 15),
+            get_effective_timestep_minutes(scenario_config),
             re_dispatch_count=re_dispatch_count,
             voltage_violations_detected=voltage_violations_detected,
             voltage_violations_resolved=voltage_violations_resolved,

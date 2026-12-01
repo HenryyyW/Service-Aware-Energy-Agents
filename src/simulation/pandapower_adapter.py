@@ -1450,8 +1450,8 @@ class PandapowerAdapter:
 
         return results
 
-    def get_enhanced_kpis(self) -> Dict[str, Any]:
-        """Get enhanced KPIs including grid metrics."""
+    def get_enhanced_kpis(self, timestep_hours: float = 0.25) -> Dict[str, Any]:
+        """Get enhanced KPIs including grid metrics on the supplied time basis."""
         if not self.convergence_history:
             return {}
 
@@ -1461,7 +1461,7 @@ class PandapowerAdapter:
             "grid_convergence_rate": np.mean(self.convergence_history),
             "total_active_loss_kwh": losses["total_active_loss_kw"]
             * len(self.convergence_history)
-            * 0.25,  # 15-min steps
+            * timestep_hours,
             "avg_voltage_pu": (
                 np.mean([np.mean(list(v.values())) for v in self.voltage_history])
                 if self.voltage_history
