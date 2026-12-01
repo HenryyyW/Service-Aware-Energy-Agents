@@ -22,6 +22,17 @@ jobs:
     name: Python tests (citylearn 3.8.1)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # CityLearn's dataset downloader calls the GitHub API. Anonymous requests
+    # are limited to 60/hour per IP, and the shared GitHub-hosted runner IPs
+    # are heavily rate-limited, so the prefetch below and the tests that
+    # build CityLearn scenarios lost the race roughly half the time and
+    # failed with "API rate limit exceeded" -- never with an assertion
+    # failure (93 tests failed that way in PR #86's run 46575814382).
+    # CityLearn 3.8.1 authenticates its GitHub calls when GITHUB_TOKEN is
+    # set (5,000/hour instead of 60), so the workflow's own read-scoped
+    # token is passed to the whole job.
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,6 +75,10 @@ jobs:
     name: Python tests (citylearn 3.0.2 legacy profile)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Authenticated GitHub API access for CityLearn's dataset downloader
+    # (60 anonymous requests/hour per IP vs 5,000 authenticated).
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -127,6 +142,10 @@ jobs:
     name: Seed reproducibility
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Authenticated GitHub API access for CityLearn's dataset downloader
+    # (60 anonymous requests/hour per IP vs 5,000 authenticated).
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -157,18 +176,13 @@ jobs:
       #
       # The dataset that is not vendored in the repo
       # (citylearn_challenge_2022_phase_all_plus_evs) is fetched through
-      # CityLearn's own downloader, which calls the GitHub API. Anonymous
-      # requests are limited to 60/hour per IP, and the shared runner IPs are
-      # heavily rate-limited -- this step failed on 2026-11-30 (main run
-      # 46507055319), 2026-12-01 (PR #84, runs 46565290948 and
-      # 46569089089) and 2026-12-01 (PR #85, run 46574568130), each time
-      # with "API rate limit exceeded" and not one assertion failure.
-      # CityLearn 3.8.1 authenticates its GitHub calls when
-      # CITYLEARN_GITHUB_TOKEN or GITHUB_TOKEN is set (5,000/hour instead
-      # of 60), so the workflow's own token is passed through.
+      # CityLearn's own downloader, which calls the GitHub API; the
+      # job-level GITHUB_TOKEN authenticates that call (see the env block
+      # above). The step failed on 2026-11-30 (main run 46507055319),
+      # 2026-12-01 (PR #84, runs 46565290948 and 46569089089) and 2026-12-01
+      # (PR #85, run 46574568130), each time with "API rate limit exceeded"
+      # and not one assertion failure.
       - name: Prefetch CityLearn datasets
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python scripts/prefetch_citylearn.py \
             --dataset citylearn_challenge_2022_phase_all_plus_evs \

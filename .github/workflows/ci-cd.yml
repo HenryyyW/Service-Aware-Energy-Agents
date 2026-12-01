@@ -73,6 +73,15 @@ jobs:
     name: Python Tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # CityLearn's dataset downloader calls the GitHub API. Anonymous requests
+    # are limited to 60/hour per IP and the shared runner IPs are heavily
+    # rate-limited, so the prefetch below and the tests that build CityLearn
+    # scenarios fail with "API rate limit exceeded" -- never with an
+    # assertion failure. CityLearn 3.8.1 authenticates its GitHub calls when
+    # GITHUB_TOKEN is set (5,000/hour instead of 60), so the workflow's own
+    # token is passed to the whole job.
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -106,12 +115,8 @@ jobs:
 
       # Authenticated GitHub API access: CityLearn 3.8.1 reads
       # CITYLEARN_GITHUB_TOKEN / GITHUB_TOKEN and raises its limit from 60
-      # anonymous requests/hour to 5,000. The shared runner IPs are heavily
-      # rate-limited, so the prefetch below would otherwise fail with
-      # "API rate limit exceeded" (seen on 2026-11-30 and 2026-12-01).
+      # anonymous requests/hour to 5,000 (see the job-level env above).
       - name: Prefetch CityLearn datasets
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python scripts/prefetch_citylearn.py \
             --dataset citylearn_challenge_2022_phase_all_plus_evs \
@@ -236,6 +241,10 @@ jobs:
     name: Seed Reproducibility
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Authenticated GitHub API access for the CityLearn dataset prefetch
+    # (60 anonymous requests/hour per IP vs 5,000 authenticated).
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -267,8 +276,6 @@ jobs:
       # dataset hashes are identical — same bytes whether vendored from the
       # repo reference or downloaded from GitHub.
       - name: Prefetch CityLearn datasets (twice, assert stable hashes)
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           HASH1=$(python scripts/prefetch_citylearn.py --dataset citylearn_challenge_2022_phase_all_plus_evs --dataset citylearn_challenge_2020_climate_zone_1 | tee /tmp/prefetch1.log | grep '^DATASET_SHA256' | sort | sha256sum | cut -d' ' -f1)
