@@ -37,7 +37,7 @@ class BatteryAgent(CoordinationAgent):
         timestep = context.get("timestep", 0)
         net_demand = context.get("building_net_demand", 0)
         pv_generation = context.get("pv_generation", 0)
-        hours_per_step = float(context.get("hours_per_step", 0.25))
+        hours_per_step = float(context["hours_per_step"])
 
         # Calculate excess PV and deficit
         excess_pv = max(0, pv_generation - net_demand)
