@@ -113,6 +113,10 @@ def canon_controller(name: str) -> str:
 DIR_ALIAS = {"rl": "rl"}
 # reporting convention for the deterministic legs
 REPORTING = "mean-ci"  # "mean-ci" (the committed 381 paper) or "median" (D1 protocol on the 382 legs)
+# Per-arm cost reporting (PM ruling 2026-12-01): per-arm COST is a distribution
+# (median [min, max], n), never a mean with a CI. The paired-delta statistics
+# keep their own convention (REPORTING) because they are a comparative statistic.
+PER_ARM = "median"      # "median" (PM ruling) or "mean-ci" (the committed 381 paper)
 
 # ---------------------------------------------------------------------------
 # formatting helpers (paper conventions: round half up, blank-joined tokens)
@@ -418,10 +422,38 @@ class Q:
 
 
 def kpi_mean_ci(st: Dict[str, float], digits: int = 2) -> str:
-    """KPI cell in the active reporting convention."""
-    if REPORTING == "median":
+    """Per-arm KPI cell in the per-arm convention (PM ruling: median [min, max])."""
+    if PER_ARM == "median":
         return f"{f(st['median'], digits)} [{f(st['min'], digits)}, {f(st['max'], digits)}]"
     return f"{f(st['mean'], digits)} \\pm {f(st['ci95'], digits)}"
+
+
+def kpi_with_n(st: Dict[str, float], digits: int = 2) -> str:
+    """Per-arm KPI cell with its n (the PM ruling asks for median + min/max + n).
+
+    The n travels with the median form; in mean-ci mode the cell keeps the
+    committed paper's shape (the caption carries n) so the 381 acceptance test
+    still reproduces it exactly.
+    """
+    base = kpi_mean_ci(st, digits)
+    if PER_ARM == "median":
+        base += f" ($n{{=}}{st['n']}$)"
+    return base
+
+
+def kpi_plain(st: Dict[str, float], digits: int = 2) -> str:
+    """Non-cost KPI cell (peak, EV service): current treatment = mean ± 95% CI.
+
+    The PM ruling changes the per-arm COST columns only; safety/service metrics
+    keep the treatment the committed paper uses. The D1 median form is also
+    carried in the reported values so a rewrite can adopt it per column.
+    """
+    return f"{f(st['mean'], digits)} \\pm {f(st['ci95'], digits)}"
+
+
+def kpi_plain_median(st: Dict[str, float], digits: int = 2) -> str:
+    """The same non-cost KPI in the D1 median form, for the report values."""
+    return f"{f(st['median'], digits)} [{f(st['min'], digits)}, {f(st['max'], digits)}]"
 
 
 def delta_signed(row: Dict[str, float], digits: int = 2) -> str:
@@ -432,8 +464,13 @@ def delta_signed(row: Dict[str, float], digits: int = 2) -> str:
 
 
 def central(st: Dict[str, float]) -> float:
-    """Central estimate in the active reporting convention."""
+    """Central estimate for a PAIRED-DELTA statistic (comparative; REPORTING)."""
     return st["median"] if REPORTING == "median" else st["mean"]
+
+
+def central_arm(st: Dict[str, float]) -> float:
+    """Central estimate for a PER-ARM cost column (PM ruling: median [min, max])."""
+    return st["median"] if PER_ARM == "median" else st["mean"]
 
 
 def stats_of(values: List[float]) -> Dict[str, float]:
@@ -475,14 +512,18 @@ def build_quantities(b: Bundle) -> List[Q]:
                 detail=f"n={cost[controller]['n']}, t={cost[controller]['t']:.2f}, p={cost[controller]['p']:.2e}")
 
     # -- Table 4 (tab:d-kpis): scenario D KPI rows --------------------------
+    # PM ruling: per-arm COST is median [min, max] with n; peak and EV service
+    # keep the current mean ± 95% CI treatment.
     for controller in CONTROLLERS:
         cost = b.kpi("pool_tou", "scenario_d", controller, "total_cost")
         peak = b.kpi("pool_tou", "scenario_d", controller, "peak_demand_kw")
         ev = b.kpi("pool_tou", "scenario_d", controller, "ev_completion_rate")
-        row_lit = (f"{ctrl_tex(controller)} & ${kpi_mean_ci(cost)}$ & ${kpi_mean_ci(peak)}$ "
-                   f"& ${kpi_mean_ci(ev, 3)}$")
+        row_lit = (f"{ctrl_tex(controller)} & ${kpi_with_n(cost)}$ & "
+                   f"${kpi_plain(peak)}$ & ${kpi_plain(ev, 3)}$")
         add(f"table4.{controller}", "REGEN",
-            {"cost": kpi_mean_ci(cost), "peak": kpi_mean_ci(peak), "ev": kpi_mean_ci(ev, 3)},
+            {"cost": kpi_with_n(cost), "peak": kpi_plain(peak), "ev": kpi_plain(ev, 3),
+             "cost_median_form": kpi_plain_median(cost),
+             "ev_median_form": kpi_plain_median(ev, 3)},
             [row_lit], line_re=rf"^{re.escape(ctrl_tex(controller))} & \$",
             source="matrix/pool_tou raw_results.json, scenario D, mean ± 95% CI half-width")
 
@@ -492,14 +533,16 @@ def build_quantities(b: Bundle) -> List[Q]:
         lmp = b.kpi("lmp", "scenario_d", controller, "total_cost")
         ev_t = b.kpi("pool_tou", "scenario_d", controller, "ev_completion_rate")
         ev_l = b.kpi("lmp", "scenario_d", controller, "ev_completion_rate")
-        shift = lmp["mean"] - tou["mean"]
-        row_lit = (f"{ctrl_tex(controller)} & ${kpi_mean_ci(tou)}$ & ${kpi_mean_ci(lmp)}$ "
+        shift = central(lmp) - central(tou)
+        row_lit = (f"{ctrl_tex(controller)} & ${kpi_with_n(tou)}$ & ${kpi_with_n(lmp)}$ "
                    f"& ${s(shift)}$ & {f(ev_t['mean'], 3)} & {f(ev_l['mean'], 3)}")
         add(f"table5.{controller}", "REGEN",
-            {"tou": kpi_mean_ci(tou), "lmp": kpi_mean_ci(lmp), "shift": s(shift),
+            {"tou": kpi_with_n(tou), "lmp": kpi_with_n(lmp), "shift": s(shift),
              "ev_tou": f(ev_t["mean"], 3), "ev_lmp": f(ev_l["mean"], 3)},
             [row_lit], line_re=rf"^{re.escape(ctrl_tex(controller))} & \$",
-            source="matrix/{pool_tou,lmp} raw_results.json, scenario D")
+            source="matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the "
+                   "per-arm distribution (median [min, max], n), the shift is the difference "
+                   "of the per-arm central estimates, EV keeps the mean ± CI treatment")
 
     # -- abstract + section claims: multi_agent deltas, cost-minimal split --
     ma = {sc: central(b.deltas_block("pool_tou", sc, "total_cost")["multi_agent"]) for sc in SCENARIOS}
@@ -512,15 +555,40 @@ def build_quantities(b: Bundle) -> List[Q]:
         ["(Holm $0.0529$)"], line_re=r"not significant at 95",
         source="matrix/pool_tou scenario C centralized paired p, Holm")
 
-    # cost-minimal split is derived from the KPI means (claim, not a number)
+    # cost-minimal split is derived from the per-arm central estimates (claim, not a number)
     minimal = {}
     for sc in SCENARIOS:
-        means = {c: b.kpi("pool_tou", sc, c, "total_cost")["mean"] for c in CONTROLLERS}
+        means = {c: central_arm(b.kpi("pool_tou", sc, c, "total_cost")) for c in CONTROLLERS}
         minimal[sc] = min(means, key=means.get)
     add("claim.cost_minimal_split", "REGEN", minimal,
         ["centralized heuristic is cost-minimal in\nA/D/E and MPC in B"],
         line_re=r"while the centralized heuristic is cost-minimal",
-        source="matrix/pool_tou KPI means per scenario (claim re-derivation)")
+        source="matrix/pool_tou per-arm cost central estimates per scenario (claim re-derivation)")
+
+    # -- cost comparison as distribution overlap (PM ruling: overlap, not ranking) --
+    for sc in SCENARIOS:
+        letter = sc[-1].upper()
+        stats = {c: b.kpi("pool_tou", sc, c, "total_cost") for c in CONTROLLERS}
+        if not all(stats.values()):
+            continue
+        ordered = sorted(CONTROLLERS, key=lambda c: central_arm(stats[c]))
+        iv = {c: (stats[c]["min"], stats[c]["max"]) for c in CONTROLLERS}
+        overlaps = {}
+        for a, c in zip(ordered, ordered[1:]):
+            overlaps[f"{a}|{c}"] = f(max(0.0, min(iv[a][1], iv[c][1]) - max(iv[a][0], iv[c][0])))
+        cheapest = ordered[0]
+        second = ordered[1]
+        cheapest_second_overlap = float(overlaps[f"{cheapest}|{second}"])
+        touching = sum(1 for v in overlaps.values() if float(v) > 0)
+        add(f"cost_overlap.{letter}", "REGEN",
+            {"order": ordered, "overlap_widths_usd": overlaps,
+             "cheapest": cheapest, "second": second,
+             "cheapest_vs_second_overlap_usd": f(cheapest_second_overlap),
+             "overlapping_adjacent_pairs": touching},
+            [],  # report-only: these values feed the overlap-framed rewrite prose
+            None,
+            source="matrix/pool_tou per-arm cost distributions (median [min, max], n=10); "
+                   "the cost comparison is framed as interval overlap, never as a ranking")
 
     # -- service split: MPC vs multi_agent EV completion --------------------
     ev_a = {c: central(b.kpi("pool_tou", "scenario_a", c, "ev_completion_rate")) for c in CONTROLLERS}
@@ -533,8 +601,7 @@ def build_quantities(b: Bundle) -> List[Q]:
         line_re=r"explicit service split|service ceiling", source="matrix/pool_tou ev_completion_rate")
 
     # -- RL is the most expensive controller --------------------------------
-    rl_key = "median" if REPORTING == "median" else "mean"
-    rl_costs = [b.kpi("pool_tou", sc, "rl", "total_cost")[rl_key] for sc in SCENARIOS]
+    rl_costs = [central_arm(b.kpi("pool_tou", sc, "rl", "total_cost")) for sc in SCENARIOS]
     rl_lit = ", ".join(f"${f(c)}$" for c in rl_costs)
     add("abstract.rl_most_expensive", "REGEN", {"costs_A_E": [f(c) for c in rl_costs]},
         [rl_lit], line_re=r"expensive controller in every scenario",
@@ -846,8 +913,8 @@ def build_quantities(b: Bundle) -> List[Q]:
         insens = []
         for controller, name in (("rule_based", "rule-based"), ("multi_agent", "multi-agent"),
                                  ("centralized", "centralized")):
-            t = b.kpi("pool_tou", "scenario_a", controller, "total_cost")["mean"]
-            l = b.kpi("lmp", "scenario_a", controller, "total_cost")["mean"]
+            t = central_arm(b.kpi("pool_tou", "scenario_a", controller, "total_cost"))
+            l = central_arm(b.kpi("lmp", "scenario_a", controller, "total_cost"))
             insens.append(s(l - t))
         add("lmp.insensitive_rebill", "REGEN", {"deltas": insens},
             ["(" + ", ".join(f"${d}$" for d in insens) + " USD"],
@@ -994,6 +1061,41 @@ def build_quantities(b: Bundle) -> List[Q]:
              f"{nz_uv}\nof {len(unv)} unverified runs and {nz_ver} of {len(ver)} verified runs"],
             line_re=r"Both are far below the threshold",
             source="m2a manifests, per-arm mean shares (percentage points)")
+
+        # "no change" safety findings as counts, never as a CI (PM ruling)
+        rep0_uv = sum(1 for r in unv if r["agent"]["repair_iterations"] == 0)
+        rep0_ver = sum(1 for r in ver if r["agent"]["repair_iterations"] == 0)
+        fb0_uv = sum(1 for r in unv if r["agent"]["llm_fallback_steps"] == 0)
+        fb0_ver = sum(1 for r in ver if r["agent"]["llm_fallback_steps"] == 0)
+        add("m2a.safety_no_change", "REGEN",
+            {"repair_iterations_zero": {"unverified": f"{rep0_uv} of {len(unv)}",
+                                        "verified": f"{rep0_ver} of {len(ver)}"},
+             "fallback_steps_zero": {"unverified": f"{fb0_uv} of {len(unv)}",
+                                     "verified": f"{fb0_ver} of {len(ver)}"}},
+            [],  # report-only: the count form is the new disclosure, not a literal in the paper
+            None,
+            source="m2a manifests; no-change findings reported as '0 of n changed' counts")
+        # LLM-vs-reference comparison framed as distribution overlap, never a ranking
+        for arm, rows, pat in (("unverified", unv, "llm_agent"), ("verified", ver, "llm_agent_verified")):
+            dc = []
+            for r in rows:
+                m = re.match(rf"^scenario_([a-e])_{pat}_(\d+)$", r["name"])
+                key = (m.group(1), int(m.group(2)))
+                if key in refs:
+                    dc.append(r["kpis"]["actual_total_bill"] - refs[key]["kpis"]["actual_total_bill"])
+            if dc:
+                ref_costs = [v["kpis"]["actual_total_bill"] for v in refs.values()]
+                ov = max(0.0, min(max(dc), max(ref_costs)) - max(min(dc), min(ref_costs)))
+                zero_in = sum(1 for d in dc if abs(d) <= max(abs(min(dc)), abs(max(dc))))
+                add(f"m2a.overlap.{arm}", "REGEN",
+                    {"arm_interval": median_iv(dc),
+                     "reference_interval": median_iv(ref_costs),
+                     "overlap_usd": f(ov),
+                     "interval_contains_zero": min(dc) <= 0 <= max(dc)},
+                    [],  # report-only: feeds the overlap-framed prose
+                    None,
+                    source="m2a per-pair cost differences vs the multi_agent reference "
+                           "distribution; framed as overlap, not a ranking")
 
         # ---- M2b hostile-proposer study ------------------------------------
         epochs = {"detection": {}, "recovery": {}}
@@ -1545,14 +1647,18 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true",
                     help="compare only; never suggests editing the tex (default behaviour anyway)")
     ap.add_argument("--reporting", choices=["mean-ci", "median"], default="mean-ci",
-                    help="deterministic-leg reporting convention: mean-ci = the committed 381 "
-                         "paper (mean ± 95%% CI half-width); median = the D1 protocol on the "
-                         "382 legs (median [min, max], paired deltas with the dearer-seed "
-                         "count and Holm p)")
+                    help="PAIRED-DELTA convention: mean-ci = the committed 381 paper "
+                         "(mean ± 95%% CI half-width); median = the D1 protocol on the 382 "
+                         "legs (median [min, max] with the dearer-seed count and Holm p)")
+    ap.add_argument("--per-arm", choices=["median", "mean-ci"], default="median",
+                    help="PER-ARM COST column convention (PM ruling 2026-12-01): median "
+                         "[min, max] with n by default; mean-ci reproduces the committed 381 "
+                         "paper. Paired deltas and peak/EV service columns are unaffected")
     args = ap.parse_args()
 
-    global REPORTING
+    global REPORTING, PER_ARM
     REPORTING = args.reporting
+    PER_ARM = args.per_arm
 
     bundle = args.bundle.resolve()
     if not bundle.is_dir():

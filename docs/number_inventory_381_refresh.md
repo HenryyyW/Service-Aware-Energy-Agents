@@ -214,6 +214,21 @@ divergences, now flagged for the refresh to fix mechanically:
 | Table 4 (`tab:d-kpis`) MPC EV completion CI | $0.997 \pm 0.007$ | $0.997 \pm 0.006$ | the committed rebuild `docs/d_table_rebuild/d_kpis_pool_tou.md` agrees with the bundle; the paper's 0.007 is the outlier |
 | §4.3 ablation wall time | 16–33 s (median 20.8 s) | 8.5–14.8 s (median 9.1 s) | stale pre-migration figure: the legacy 3.0.2 bundle `Shared/paper_artifacts/ablation` is 14.9–41.6 s (median 19.3 s), so 16–33/20.8 matches neither bundle; re-measure on 382 |
 
+**D1 reporting ruling (PM, 2026-12-01):** per-arm COST is a distribution —
+median [min, max] with n — never a mean with a CI (`--per-arm median`, the
+default; `--per-arm mean-ci` reproduces the committed 381 paper). The paired
+deltas keep mean ± 95% CI half-width with Holm (`--reporting mean-ci`, the
+default; `--reporting median` emits the D1 median form of the same statistic).
+Safety/service metrics keep their current treatment, and "no change" findings
+are reported as counts ("0 of n changed"), not as a CI. LLM arms carry no point
+estimate and no p-value: their cost is a distribution and the LLM-vs-baseline
+and arm-vs-arm cost comparisons are framed as interval overlap, never as a
+ranking — the script emits the per-scenario adjacent-arm overlap widths
+(`cost_overlap.<scenario>`) for that prose. On the sealed pool-TOU leg the
+adjacent-arm cost intervals are disjoint in A/C/D/E (0.00 USD) and overlap in B
+(mpc|centralized 6.27 USD, rl|multi_agent 9.17 USD), so B's 4th/5th swap is an
+overlap statement, not a reordering.
+
 Section 4.5's three tables are emitted by the same script
 (`--recon-derive` / `--recon-file` / `--emit-recon`), so the worked-day tables
 are pipeline output too; see the script docstring for the derivation rules and

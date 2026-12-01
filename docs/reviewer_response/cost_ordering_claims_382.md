@@ -2,26 +2,43 @@
 
 Source of truth for the 382 column: the sealed pool-TOU leg
 (`baxis_rerun_pooltou_contract60_9672d89_2026-12-01_primary/raw_results.json`,
-250 runs, controller key `rl`), read through
-`docs/refresh_paper_numbers.py --reporting median` (D1 protocol: median
-[min, max], n=10 seeds). All values below are reproduced by
-`docs/refresh_paper_numbers.py`; none is hand-typed.
+250 runs, controller key `rl`), read through `docs/refresh_paper_numbers.py`
+under the PM ruling of 2026-12-01: **per-arm cost = median [min, max] with n**
+(`--per-arm median`, the default), **paired deltas keep mean ± 95% CI
+half-width + Holm** (`--reporting mean-ci`, the default) because they are a
+comparative statistic, not a per-arm point estimate. Peak and EV service keep
+their current mean ± CI treatment, with the D1 median form carried alongside in
+the report values so a rewrite can adopt it column by column. All values below
+are reproduced by the script; none is hand-typed.
 
-**New ordering on the pool-TOU leg (median cost, USD):**
+**New ordering on the pool-TOU leg (per-arm cost = median [min, max], n=10):**
 
 | Scenario | 1st | 2nd | 3rd | 4th | 5th |
 |---|---|---|---|---|---|
-| A / D | rule_based 177.45 | centralized 193.14 | multi_agent 319.05 | mpc 430.78 | rl 514.42 |
-| B | mpc 274.66 | centralized 293.00 | rule_based 351.87 | rl 406.24 | multi_agent 456.76 |
-| C | rule_based 127.41 | centralized 172.89 | multi_agent 264.17 | mpc 385.08 | rl 483.16 |
-| E | rule_based 177.55 | centralized 193.02 | multi_agent 320.68 | mpc 430.78 | rl 514.42 |
+| A / D | rule_based 177.45 [177.37, 177.51] | centralized 193.14 [192.37, 193.38] | multi_agent 319.05 [288.60, 334.14] | mpc 430.78 [373.54, 464.86] | rl 514.42 [474.70, 544.04] |
+| B | mpc 274.66 [267.57, 281.21] | centralized 293.00 [274.94, 293.96] | rule_based 351.87 [345.48, 352.27] | rl 406.24 [366.91, 448.39] | multi_agent 456.76 [439.22, 477.17] |
+| C | rule_based 127.41 [127.35, 127.63] | centralized 172.89 [172.25, 173.18] | multi_agent 264.17 [232.23, 281.91] | mpc 385.08 [327.88, 412.97] | rl 483.16 [440.09, 502.45] |
+| E | rule_based 177.55 [177.48, 177.60] | centralized 193.02 [192.24, 193.25] | multi_agent 320.68 [289.38, 333.95] | mpc 430.78 [373.54, 464.86] | rl 514.42 [474.70, 544.04] |
 
-Paired deltas vs `rule_based` (median [min, max], dearer seeds, Holm p):
-A/D centralized **+15.69** [+14.98, +15.91] 10/10 dearer; C centralized **+45.46**
-[+44.89, +45.55] 10/10 dearer; B centralized **−59.01** [−70.54, −58.06] 0/10
-dearer (cheaper); A/D multi_agent +141.62, mpc +253.34, rl +336.97 (all 10/10
-dearer); B multi_agent +105.70, rl +54.30 (10/10 dearer); all Holm p < 1e-5 except
-where noted in the refresh report.
+Paired deltas vs `rule_based` (comparative statistic — mean ± 95% CI half-width,
+Holm p; every row is 10/10 seeds dearer except B centralized, and all Holm
+p < 1e-5; the D1 median form is carried in the refresh report values):
+
+| Scenario | centralized | multi_agent | mpc | rl |
+|---|---|---|---|---|
+| A / D | +15.61 ± 0.23 | +139.56 ± 10.94 | +255.22 ± 20.30 | +338.21 ± 17.76 |
+| B | **−60.27 ± 2.69** (cheaper) | +105.60 ± 9.34 | −76.41 ± 3.44 (cheaper) | +63.13 ± 18.81 |
+| C | +45.36 ± 0.16 | +135.99 ± 11.35 | +255.01 ± 19.22 | +353.73 ± 13.65 |
+| E | +15.38 ± 0.23 | +139.98 ± 10.74 | +255.12 ± 20.30 | +338.10 ± 17.76 |
+
+**Distribution overlap, not ranking (PM ruling):** the arm-by-arm cost
+comparison is framed as interval overlap. On this leg the adjacent-arm
+[min, max] intervals are disjoint in A/C/D/E (overlap 0.00 USD at every
+adjacent pair), so the ordering statement in those scenarios is a distribution
+statement; in B the two adjacent pairs that touch are mpc|centralized (6.27 USD)
+and rl|multi_agent (9.17 USD) — the B 4th/5th swap sits inside an overlapping
+pair and must be reported as overlap, not as a reordering. Values:
+`refresh_report_bundle382.md` → `cost_overlap.<scenario>`.
 
 **Service (EV completion, median [min, max]):** A/C/D/E rule_based 0.1143,
 centralized 0.1143 (A: paired difference vs rule_based not significant), multi_agent
@@ -34,6 +51,10 @@ A/C/D/E {rule_based, multi_agent, mpc} — centralized is dominated by rule_base
 multi_agent}.
 
 ## The sentences to rewrite (every cost-ordering / cost-minimal assertion in the paper)
+
+*Value forms quoted in the rows below are the D1 median form; the mean ± 95% CI
+form (the statistic the paper keeps for paired deltas) is in the table above.
+Both come from `paper_numbers_bundle382.json`.*
 
 | # | Line(s) | Current assertion | 382 status |
 |---|---|---|---|
