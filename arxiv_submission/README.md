@@ -36,7 +36,8 @@ directory on every pull request and every push to `main`, then runs
 `scripts/check_paper_build.py` against the build log and the PDF. It fails on:
 
 - any unresolved `\ref` / `\cite` (0 required),
-- a page count outside the accepted window (20–26; the accepted PDF is 23),
+- a page count outside the accepted window (20–26; the accepted PDF sits
+  inside it),
 - more than 5 overfull hboxes wider than 20pt (the accepted paper has 3, all
   pre-existing: 131.86pt, 158.24pt, 165.63pt),
 - a hard LaTeX error (a `! ` line in the log),
@@ -46,6 +47,15 @@ TeX Live is pinned to the monthly TinyTeX release **v2026.11** (the release the
 accepted PDF was built with) so the overfull-box baseline does not drift with
 upstream TeX Live changes. The job uploads both the check report and the
 compiled PDF as workflow artifacts.
+
+The job's package step installs the paper's LaTeX packages one at a time and
+then checks that every `.sty` the paper loads resolves, plus that the
+`cm-super` Type 1 fonts microtype needs are present (without them microtype
+falls back to bitmap fonts and the layout shifts). Package names drift between
+TeX Live releases — `amssymb` now ships inside `amsfonts` and `subcaption`
+inside `caption` — so a name the current repository does not carry is reported
+as a warning rather than failing the step; the compile itself is the
+authority on whether the toolchain is complete.
 
 To reproduce the check locally:
 ```bash

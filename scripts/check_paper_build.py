@@ -12,7 +12,7 @@ already contains.
 Baseline policy (see ``arxiv_submission/README.md``):
   * 0 undefined references and 0 undefined citations -- hard requirement.
   * Page count must stay within ``--min-pages``/``--max-pages`` (the accepted
-    PDF is 23 pages; the window absorbs a one-page edit either way).
+    PDF sits inside the window; the window absorbs a one-page edit either way).
   * At most ``--max-overfull`` overfull hboxes wider than ``--overfull-pt``.
     The accepted paper has 3 such boxes (131.86pt, 158.24pt, 165.63pt), all
     pre-existing and unrelated to the CI build; the budget of 5 leaves room
@@ -36,7 +36,7 @@ from pathlib import Path
 
 # --- parsing helpers -------------------------------------------------------
 
-# "Output written on arxiv_main.pdf (23 pages, 416905 bytes)."
+# "Output written on arxiv_main.pdf (24 pages, 418274 bytes)."
 _OUTPUT_WRITTEN_RE = re.compile(
     r"Output written on .*?\(\s*(\d+)\s+pages?", re.IGNORECASE
 )

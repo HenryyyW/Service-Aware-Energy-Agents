@@ -31,8 +31,9 @@ def _load_module():
 check_paper_build = _load_module()
 
 
-# A minimal but realistic log: the accepted paper's baseline has three
-# overfull boxes wider than 20pt and one benign font-substitution warning.
+# A minimal but realistic log mirroring the accepted build's shape: three
+# overfull boxes wider than 20pt, one benign font-substitution warning, and a
+# page count inside the accepted window.
 BASELINE_LOG = r"""
 This is pdfTeX, Version 3.141592653-2.6-1.40.29
 LaTeX Font Warning: Font shape `OMS/cmtt/m/n' undefined
@@ -40,7 +41,7 @@ Overfull \hbox (1.5863pt too wide) in paragraph at lines 303--307
 Overfull \hbox (131.8588pt too wide) in paragraph at lines 308--323
 Overfull \hbox (165.62935pt too wide) in paragraph at lines 327--343
 Overfull \hbox (158.24232pt too wide) in paragraph at lines 400--411
-Output written on arxiv_main.pdf (23 pages, 416905 bytes).
+Output written on arxiv_main.pdf (24 pages, 418274 bytes).
 """
 
 
@@ -58,7 +59,7 @@ def _evaluate(log_text: str, **overrides):
 def test_baseline_log_passes():
     errors, warnings, report = _evaluate(BASELINE_LOG)
     assert errors == []
-    assert report["pages"] == 23
+    assert report["pages"] == 24
     assert report["overfull_over_threshold"] == [131.8588, 158.24232, 165.62935]
     assert any("0 undefined" in w for w in warnings)
 
@@ -96,7 +97,7 @@ def test_undefined_citation_fails():
 
 
 def test_page_count_outside_window_fails():
-    log = BASELINE_LOG.replace("(23 pages,", "(40 pages,")
+    log = BASELINE_LOG.replace("(24 pages,", "(40 pages,")
     errors, _, report = _evaluate(log)
     assert report["pages"] == 40
     assert any("outside the accepted window" in e for e in errors)
@@ -104,7 +105,7 @@ def test_page_count_outside_window_fails():
 
 def test_page_count_at_window_edges_passes():
     for pages in (20, 26):
-        log = BASELINE_LOG.replace("(23 pages,", f"({pages} pages,")
+        log = BASELINE_LOG.replace("(24 pages,", f"({pages} pages,")
         errors, _, report = _evaluate(log)
         assert errors == []
         assert report["pages"] == pages

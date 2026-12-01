@@ -228,12 +228,34 @@ jobs:
       # fonts (without it pdflatex falls back to bitmap fonts and the layout
       # shifts). `tlmgr update --self` first so the package manager matches
       # the pinned repository snapshot.
+      #
+      # TeX Live keeps folding packages together (amssymb now ships inside
+      # amsfonts, subcaption inside caption), and `tlmgr install` exits
+      # non-zero when a requested name is not in the current repository. Each
+      # package is therefore installed on its own and an unavailable name is
+      # reported rather than fatal: the compile step is the authority on
+      # whether the toolchain is complete, and the preflight below checks the
+      # files the paper actually loads.
       - name: Install LaTeX packages
         run: |
           tlmgr update --self
-          tlmgr install \
-            amsmath amssymb booktabs caption subcaption natbib geometry \
-            microtype xcolor hyperref cm-super ec
+          for pkg in amsmath amsfonts booktabs caption natbib geometry \
+                     microtype xcolor hyperref cm-super ec; do
+            tlmgr install "$pkg" || \
+              echo "::warning::tlmgr could not install '$pkg' (not in the current TeX Live repository)"
+          done
+          for sty in amsmath amssymb amsfonts booktabs caption subcaption \
+                     natbib geometry microtype xcolor hyperref; do
+            kpsewhich "$sty.sty" >/dev/null || {
+              echo "::error::required LaTeX package '$sty' is not available"
+              exit 1
+            }
+          done
+          # cm-super ships the scalable Type 1 CM fonts microtype needs.
+          kpsewhich sfbbx10.pfb >/dev/null || {
+            echo "::error::cm-super Type 1 fonts are missing (microtype would fall back to bitmaps)"
+            exit 1
+          }
 
       - name: Compile paper
         run: |
