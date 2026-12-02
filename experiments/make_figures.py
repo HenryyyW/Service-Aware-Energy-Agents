@@ -47,11 +47,14 @@ SCENARIO_LABELS = {
     "scenario_e": "E",
 }
 
-# Cost basis is not uniform across scenarios: only scenario D enables energy
-# sharing, so its total_cost is the community bill *including* settlement,
-# while A/B/C/E report the grid-only bill. Per PM decision 2026-11-07 the
-# label must say so wherever D's cost appears next to the others.
-COST_BASIS_NOTE = "Scenario D: community bill incl. settlement; A/B/C/E: grid-only bill"
+# Cost basis (paper, "Cost basis." paragraph): under the regime recipes every
+# scenario runs with community settlement active, so ``total_cost`` is the
+# community bill *including* settlement in all five scenarios -- there is no
+# grid-only/settlement-inclusive split between scenarios. The label carried
+# here must therefore describe the plotted quantity as the community bill; any
+# "grid-only" wording contradicts the paper (external-reviewer finding,
+# 2026-11-30, gated by scripts/check_figure_annotations.py).
+COST_BASIS_NOTE = "All scenarios: community bill incl. settlement"
 
 CONTROLLER_LABELS = {
     "rule_based": "Rule-based",
