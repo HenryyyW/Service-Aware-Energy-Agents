@@ -1295,6 +1295,52 @@ def build_quantities(b: Bundle) -> List[Q]:
             line_re=r"deterministic cell re-run under the same seed",
             source="single-cell re-run probe (--probe-file)")
 
+    # -- c07 weather probe (paired run; supplied by the probe artifact) --------
+    # The paired probe runs the same cell twice and changes only the weather
+    # file.  The paper's claim is that the weather input reaches the simulator
+    # but drives no reported KPI in this dataset.  The claim literal is
+    # derived from the probe's own deltas: if a future probe shows a non-zero
+    # delta, the required literal changes and this check fails until the
+    # paper is rewritten.  That is the same discipline as the scenario-B
+    # ceiling: a bound is never obtained by rounding the value it bounds.
+    if weather_probe_values:
+        comp = weather_probe_values["comparison"]
+        temp = comp["outdoor_dry_bulb_temperature_c"]
+        cost = comp["total_cost_usd"]
+        grid = comp["grid_import_kwh_kpi_basis"]
+        peak = comp["peak_demand_kw"]
+        delta_keys = (
+            "community_non_shiftable_energy_kwh",
+            "community_net_consumption_kwh",
+            "grid_import_kwh_kpi_basis",
+            "total_grid_import_kwh_community_basis",
+            "total_cost_usd",
+            "peak_demand_kw",
+        )
+        all_zero = all(comp[key]["delta"] == 0.0 for key in delta_keys)
+        kpi_claim = (
+            "every reported KPI is bit-identical"
+            if all_zero
+            else "every reported KPI differs"
+        )
+        add("c07.weather_probe", "PROBE",
+            {"default_temp_c": f(temp["default_first_step_mean"], 1),
+             "probe_temp_c": f(temp["probe_first_step_mean"], 1),
+             "cost_usd": f(cost["default"], 2),
+             "grid_import_kwh": f(grid["default"], 2),
+             "peak_kw": f(peak["default"], 2),
+             "all_kpi_deltas_zero": all_zero},
+            [f"${f(temp['default_first_step_mean'], 1)}\\,^{{\\circ}}\\mathrm{{C}}$",
+             f"${f(temp['probe_first_step_mean'], 1)}\\,^{{\\circ}}\\mathrm{{C}}$",
+             f"${f(cost['default'], 2)}$ USD",
+             f"${f(grid['default'], 2)}$ kWh grid import",
+             f"${f(peak['default'], 2)}$ kW peak",
+             kpi_claim],
+            line_re=r"paired probe",
+            source="docs/reviewer_response/weather_probe_result.json "
+                   "(paired weather probe; the default arm reproduces the "
+                   "released 382 cell bit-for-bit)")
+
     # -- bundle tag in artifact paths ------------------------------------------
     add("artifact.tag", "STATIC", {"bundle_tag": b.tag},
         [b.tag.replace("_", "\\_")], line_re=r"leg of record",
@@ -1707,10 +1753,11 @@ def emit_recon(values: dict) -> str:
 # ---------------------------------------------------------------------------
 
 probe_values: Optional[dict] = None
+weather_probe_values: Optional[dict] = None
 
 
 def main() -> int:
-    global probe_values
+    global probe_values, weather_probe_values
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bundle", required=True, type=Path)
@@ -1719,6 +1766,9 @@ def main() -> int:
     ap.add_argument("--probe-file", type=Path, default=None,
                     help="JSON with the single-cell determinism probe values "
                          "{cost, peak, ev}; nothing else makes the probe REPGEN-able")
+    ap.add_argument("--weather-probe-file", type=Path, default=None,
+                    help="JSON with the paired weather-probe values "
+                         "(docs/reviewer_response/weather_probe_result.json by default)")
     ap.add_argument("--external", action="append", default=[],
                     help="name=path override for an external (non-bundle) source")
     ap.add_argument("--recon-derive", action="store_true",
@@ -1757,6 +1807,12 @@ def main() -> int:
 
     if args.probe_file:
         probe_values = json.loads(args.probe_file.read_text())
+
+    weather_probe_path = args.weather_probe_file or (
+        REPO / "docs" / "reviewer_response" / "weather_probe_result.json"
+    )
+    if weather_probe_path.is_file():
+        weather_probe_values = json.loads(weather_probe_path.read_text())
 
     b = Bundle(bundle)
 

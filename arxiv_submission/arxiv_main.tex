@@ -445,9 +445,17 @@ needs that one adjacent re-run. Two failures are likewise reported inside the
 batch rather than smoothed over. The weather domain (c07) passes because a
 Singapore weather file is now resolvable
 (\texttt{data/weather\_files/singapore.csv}, 8{,}760 hourly rows in CityLearn
-format); it is a synthetic tropical profile generated for this environment,
-not measured data, so the pass is reported as synthetic-data resolvability
-with the provenance disclosed (Limitations), not as measured coverage. And
+format): a synthetic tropical profile, not measured data, so the pass is
+reported as synthetic-data resolvability with the provenance disclosed
+(Limitations), not as measured coverage. A paired probe --- one config,
+controller, seed and horizon, only the weather file differing --- measures how
+far that input reaches: outdoor dry-bulb temperature at the first step moves
+from $20.1\,^{\circ}\mathrm{C}$ to $28.2\,^{\circ}\mathrm{C}$, while every
+reported KPI is bit-identical ($177.41$ USD, $704.93$ kWh grid import,
+$29.21$ kW peak). The reason is the dataset's own EnergyPlus output: CityLearn
+takes the building load and PV series from the pre-computed energy simulation
+rather than from the weather file, so here the weather is an input to the
+simulator's weather state and not a driver of any reported KPI. And
 c09, the multi-domain scenario, fails at item level: the language model
 emitted a self-consistent
 $2\,\mathrm{kW}\times 6\,\mathrm{h}=12\,\mathrm{kWh}$ flexible-load energy
@@ -1205,7 +1213,9 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     carries one weather.csv). The item is reported as passing on synthetic
     data with the provenance disclosed in the artifact's README, and the
     authoring-acceptance coverage is all 8 domains accordingly; the weather
-    token is a resolvable synthetic stand-in, not measured coverage.
+    token is a resolvable synthetic stand-in, not measured coverage, and the
+    paired probe in Section~\ref{sec:authoring} shows it drives no reported
+    KPI in this dataset.
     \item \textbf{Failure-injection coverage}: the reported scenario-E runs use the paper's aggressive failure configuration (EV charger severity 1.0, grid-service limit reduced to 95\% of the import limit, identical in all three regime legs; A/B/C/D use the standard configuration). No injected failure produces a grid-level violation in any of the 150 runs, so detection and recovery are reported as empty rather than claimed.
     \item \textbf{CityLearn version}: all reported results were produced under CityLearn v3.8.1 (pinned in \texttt{pyproject.toml}/\texttt{uv.lock}, enforced in CI; the v3.0.2 profile is retained as a gated CI job). A 62-cell paired audit across four controllers, scenarios A--E, seeds 42/7/2023 and the LMP, null-ablation, P2P and RL legs found a maximum relative cost difference of $1.58 \times 10^{-5}$\% between the two versions, with identical EV-completion and failure histories, so the version move does not move the deterministic results beyond that bound. An earlier measurement that reported a +4.21\% cost shift between the versions was taken with an unpatched adapter (the 3.8.1 schema-validation changes were not yet handled) and is retired: it was an adapter artefact, not a CityLearn effect, and no number in this paper derives from it.
 \end{enumerate}

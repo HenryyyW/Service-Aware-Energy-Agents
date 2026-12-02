@@ -1,0 +1,193 @@
+{
+  "generated": "2026-12-02T09:31:14.744523+00:00",
+  "repo_commit": "da2bb7bad4e5be1039b329b3e317224859b1ddd1",
+  "repo_root": "/tmp/opencode/weather-probe",
+  "invocation": {
+    "scenario": "configs/scenario_a.yaml",
+    "controller": "rule_based",
+    "seed": 42,
+    "max_steps": 168,
+    "regime": "pool_tou",
+    "weather_file_default": "weather.csv (CityLearn dataset)",
+    "weather_file_probe": "data/weather_files/singapore.csv",
+    "probe_weather_is_synthetic": true
+  },
+  "arms": {
+    "default": {
+      "run_dir": "/home/user/OpenBot/Shared/stage4_verify/weather_probe/default/scenario_a/scenario_a_rule_based_42_weather_default",
+      "manifest": {
+        "git_commit": "da2bb7bad4e5be1039b329b3e317224859b1ddd1",
+        "git_dirty": false,
+        "scenario_config_sha256": "1462bd6b97b52456fa7ee0e7f4b899ef3f95dd205e3ebec1962acb85280980c4",
+        "timestep_minutes": 15,
+        "effective_timestep_minutes": 60,
+        "history_steps": 168,
+        "python": "3.11.17",
+        "packages": {
+          "citylearn": "3.8.1",
+          "pandapower": "3.5.6",
+          "numpy": "2.4.6",
+          "pandas": "2.3.3"
+        }
+      },
+      "weather": {
+        "first_step_outdoor_dry_bulb_temperature_c": {
+          "building_0": 20.100000381469727,
+          "building_1": 20.100000381469727,
+          "building_2": 20.100000381469727,
+          "building_3": 20.100000381469727,
+          "building_4": 20.100000381469727
+        },
+        "first_step_mean_c": 20.100000381469727
+      },
+      "load": {
+        "community_non_shiftable_load_kw_step0": 4.665883344936368,
+        "community_non_shiftable_energy_kwh": 1168.3243993180522,
+        "community_net_consumption_kwh": 97.37062300831022,
+        "steps": 168,
+        "step_hours": 1.0
+      },
+      "kpis": {
+        "total_cost_usd": 177.4142116642228,
+        "grid_import_kwh_kpi_basis": 704.926120088398,
+        "grid_export_kwh_kpi_basis": 607.5554970800877,
+        "peak_demand_kw": 29.21070098876953,
+        "pv_generation_kwh": 1276.512939453125,
+        "total_grid_import_kwh_community_basis": 525.8517285110051,
+        "actual_total_bill_usd_community_basis": 177.4142116642228,
+        "ev_completion_rate": 0.02857142857142857
+      }
+    },
+    "probe": {
+      "run_dir": "/home/user/OpenBot/Shared/stage4_verify/weather_probe/probe/scenario_a/scenario_a_rule_based_42_weather_probe",
+      "manifest": {
+        "git_commit": "da2bb7bad4e5be1039b329b3e317224859b1ddd1",
+        "git_dirty": false,
+        "scenario_config_sha256": "88a3546c09cb498d2a677c715dc32bc5862e8feab67182a535901ac21b3df118",
+        "timestep_minutes": 15,
+        "effective_timestep_minutes": 60,
+        "history_steps": 168,
+        "python": "3.11.17",
+        "packages": {
+          "citylearn": "3.8.1",
+          "pandapower": "3.5.6",
+          "numpy": "2.4.6",
+          "pandas": "2.3.3"
+        }
+      },
+      "weather": {
+        "first_step_outdoor_dry_bulb_temperature_c": {
+          "building_0": 28.200000762939453,
+          "building_1": 28.200000762939453,
+          "building_2": 28.200000762939453,
+          "building_3": 28.200000762939453,
+          "building_4": 28.200000762939453
+        },
+        "first_step_mean_c": 28.200000762939453
+      },
+      "load": {
+        "community_non_shiftable_load_kw_step0": 4.665883344936368,
+        "community_non_shiftable_energy_kwh": 1168.3243993180522,
+        "community_net_consumption_kwh": 97.37062300831022,
+        "steps": 168,
+        "step_hours": 1.0
+      },
+      "kpis": {
+        "total_cost_usd": 177.4142116642228,
+        "grid_import_kwh_kpi_basis": 704.926120088398,
+        "grid_export_kwh_kpi_basis": 607.5554970800877,
+        "peak_demand_kw": 29.21070098876953,
+        "pv_generation_kwh": 1276.512939453125,
+        "total_grid_import_kwh_community_basis": 525.8517285110051,
+        "actual_total_bill_usd_community_basis": 177.4142116642228,
+        "ev_completion_rate": 0.02857142857142857
+      }
+    }
+  },
+  "comparison": {
+    "outdoor_dry_bulb_temperature_c": {
+      "default_first_step_mean": 20.100000381469727,
+      "probe_first_step_mean": 28.200000762939453,
+      "delta_c": 8.100000381469727
+    },
+    "community_non_shiftable_energy_kwh": {
+      "default": 1168.3243993180522,
+      "probe": 1168.3243993180522,
+      "delta": 0.0
+    },
+    "community_net_consumption_kwh": {
+      "default": 97.37062300831022,
+      "probe": 97.37062300831022,
+      "delta": 0.0
+    },
+    "grid_import_kwh_kpi_basis": {
+      "default": 704.926120088398,
+      "probe": 704.926120088398,
+      "delta": 0.0
+    },
+    "total_grid_import_kwh_community_basis": {
+      "default": 525.8517285110051,
+      "probe": 525.8517285110051,
+      "delta": 0.0
+    },
+    "total_cost_usd": {
+      "default": 177.4142116642228,
+      "probe": 177.4142116642228,
+      "delta": 0.0
+    },
+    "peak_demand_kw": {
+      "default": 29.21070098876953,
+      "probe": 29.21070098876953,
+      "delta": 0.0
+    }
+  },
+  "released_cell_cross_check": {
+    "checked": true,
+    "bundle": "/home/user/OpenBot/Shared/paper_artifacts_382",
+    "cell": "scenario_a_rule_based_42",
+    "bundle_row": {
+      "battery_throughput_kwh": 692.3648750558496,
+      "carbon_emissions_kg": 352.463060044199,
+      "comfort_violations": 0.0,
+      "controller": "rule_based",
+      "controller_fallback_reason": null,
+      "controller_fallback_steps": 0,
+      "cost_coverage": 1.0,
+      "ev_avg_soc_at_departure": 0.35040251910686493,
+      "ev_completion_rate": 0.02857142857142857,
+      "gini_coefficient": 0.5121340308854385,
+      "grid_export_kwh": 607.5554970800877,
+      "grid_import_kwh": 704.926120088398,
+      "line_violations": 0,
+      "member_cost_coverage": 1.0,
+      "members_interrupted_count": 0,
+      "nodal_power_balance_violations": 0,
+      "peak_demand_kw": 29.21070098876953,
+      "pf_convergence": 1.0,
+      "pv_curtailment_kwh": 0.0,
+      "pv_self_consumption_kwh": 668.9574584960938,
+      "run_id": "scenario_a_rule_based_42",
+      "runtime_seconds": 0.0,
+      "scenario": "scenario_a",
+      "seed": 42,
+      "status": "completed",
+      "total_cost": 177.4142116642228,
+      "voltage_violations": 0
+    },
+    "arm_values": {
+      "total_cost": 177.4142116642228,
+      "grid_import_kwh": 704.926120088398,
+      "grid_export_kwh": 607.5554970800877,
+      "peak_demand_kw": 29.21070098876953,
+      "ev_completion_rate": 0.02857142857142857
+    },
+    "identical": {
+      "total_cost": true,
+      "grid_import_kwh": true,
+      "grid_export_kwh": true,
+      "peak_demand_kw": true,
+      "ev_completion_rate": true
+    },
+    "all_identical": true
+  }
+}
