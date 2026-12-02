@@ -642,7 +642,7 @@ basis, not an accounting defect.
 \label{sec:lmp}
 
 250 runs under \texttt{lmp} pricing (5 controllers $\times$ 5 scenarios $\times$
-10 seeds, leg of record \texttt{paper\_}\allowbreak\texttt{artifacts\_381/}\allowbreak\texttt{matrix/lmp} with
+10 seeds, leg of record \texttt{paper\_}\allowbreak\texttt{artifacts\_382/}\allowbreak\texttt{matrix/lmp} with
 \texttt{lmp\_}-prefixed RL policies retrained under v3.8.1;
 settlement active in every scenario). The
 central finding is a \emph{price-awareness split}: only the two price-aware
@@ -1125,34 +1125,33 @@ which we state explicitly rather than present as environment
 variance.
 
 \textbf{Artifacts.} The CityLearn v3.8.1 legs of record live under
-\texttt{Shared/}\allowbreak\texttt{paper\_artifacts\_382/}
-(per-regime legs \texttt{pool\_tou}, \texttt{lmp},
-\texttt{p2p}; the \texttt{*\_d\_rerun} subsets; plus
-\texttt{ablation/}, \texttt{m2a/}, \texttt{m2b/},
-\texttt{rl\_policies\_381/} and the regenerated
-\texttt{analysis/}) --- summary tables, paired deltas with Holm correction,
-reproducibility rows and the f1/f2/f3 figures); the 3.0.2 bundle remains at
-\texttt{Shared/}\allowbreak\texttt{paper\_artifacts/} as the legacy record, and the LLM screen
-manifest and analyses (cell-level verdicts, epoch $\times$ arm medians, the
-30-pair repeat analysis) live under
-\texttt{Shared/}\allowbreak\texttt{saea-381-}\allowbreak\texttt{fullepisode-}\allowbreak\texttt{storage/screen/}. Raw run directories
-ship as checksummed release artifacts with INDEX.json and SHA256SUMS;
-the M2b per-cell list, the reference cells and the Table 7 audit trail are
-version-controlled next to this paper's sources under \texttt{docs/}
-(the per-cell paths are recorded in each cell's manifest; the retired v3.0.2
-provenance is retained as the \texttt{*\_legacy\_3.0.2} files under
-\texttt{docs/}), and the LLM-screen analysis reports
-(\texttt{docs/screen\_analysis\_381/}: the final screen report, the per-arm
-summary, the 30-pair repeat analysis and the M2b epoch summary) are archived
-in the repository as well; the Scenario-C grid-exchange numbers quoted in
-Section~4 are re-derived from the 3.8.1 bundle by
+\texttt{Shared/}\allowbreak\texttt{paper\_artifacts\_382/}: the three
+per-regime legs \texttt{pool\_tou}, \texttt{lmp} and \texttt{p2p} (250
+cells each), the three \texttt{*\_d\_rerun} audit subsets, the
+\texttt{release\_aggregate/} completion record and the
+\texttt{rl\_policies\_382/} policy set (the ten policy files are
+byte-identical to the 381 policies; the RL policy is already trained on the
+1-hour observation clock, so the time-base repair does not invalidate it).
+The legacy 3.0.2 bundle remains at
+\texttt{Shared/}\allowbreak\texttt{paper\_artifacts/}. The ablation,
+LLM-screen (M2a/M2b) and analysis outputs remain in the 381-era bundle and
+screen storage
+(\texttt{Shared/}\allowbreak\texttt{saea-381-}\allowbreak\texttt{fullepisode-}\allowbreak\texttt{storage/screen/}),
+because the screen legs predate the time-base repair and were not re-run
+(Section~\ref{sec:limitations}). Raw run directories ship as checksummed
+release artifacts with INDEX.json and SHA256SUMS; the M2b per-cell list,
+the reference cells and the Table 7 audit trail are version-controlled
+next to this paper's sources under \texttt{docs/} (the per-cell paths are
+recorded in each cell's manifest; the retired v3.0.2 provenance is retained
+as the \texttt{*\_legacy\_3.0.2} files under \texttt{docs/}), and the
+LLM-screen analysis reports (\texttt{docs/screen\_analysis\_381/}) are
+archived in the repository as well; the Scenario-C grid-exchange numbers
+quoted in Section~4 are re-derived from the 3.8.1 bundle by
 \texttt{docs/scenario\_c\_grid\_exchange.py}, which reports both accounting
-bases (whole-building and post-settlement community) per controller and per
-leg rather than carrying hand-entered ranges;
-scenario configs, the benchmark matrix definition, and the analysis scripts
+bases per controller and per leg rather than carrying hand-entered ranges;
+scenario configs, the benchmark matrix definition and the analysis scripts
 are version-controlled alongside this paper's sources. Install and run
-instructions (dependencies, one-command smoke run, full-matrix
-orchestration) are maintained in the repository's \texttt{README} and
+instructions are maintained in the repository's \texttt{README} and
 \texttt{experiments/}\allowbreak\texttt{BENCHMARK\_MATRIX.md}.
 
 \section{Discussion and Limitations}
@@ -1171,6 +1170,21 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     \item \textbf{Controller scope}: RL is evaluated per regime with the regime-matching policy; LMP policies are trained separately.
     \item \textbf{LLM proposer}: the screens use a single hosted model (\texttt{poolside/laguna-xs-2.1} on NVIDIA NIM) at temperature 0 on a 24-step horizon; the model and provider are named under the user's approved disclosure and manifests retain full provenance. The M2a null and the M2b results are specific to this model--prompt--horizon combination. The proposer is \emph{not} bit-reproducible end-to-end even at temperature 0 with a fixed seed: identical prompts return byte-identical output (5/5 probe calls), yet the same cell run twice can diverge at a single step (one same-version, same-seed pair differed at exactly step 20 of 24). Clean repeats of one M2a cell cost 65.60/65.63/65.63/85.23 USD ($\approx 30\%$ spread) and the verified arm reached $4.2\times$ once, so every LLM-arm cost is reported as median [min, max] with $n$, the paired repeat design covers 30 base/repeat pairs (cost-ratio median 1.0002 [0.2372, 4.7868]), and no LLM-arm cost claim rests on a single run.
     \item \textbf{Horizon and seeds}: 24-step (one-day) horizons and 3-seed pilots; the pre-registered significance criterion is reserved for the full-length run.
+    \item \textbf{Screen legs predate the time-base repair}: the M2a/M2b
+    screen cells were produced before the two time-base repairs and were not
+    re-run --- all 179 M2a and 60 M2b manifests record
+    \texttt{timestep\_minutes=15} with no \texttt{effective\_timestep\_minutes}
+    field, at commits \texttt{9f413f3e}/\texttt{30efd45}, while the released
+    matrix legs record a 60-minute effective step at \texttt{7c2d4a0}. The
+    pre-repair integration factor is 0.25 h: on the reference cell (scenario
+    A, \texttt{multi\_agent}, seed 123) the recorded day-1 PV is 45.52 kWh
+    where the corrected basis gives 182.09 kWh, so the energy-priced part of
+    every screen bill is understated 4-fold (peak kW is unaffected); 23 of
+    that cell's 24 applied-action rows also differ from the repaired
+    matrix, i.e.\ the screen predates the agent-clock repair as well. The
+    screen's \emph{comparisons} are unaffected, since every screen arm and
+    its reference share that basis, but the absolute screen costs are not
+    comparable with the matrix costs.
     \item \textbf{Endpoint degradation}: the NIM free tier rate-limits the upstream provider (HTTP 429, no Retry-After). A first parallel screen attempt was contaminated by it: 43 M2a cells, 663 backend errors in total, 8--20 of 24 fallback steps per cell; those per-cell artifacts are shipped in the quarantine directory (\texttt{paper\_artifacts\_381/m2a\_contaminated\_429/}, one subdirectory per scenario) and are re-run under a serial, paced runner. The serial runner's own contamination gate then quarantined a further 21 cells (1--2 fallback steps each, one backend error each), which are likewise shipped and excluded from every statistic. On the final serial run one M2a cell (scenario\_d $\times$ llm\_agent $\times$ seed 123) exhausted two attempts and is quarantined; all 60 M2b cells carry zero backend errors. Fallback steps caused by a 429 are contamination, not proposer behaviour; the spread quoted in the previous item is the proposer's own nondeterminism, not the rate limit.
     \item \textbf{Gini measurement gap}: the fairness coefficient does not reflect settlement redistribution; inequality claims are deferred until a settlement-aware metric exists.
     \item \textbf{Synthetic weather file (authoring acceptance)}: the weather
