@@ -81,7 +81,8 @@ A/C/D/E and MPC in B --- a reversal of the pre-repair record, whose
 cost-minimality belonged to the centralized heuristic --- with an explicit
 service split (MPC completes $0.997$ of
 EV departure requirements in scenario A against multi-agent's $0.420$; in
-scenario B no controller exceeds $0.19$, so B's row measures cost under a
+scenario B the best per-arm mean completion is $0.193$, attained by
+multi-agent, so B's row measures cost under a
 service ceiling rather than service) that we report rather than
 resolve. Only price-aware
 controllers (MPC, RL) change dispatch when the pricing regime changes; a
@@ -468,7 +469,7 @@ and the scorer are released with the paper's artifacts.
 \subsection{Cost, Peak and Service}
 \label{sec:costpeak}
 
-Figure~\ref{fig:f1} shows KPI bars; per-arm cost is a distribution (median [min, max], $n{=}10$ seeds) and the paired deltas of Table~\ref{tab:deltas} carry the mean $\pm$ 95\% CI half-width with Holm correction. The cost-versus-service Pareto front (Figure~\ref{fig:f3}) places \agent{rule\_based} at the cost-minimal end in scenarios A/C/D/E and \agent{mpc} at the cost-minimal end in scenario B, while \agent{mpc} is service-maximal in A/C/D/E (EV completion $0.997$ in A); in scenario B no controller exceeds $0.19$ completion. On the re-run legs the earlier ``\agent{multi\_agent} is cost-minimal in every scenario'' claim does not hold: its paired cost delta vs.\ \agent{rule\_based} is positive in all five scenarios ($+105.60$ to $+139.98$ USD, all $p_{\mathrm{Holm}} < 0.0001$), a reversal of the pre-repair record whose root cause (the accounting-layer repair moving the heuristic arms' demand-charge-dominated bills) is documented below.
+Figure~\ref{fig:f1} shows KPI bars; per-arm cost is a distribution (median [min, max], $n{=}10$ seeds) and the paired deltas of Table~\ref{tab:deltas} carry the mean $\pm$ 95\% CI half-width with Holm correction. The cost-versus-service Pareto front (Figure~\ref{fig:f3}) places \agent{rule\_based} at the cost-minimal end in scenarios A/C/D/E and \agent{mpc} at the cost-minimal end in scenario B, while \agent{mpc} is service-maximal in A/C/D/E (EV completion $0.997$ in A); in scenario B the best per-arm mean completion is $0.193$, attained by multi-agent. On the re-run legs the earlier ``\agent{multi\_agent} is cost-minimal in every scenario'' claim does not hold: its paired cost delta vs.\ \agent{rule\_based} is positive in all five scenarios ($+105.60$ to $+139.98$ USD, all $p_{\mathrm{Holm}} < 0.0001$), a reversal of the pre-repair record whose root cause (the accounting-layer repair moving the heuristic arms' demand-charge-dominated bills) is documented below.
 
 \textbf{Cost is reported at achieved service, and sub-threshold service is
 marked infeasible.} The controllers do not share an objective or a service
@@ -1048,9 +1049,10 @@ min $=$ max $= 0.0$ across every scenario-controller cell. That is a
 data-availability result, not comfort satisfaction: the paper makes no comfort
 claim, and any future comfort statement requires a dataset with real indoor
 temperature or a building thermal model. EV service, by contrast, is fully
-reported: in scenario A \agent{multi\_agent} completes $0.703$ of departure
-requirements against \agent{rule\_based}'s $0.309$ and \agent{mpc}'s $0.997$
-(Table~\ref{tab:d-kpis}); in scenario B no controller exceeds $0.39$.
+reported: in scenario A \agent{multi\_agent} completes $0.420$ of departure
+requirements against \agent{rule\_based}'s $0.151$ and \agent{mpc}'s $0.997$
+(Table~\ref{tab:d-kpis}); in scenario B the best per-arm mean completion is
+$0.193$, attained by multi-agent.
 
 \textbf{Failure-injection results (scenario E).} Across all 150 scenario-E runs
 (3 regimes $\times$ 5 controllers $\times$ 10 seeds) the injected failures ---
@@ -1114,7 +1116,10 @@ reproduces the recorded KPIs byte-for-byte (probe cell: scenario E $\times$ MPC
 $\times$ seed 42 under CityLearn v3.8.1,
 cost 426.3486692551061878 USD, peak 54.9823656082153320 kW, EV completion 1.0,
 zero grid violations; the release gates verify the re-run legs
-artifact-for-artifact against the protected roots). (2) \emph{Config
+artifact-for-artifact against the protected roots, and their three reports
+(dispatch regimes, time base, source layer) are archived with their SHA-256
+digests under \texttt{Shared/paper\_artifacts\_382\_gate\_evidence/}). (2)
+\emph{Config
 distinctness}: each scenario has a distinct \texttt{scenario\_config\_sha256}
 per seed. (3) \emph{CI tightening}: moving from 5 to 10 seeds shrinks the
 median 95\% CI half-width by a factor of
