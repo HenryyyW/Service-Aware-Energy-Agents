@@ -306,6 +306,30 @@ jobs:
             --overfull-pt 20 \
             --report ../reports/paper_build.json
 
+      # The runner's system python has no project dependencies (this job only
+      # installs TinyTeX), so the figure-annotation gate brings its own PDF
+      # text-extraction dependency. pypdf is tooling-only: it is NOT a
+      # runtime dependency of the package (kept out of pyproject.toml on
+      # purpose so the production image does not ship it).
+      - name: Install pypdf (figure-annotation gate dependency)
+        run: pip install "pypdf>=4"
+
+      - name: Check figure annotations against the cost-basis statement
+        run: |
+          python ../scripts/check_figure_annotations.py \
+            --figures-dir figures \
+            --tex arxiv_main.tex \
+            --report ../reports/figure_annotations.json
+
+      - name: Upload figure annotation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: figure-annotation-report
+          path: reports/figure_annotations.json
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload paper build report
         if: always()
         uses: actions/upload-artifact@v4

@@ -1,0 +1,150 @@
+name: Bundle gates (paper artifacts)
+
+# Gates that need the paper run bundle (~3.5 GB), which lives outside the
+# repository and cannot enter a normal CI job. On a runner without the
+# bundle both scripts skip with exit 0 (see scripts/check_dispatch_regimes.py
+# and scripts/check_timebase.py), so this workflow is green-but-silent on
+# GitHub; the meaningful run happens on a machine that has the bundle
+# (dispatch it there, or point BUNDLE_PATH at a mounted copy).
+#
+# This workflow is explicitly manual/scheduled: the default PR path (ci.yml)
+# stays cheap and must not download gigabytes.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_path:
+        description: "Path to the paper run bundle (paper_artifacts_381)"
+        required: false
+        default: ""
+  schedule:
+    # Weekly, Monday 05:00 UTC — cheap no-op on runners without the bundle.
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+env:
+  # Where the bundle lives on a machine that has it mounted/checked out.
+  # Override with a repository variable or secret when wiring a runner.
+  BUNDLE_PATH: ${{ vars.SAEA_PAPER_BUNDLE_PATH || '/home/user/OpenBot/Shared/paper_artifacts_381' }}
+
+jobs:
+  dispatch-regimes:
+    name: Dispatch-vs-regime verifier
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.17"
+
+      - name: Verify dispatch-vs-regime pattern
+        run: |
+          python scripts/check_dispatch_regimes.py \
+            --bundle "${{ env.BUNDLE_PATH }}" \
+            --report reports/dispatch_regimes.json
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dispatch-regimes-report
+          path: reports/dispatch_regimes.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  timebase-artifacts:
+    name: Time base (artifact checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.17"
+
+      # The source-layer time-base check runs everywhere (stdlib only) and
+      # is the part that must never regress; the artifact checks need the
+      # bundle and skip green without it.
+      - name: Time-base source check (always runs)
+        run: |
+          python scripts/check_timebase.py
+
+      - name: Time-base artifact check (needs the bundle)
+        run: |
+          LEG=matrix/pool_tou
+          FIRST_RUN=$(ls "$LEG/scenario_a" 2>/dev/null | head -1 || true)
+          if [ -z "$FIRST_RUN" ]; then
+            echo "[timebase] bundle not present on this runner — artifact checks skipped"
+            exit 0
+          fi
+          python scripts/check_timebase.py \
+            --skip-source-check \
+            --run-dir "$LEG/scenario_a/$FIRST_RUN" \
+            --report reports/timebase.json
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: timebase-report
+          path: reports/timebase.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release-completeness:
+    name: Release completeness (merge_leg_status)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        phase: [pooltou, lmp, p2p]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.17"
+
+      # Asserts, per phase, that BOTH required subsets (main + d_audit)
+      # carry a valid completed receipt at the canonical location —
+      # scripts/merge_leg_status.py reports phase_complete only then.
+      # Skip-by-default: the approval root and the 382 plan file live on
+      # the machine that ran the protected release; on a runner without
+      # them this job exits 0 with a clear skip message.
+      - name: Assert phase_complete for both subsets
+        env:
+          APPROVAL_ROOT: /home/user/.saea-approvals
+          PLAN_FILE: /home/user/.saea-approvals/timebase_382_2026-12-01/run_plan.json
+          REVIEWED_COMMIT: 9672d8915dbca893981e3049e423213032562ffb
+        run: |
+          if [ ! -f "$PLAN_FILE" ]; then
+            echo "[completeness] plan file not found: $PLAN_FILE — skipping (forks and fresh clones stay green)"
+            exit 0
+          fi
+          phase_root="$APPROVAL_ROOT/primary/${{ matrix.phase }}"
+          if [ ! -d "$phase_root" ]; then
+            echo "[completeness] phase root not found: $phase_root — skipping"
+            exit 0
+          fi
+          out="$RUNNER_TEMP/merge-status-${{ matrix.phase }}"
+          python scripts/merge_leg_status.py \
+            --plan primary \
+            --phase "${{ matrix.phase }}" \
+            --subset-root "main=$phase_root/main" \
+            --subset-root "d_audit=$phase_root/d_audit" \
+            --plan-file "$PLAN_FILE" \
+            --reviewed-commit "$REVIEWED_COMMIT" \
+            --output-dir "$out"
+          python - "$out/merge_status.json" <<'EOF'
+          import json, sys
+          status = json.load(open(sys.argv[1]))
+          if not status.get("phase_complete"):
+              print(f"[completeness] FAIL: phase_complete is false for {sys.argv[1]}", json.dumps(status.get("subsets", {}), indent=2))
+              sys.exit(1)
+          print(f"[completeness] OK: phase_complete=true")
+          EOF
