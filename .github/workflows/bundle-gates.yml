@@ -108,10 +108,10 @@ jobs:
             echo "[timebase] no bundle path configured — artifact checks skipped"
             exit 0
           fi
-          LEG=matrix/pooltou
+          LEG="$BUNDLE_PATH/matrix/pool_tou"
           FIRST_RUN=$(ls "$LEG/scenario_a" 2>/dev/null | head -1 || true)
           if [ -z "$FIRST_RUN" ]; then
-            echo "[timebase] bundle not present at $BUNDLE_PATH — artifact checks skipped"
+            echo "[timebase] artifact checks skipped: no scenario_a run directories found under $LEG (does the assembled bundle use this leg name?)"
             exit 0
           fi
           python scripts/check_timebase.py \
