@@ -2,32 +2,56 @@ name: Bundle gates (paper artifacts)
 
 # Gates that need the paper run bundle (~3.5 GB), which lives outside the
 # repository and cannot enter a normal CI job. On a runner without the
-# bundle both scripts skip with exit 0 (see scripts/check_dispatch_regimes.py
-# and scripts/check_timebase.py), so this workflow is green-but-silent on
-# GitHub; the meaningful run happens on a machine that has the bundle
-# (dispatch it there, or point BUNDLE_PATH at a mounted copy).
+# bundle the scripts skip with exit 0 (see
+# scripts/check_dispatch_regimes.py and scripts/check_timebase.py), so this
+# workflow is green-but-silent on GitHub; the meaningful run happens on a
+# machine that has the bundle (dispatch it there, or point the paths at a
+# mounted copy).
 #
 # This workflow is explicitly manual/scheduled: the default PR path (ci.yml)
 # stays cheap and must not download gigabytes.
+#
+# RELEASE IDENTITY: every bundle is bound to one reviewed commit and one
+# plan file. Provide them per dispatch (inputs) or as repository variables
+# (vars.SAEA_*). The scheduled run only asserts completeness when BOTH
+# identity variables are set — it never asserts a superseded release
+# identity by falling back to stale defaults.
 
 on:
   workflow_dispatch:
     inputs:
       bundle_path:
-        description: "Path to the paper run bundle (paper_artifacts_381)"
+        description: "Path to the paper run bundle (paper_artifacts_38x)"
+        required: false
+        default: ""
+      plan_file:
+        description: "Release plan file (run_plan.json) binding this bundle"
+        required: false
+        default: ""
+      reviewed_commit:
+        description: "Reviewed commit the bundle was produced at (full 40-hex)"
+        required: false
+        default: ""
+      approval_root:
+        description: "Approval root holding the protected release outputs"
         required: false
         default: ""
   schedule:
-    # Weekly, Monday 05:00 UTC — cheap no-op on runners without the bundle.
+    # Weekly, Monday 05:00 UTC — cheap no-op on runners without the bundle
+    # or without a promoted release identity.
     - cron: "0 5 * * 1"
 
 permissions:
   contents: read
 
 env:
-  # Where the bundle lives on a machine that has it mounted/checked out.
-  # Override with a repository variable or secret when wiring a runner.
-  BUNDLE_PATH: ${{ vars.SAEA_PAPER_BUNDLE_PATH || '/home/user/OpenBot/Shared/paper_artifacts_381' }}
+  # Resolution order per identity value: workflow_dispatch input ->
+  # repository variable -> empty (the consuming job skips rather than
+  # asserting a superseded identity).
+  BUNDLE_PATH: ${{ inputs.bundle_path || vars.SAEA_PAPER_BUNDLE_PATH || '' }}
+  PLAN_FILE: ${{ inputs.plan_file || vars.SAEA_PLAN_FILE || '' }}
+  REVIEWED_COMMIT: ${{ inputs.reviewed_commit || vars.SAEA_REVIEWED_COMMIT || '' }}
+  APPROVAL_ROOT: ${{ inputs.approval_root || vars.SAEA_APPROVAL_ROOT || '/home/user/.saea-approvals' }}
 
 jobs:
   dispatch-regimes:
@@ -43,8 +67,12 @@ jobs:
 
       - name: Verify dispatch-vs-regime pattern
         run: |
+          if [ -z "$BUNDLE_PATH" ]; then
+            echo "[dispatch-regimes] no bundle path configured (dispatch with the bundle_path input or set vars.SAEA_PAPER_BUNDLE_PATH) — skipping"
+            exit 0
+          fi
           python scripts/check_dispatch_regimes.py \
-            --bundle "${{ env.BUNDLE_PATH }}" \
+            --bundle "$BUNDLE_PATH" \
             --report reports/dispatch_regimes.json
 
       - name: Upload report
@@ -76,10 +104,14 @@ jobs:
 
       - name: Time-base artifact check (needs the bundle)
         run: |
-          LEG=matrix/pool_tou
+          if [ -z "$BUNDLE_PATH" ]; then
+            echo "[timebase] no bundle path configured — artifact checks skipped"
+            exit 0
+          fi
+          LEG=matrix/pooltou
           FIRST_RUN=$(ls "$LEG/scenario_a" 2>/dev/null | head -1 || true)
           if [ -z "$FIRST_RUN" ]; then
-            echo "[timebase] bundle not present on this runner — artifact checks skipped"
+            echo "[timebase] bundle not present at $BUNDLE_PATH — artifact checks skipped"
             exit 0
           fi
           python scripts/check_timebase.py \
@@ -111,40 +143,70 @@ jobs:
           python-version: "3.11.17"
 
       # Asserts, per phase, that BOTH required subsets (main + d_audit)
-      # carry a valid completed receipt at the canonical location —
+      # carry a valid completed receipt at the canonical invocation root —
       # scripts/merge_leg_status.py reports phase_complete only then.
-      # Skip-by-default: the approval root and the 382 plan file live on
-      # the machine that ran the protected release; on a runner without
-      # them this job exits 0 with a clear skip message.
+      #
+      # Skip-by-default: the approval root and the release plan file live
+      # on the machine that ran the protected release; on a runner without
+      # them this job exits 0 with a clear skip message. The scheduled run
+      # additionally requires a PROMOTED identity (both repository
+      # variables set) so it can never assert a superseded revision.
       - name: Assert phase_complete for both subsets
         env:
-          APPROVAL_ROOT: /home/user/.saea-approvals
-          PLAN_FILE: /home/user/.saea-approvals/timebase_382_2026-12-01/run_plan.json
-          REVIEWED_COMMIT: 9672d8915dbca893981e3049e423213032562ffb
+          PHASE: ${{ matrix.phase }}
         run: |
-          if [ ! -f "$PLAN_FILE" ]; then
-            echo "[completeness] plan file not found: $PLAN_FILE — skipping (forks and fresh clones stay green)"
+          if [ -z "$PLAN_FILE" ] || [ -z "$REVIEWED_COMMIT" ]; then
+            echo "[completeness] release identity not configured (set vars.SAEA_PLAN_FILE and vars.SAEA_REVIEWED_COMMIT, or dispatch with the plan_file/reviewed_commit inputs) — skipping"
             exit 0
           fi
-          phase_root="$APPROVAL_ROOT/primary/${{ matrix.phase }}"
+          if [ "${GITHUB_EVENT_NAME:-}" = "schedule" ]; then
+            if [ -z "${{ vars.SAEA_PLAN_FILE }}" ] || [ -z "${{ vars.SAEA_REVIEWED_COMMIT }}" ]; then
+              echo "[completeness] scheduled run without a promoted release identity — skipping (stale identity would assert a superseded revision)"
+              exit 0
+            fi
+          fi
+          if [ ! -f "$PLAN_FILE" ]; then
+            echo "[completeness] plan file not found: $PLAN_FILE — skipping"
+            exit 0
+          fi
+          phase_root="$APPROVAL_ROOT/primary/$PHASE"
           if [ ! -d "$phase_root" ]; then
             echo "[completeness] phase root not found: $phase_root — skipping"
             exit 0
           fi
-          out="$RUNNER_TEMP/merge-status-${{ matrix.phase }}"
+          commit7="${REVIEWED_COMMIT:0:7}"
+          # The canonical invocation root is the baxis_rerun_* directory
+          # named after THIS reviewed commit. After a re-run a phase root
+          # holds one invocation per revision; anything other than exactly
+          # one match is ambiguous and fails loudly instead of guessing.
+          main_inv=$(find "$phase_root/main" -maxdepth 1 -type d \
+            -name "baxis_rerun_*_${commit7}_*" 2>/dev/null)
+          audit_inv=$(find "$phase_root/d_audit" -maxdepth 1 -type d \
+            -name "baxis_rerun_*_${commit7}_*" 2>/dev/null)
+          main_count=$(printf '%s' "$main_inv" | grep -c . || true)
+          audit_count=$(printf '%s' "$audit_inv" | grep -c . || true)
+          if [ "$main_count" != "1" ] || [ "$audit_count" != "1" ]; then
+            echo "[completeness] FAIL: cannot resolve the canonical invocation root for commit $commit7 under $phase_root (main: $main_count candidate(s), d_audit: $audit_count candidate(s))"
+            exit 1
+          fi
+          out="$RUNNER_TEMP/merge-status-$PHASE"
           python scripts/merge_leg_status.py \
             --plan primary \
-            --phase "${{ matrix.phase }}" \
-            --subset-root "main=$phase_root/main" \
-            --subset-root "d_audit=$phase_root/d_audit" \
+            --phase "$PHASE" \
+            --subset-root "main=$main_inv" \
+            --subset-root "d_audit=$audit_inv" \
             --plan-file "$PLAN_FILE" \
             --reviewed-commit "$REVIEWED_COMMIT" \
+            --experiment-module experiments.run_experiment \
             --output-dir "$out"
           python - "$out/merge_status.json" <<'EOF'
           import json, sys
           status = json.load(open(sys.argv[1]))
           if not status.get("phase_complete"):
-              print(f"[completeness] FAIL: phase_complete is false for {sys.argv[1]}", json.dumps(status.get("subsets", {}), indent=2))
+              print(
+                  "[completeness] FAIL: phase_complete is false:",
+                  json.dumps(status.get("subsets", {}), indent=2),
+              )
               sys.exit(1)
-          print(f"[completeness] OK: phase_complete=true")
+          print("[completeness] OK: phase_complete=true")
           EOF
