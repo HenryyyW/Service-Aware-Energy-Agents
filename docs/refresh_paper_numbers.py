@@ -596,14 +596,46 @@ def build_quantities(b: Bundle) -> List[Q]:
                    "the cost comparison is framed as interval overlap, never as a ranking")
 
     # -- service split: MPC vs multi_agent EV completion --------------------
+    # The scenario-B ceiling is the LARGEST per-arm mean completion rate, so
+    # the paper states which arm attains it and at what value.  A "no
+    # controller exceeds X" phrasing is unsafe here: X has to be an upper
+    # bound on the arm mean, and rounding that mean to 2 dp (0.1927 -> 0.19)
+    # produced a claim that was false as written.
     ev_a = {c: central(b.kpi("pool_tou", "scenario_a", c, "ev_completion_rate")) for c in CONTROLLERS}
     ev_b = {c: central(b.kpi("pool_tou", "scenario_b", c, "ev_completion_rate")) for c in CONTROLLERS}
+    b_max_controller = max(ev_b, key=lambda c: ev_b[c])
+    b_max = ev_b[b_max_controller]
+    b_max_label = {
+        "rule_based": "rule-based",
+        "multi_agent": "multi-agent",
+        "centralized": "centralized",
+        "mpc": "MPC",
+        "rl": "RL",
+    }[b_max_controller]
+    b_ceiling_literal = (
+        f"the best per-arm mean completion is ${f(b_max, 3)}$, attained by {b_max_label}"
+    )
     add("abstract.ev_split", "REGEN",
         {"mpc_A": f(ev_a["mpc"], 3), "ma_A": f(ev_a["multi_agent"], 3),
-         "B_max": f(max(ev_b.values()), 2)},
+         "B_max": f(b_max, 3), "B_max_controller": b_max_controller},
         [f"MPC completes ${f(ev_a['mpc'], 3)}$ of", f"multi-agent's ${f(ev_a['multi_agent'], 3)}$",
-         f"no controller exceeds ${f(max(ev_b.values()), 2)}$"],
-        line_re=r"explicit service split|service ceiling", source="matrix/pool_tou ev_completion_rate")
+         b_ceiling_literal],
+        line_re=r"service split \(MPC completes", source="matrix/pool_tou ev_completion_rate")
+    add("results.ev_split", "REGEN",
+        {"mpc_A": f(ev_a["mpc"], 3), "B_max": f(b_max, 3), "B_max_controller": b_max_controller},
+        [f"EV completion ${f(ev_a['mpc'], 3)}$ in A", b_ceiling_literal],
+        line_re=r"cost-versus-service Pareto front",
+        source="matrix/pool_tou ev_completion_rate")
+    add("limitations.service_split", "REGEN",
+        {"ma_A": f(ev_a["multi_agent"], 3), "rb_A": f(ev_a["rule_based"], 3),
+         "mpc_A": f(ev_a["mpc"], 3), "B_max": f(b_max, 3),
+         "B_max_controller": b_max_controller},
+        [f"completes ${f(ev_a['multi_agent'], 3)}$ of departure",
+         f"\\agent{{{ctrl_tex('rule_based')}}}'s ${f(ev_a['rule_based'], 3)}$",
+         f"\\agent{{{ctrl_tex('mpc')}}}'s ${f(ev_a['mpc'], 3)}$",
+         b_ceiling_literal],
+        line_re=r"EV service, by contrast, is fully",
+        source="matrix/pool_tou ev_completion_rate, scenario A per-arm means and the scenario B ceiling")
 
     # -- RL is the most expensive controller --------------------------------
     rl_costs = [central_arm(b.kpi("pool_tou", sc, "rl", "total_cost")) for sc in SCENARIOS]
