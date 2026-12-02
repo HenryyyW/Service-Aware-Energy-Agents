@@ -108,15 +108,25 @@ jobs:
             echo "[timebase] no bundle path configured — artifact checks skipped"
             exit 0
           fi
-          LEG="$BUNDLE_PATH/matrix/pool_tou"
-          FIRST_RUN=$(ls "$LEG/scenario_a" 2>/dev/null | head -1 || true)
-          if [ -z "$FIRST_RUN" ]; then
-            echo "[timebase] artifact checks skipped: no scenario_a run directories found under $LEG (does the assembled bundle use this leg name?)"
+          # Full sweep: every run directory of every leg (3 legs x 250 runs
+          # on the paper bundle, ~1 minute), so the artifact layer is as
+          # strong as the always-on source layer.
+          runs_args=""
+          for leg in pool_tou lmp p2p; do
+            for run_dir in "$BUNDLE_PATH/matrix/$leg"/scenario_*/scenario_*; do
+              [ -d "$run_dir" ] || continue
+              runs_args="$runs_args --run-dir $run_dir"
+            done
+          done
+          run_count=$(printf '%s' "$runs_args" | grep -o -- '--run-dir' | wc -l)
+          if [ "$run_count" -eq 0 ]; then
+            echo "[timebase] artifact checks skipped: no run directories found under $BUNDLE_PATH/matrix/{pool_tou,lmp,p2p} (does the assembled bundle use these leg names?)"
             exit 0
           fi
+          echo "[timebase] artifact sweep: $run_count run directory(ies)"
           python scripts/check_timebase.py \
             --skip-source-check \
-            --run-dir "$LEG/scenario_a/$FIRST_RUN" \
+            $runs_args \
             --report reports/timebase.json
 
       - name: Upload report
