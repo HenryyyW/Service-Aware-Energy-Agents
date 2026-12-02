@@ -1,0 +1,1114 @@
+{
+ "bundle": "/home/user/OpenBot/Shared/paper_artifacts_381",
+ "revision": "HEAD",
+ "substitutions": [
+  {
+   "key": "table3.A.multi_agent",
+   "disposition": "REGEN",
+   "literal": "A & multi\\_agent & $+83.52 \\pm 11.57$ & $+6.57 \\pm 3.57$ & $< 0.0001$",
+   "tex_lines": [
+    517
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.A.centralized",
+   "disposition": "REGEN",
+   "literal": "A & centralized & $-16.14 \\pm 7.65$ & $-3.32 \\pm 2.43$ & $0.0010$",
+   "tex_lines": [
+    518
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.A.mpc",
+   "disposition": "REGEN",
+   "literal": "A & mpc & $+180.85 \\pm 19.11$ & $+28.23 \\pm 1.34$ & $< 0.0001$",
+   "tex_lines": [
+    519
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.A.rl",
+   "disposition": "REGEN",
+   "literal": "A & rl & $+204.71 \\pm 15.13$ & $+30.63 \\pm 2.49$ & $< 0.0001$",
+   "tex_lines": [
+    520
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.B.multi_agent",
+   "disposition": "REGEN",
+   "literal": "B & multi\\_agent & $+49.08 \\pm 3.03$ & $+1.60 \\pm 1.48$ & $< 0.0001$",
+   "tex_lines": [
+    521
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.B.centralized",
+   "disposition": "REGEN",
+   "literal": "B & centralized & $-22.13 \\pm 0.97$ & $-1.91 \\pm 1.00$ & $< 0.0001$",
+   "tex_lines": [
+    522
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.B.mpc",
+   "disposition": "REGEN",
+   "literal": "B & mpc & $-36.41 \\pm 2.32$ & $-15.95 \\pm 1.00$ & $< 0.0001$",
+   "tex_lines": [
+    523
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.B.rl",
+   "disposition": "REGEN",
+   "literal": "B & rl & $+83.68 \\pm 16.88$ & $+10.83 \\pm 6.13$ & $< 0.0001$",
+   "tex_lines": [
+    524
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.C.multi_agent",
+   "disposition": "REGEN",
+   "literal": "C & multi\\_agent & $+100.01 \\pm 15.71$ & $+8.19 \\pm 3.42$ & $< 0.0001$",
+   "tex_lines": [
+    525
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.C.centralized",
+   "disposition": "REGEN",
+   "literal": "C & centralized & $-9.12 \\pm 9.26$ & $-3.79 \\pm 2.27$ & $0.0529$",
+   "tex_lines": [
+    526
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.C.mpc",
+   "disposition": "REGEN",
+   "literal": "C & mpc & $+196.08 \\pm 15.53$ & $+29.14 \\pm 0.76$ & $< 0.0001$",
+   "tex_lines": [
+    527
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.C.rl",
+   "disposition": "REGEN",
+   "literal": "C & rl & $+275.02 \\pm 10.84$ & $+49.23 \\pm 3.84$ & $< 0.0001$",
+   "tex_lines": [
+    528
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.D.multi_agent",
+   "disposition": "REGEN",
+   "literal": "D & multi\\_agent & $+83.52 \\pm 11.57$ & $+6.57 \\pm 3.57$ & $< 0.0001$",
+   "tex_lines": [
+    529
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.D.centralized",
+   "disposition": "REGEN",
+   "literal": "D & centralized & $-16.14 \\pm 7.65$ & $-3.32 \\pm 2.43$ & $0.0010$",
+   "tex_lines": [
+    530
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.D.mpc",
+   "disposition": "REGEN",
+   "literal": "D & mpc & $+180.85 \\pm 19.11$ & $+28.23 \\pm 1.34$ & $< 0.0001$",
+   "tex_lines": [
+    531
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.D.rl",
+   "disposition": "REGEN",
+   "literal": "D & rl & $+204.71 \\pm 15.13$ & $+30.63 \\pm 2.49$ & $< 0.0001$",
+   "tex_lines": [
+    532
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.E.multi_agent",
+   "disposition": "REGEN",
+   "literal": "E & multi\\_agent & $+86.11 \\pm 11.17$ & $+5.33 \\pm 3.03$ & $< 0.0001$",
+   "tex_lines": [
+    533
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.E.centralized",
+   "disposition": "REGEN",
+   "literal": "E & centralized & $-16.03 \\pm 7.65$ & $-3.32 \\pm 2.43$ & $0.0011$",
+   "tex_lines": [
+    534
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.E.mpc",
+   "disposition": "REGEN",
+   "literal": "E & mpc & $+180.88 \\pm 19.11$ & $+28.23 \\pm 1.34$ & $< 0.0001$",
+   "tex_lines": [
+    535
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table3.E.rl",
+   "disposition": "REGEN",
+   "literal": "E & rl & $+204.73 \\pm 15.13$ & $+30.50 \\pm 2.56$ & $< 0.0001$",
+   "tex_lines": [
+    536
+   ],
+   "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm"
+  },
+  {
+   "key": "table4.rule_based",
+   "disposition": "REGEN",
+   "literal": "rule\\_based & $191.96 \\pm 13.83$ & $26.75 \\pm 1.34$ & $0.309 \\pm 0.075$",
+   "tex_lines": [
+    549
+   ],
+   "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width"
+  },
+  {
+   "key": "table4.multi_agent",
+   "disposition": "REGEN",
+   "literal": "multi\\_agent & $275.48 \\pm 14.20$ & $33.32 \\pm 4.19$ & $0.703 \\pm 0.065$",
+   "tex_lines": [
+    550
+   ],
+   "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width"
+  },
+  {
+   "key": "table4.centralized",
+   "disposition": "REGEN",
+   "literal": "centralized & $175.83 \\pm 13.04$ & $23.43 \\pm 3.56$ & $0.326 \\pm 0.077$",
+   "tex_lines": [
+    551
+   ],
+   "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width"
+  },
+  {
+   "key": "table4.mpc",
+   "disposition": "REGEN",
+   "literal": "mpc & $372.82 \\pm 15.69$ & $54.98 \\pm 0.00$ & $0.997 \\pm 0.006$",
+   "tex_lines": [],
+   "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width"
+  },
+  {
+   "key": "table4.rl",
+   "disposition": "REGEN",
+   "literal": "rl & $396.67 \\pm 17.37$ & $57.38 \\pm 3.48$ & $0.714 \\pm 0.044$",
+   "tex_lines": [
+    553
+   ],
+   "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width"
+  },
+  {
+   "key": "table5.rule_based",
+   "disposition": "REGEN",
+   "literal": "rule\\_based & $191.96 \\pm 13.83$ & $183.42 \\pm 11.12$ & $-8.54$ & 0.309 & 0.309",
+   "tex_lines": [
+    687
+   ],
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
+  },
+  {
+   "key": "table5.multi_agent",
+   "disposition": "REGEN",
+   "literal": "multi\\_agent & $275.48 \\pm 14.20$ & $249.58 \\pm 12.00$ & $-25.91$ & 0.703 & 0.703",
+   "tex_lines": [
+    688
+   ],
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
+  },
+  {
+   "key": "table5.centralized",
+   "disposition": "REGEN",
+   "literal": "centralized & $175.83 \\pm 13.04$ & $165.15 \\pm 12.32$ & $-10.68$ & 0.326 & 0.326",
+   "tex_lines": [
+    689
+   ],
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
+  },
+  {
+   "key": "table5.mpc",
+   "disposition": "REGEN",
+   "literal": "mpc & $372.82 \\pm 15.69$ & $308.25 \\pm 1.68$ & $-64.57$ & 0.997 & 0.629",
+   "tex_lines": [
+    690
+   ],
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
+  },
+  {
+   "key": "table5.rl",
+   "disposition": "REGEN",
+   "literal": "rl & $396.67 \\pm 17.37$ & $221.39 \\pm 9.27$ & $-175.28$ & 0.714 & 0.251",
+   "tex_lines": [
+    691
+   ],
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
+  },
+  {
+   "key": "abstract.ma_delta_range",
+   "disposition": "REGEN",
+   "literal": "$+49.08$ to",
+   "tex_lines": [
+    77,
+    471
+   ],
+   "source": "matrix/pool_tou paired deltas, multi_agent"
+  },
+  {
+   "key": "abstract.ma_delta_range",
+   "disposition": "REGEN",
+   "literal": "+100.01$ USD, all",
+   "tex_lines": [
+    78,
+    471
+   ],
+   "source": "matrix/pool_tou paired deltas, multi_agent"
+  },
+  {
+   "key": "abstract.c_holm",
+   "disposition": "REGEN",
+   "literal": "(Holm $0.0529$)",
+   "tex_lines": [
+    81
+   ],
+   "source": "matrix/pool_tou scenario C centralized paired p, Holm"
+  },
+  {
+   "key": "claim.cost_minimal_split",
+   "disposition": "REGEN",
+   "literal": "centralized heuristic is cost-minimal in A/D/E and MPC in B",
+   "tex_lines": [
+    79,
+    80
+   ],
+   "source": "matrix/pool_tou per-arm cost central estimates per scenario (claim re-derivation)"
+  },
+  {
+   "key": "abstract.ev_split",
+   "disposition": "REGEN",
+   "literal": "MPC completes $0.997$ of",
+   "tex_lines": [
+    82
+   ],
+   "source": "matrix/pool_tou ev_completion_rate"
+  },
+  {
+   "key": "abstract.ev_split",
+   "disposition": "REGEN",
+   "literal": "multi-agent's $0.703$",
+   "tex_lines": [
+    83
+   ],
+   "source": "matrix/pool_tou ev_completion_rate"
+  },
+  {
+   "key": "abstract.ev_split",
+   "disposition": "REGEN",
+   "literal": "no controller exceeds $0.39$",
+   "tex_lines": [
+    84
+   ],
+   "source": "matrix/pool_tou ev_completion_rate"
+  },
+  {
+   "key": "abstract.rl_most_expensive",
+   "disposition": "REGEN",
+   "literal": "$396.67$, $341.92$, $443.79$, $396.67$, $396.67$",
+   "tex_lines": [
+    594
+   ],
+   "source": "matrix/pool_tou rl_single total_cost mean per scenario"
+  },
+  {
+   "key": "scenarioC.grid_exchange",
+   "disposition": "REGEN",
+   "literal": "export $267.08$--$273.17$ and",
+   "tex_lines": [
+    602
+   ],
+   "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)"
+  },
+  {
+   "key": "scenarioC.grid_exchange",
+   "disposition": "REGEN",
+   "literal": "$252.88$--$259.90$ kWh against import $154.12$--$195.76$ and",
+   "tex_lines": [
+    603
+   ],
+   "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)"
+  },
+  {
+   "key": "scenarioC.grid_exchange",
+   "disposition": "REGEN",
+   "literal": "$138.45$--$177.12$ kWh",
+   "tex_lines": [
+    604
+   ],
+   "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)"
+  },
+  {
+   "key": "scenarioC.grid_exchange",
+   "disposition": "REGEN",
+   "literal": "(net $-91.64$ to $-3.14$ kWh)",
+   "tex_lines": [
+    605
+   ],
+   "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)"
+  },
+  {
+   "key": "scenarioC.grid_exchange",
+   "disposition": "REGEN",
+   "literal": "(net $-95.88$ to $+1.37$ kWh)",
+   "tex_lines": [
+    606
+   ],
+   "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)"
+  },
+  {
+   "key": "scenarioC.grid_exchange",
+   "disposition": "REGEN",
+   "literal": "(net $-82.42$ to $+2.42$ kWh)",
+   "tex_lines": [
+    607
+   ],
+   "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)"
+  },
+  {
+   "key": "scenarioC.grid_exchange",
+   "disposition": "REGEN",
+   "literal": "only 22 are net exporters",
+   "tex_lines": [
+    608
+   ],
+   "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)"
+  },
+  {
+   "key": "scenarioC.net_exporter_count.rule_based",
+   "disposition": "REGEN",
+   "literal": "a net exporter in 10 of 10 seeds each",
+   "tex_lines": [
+    604
+   ],
+   "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)"
+  },
+  {
+   "key": "scenarioC.net_exporter_count.centralized",
+   "disposition": "REGEN",
+   "literal": "a net exporter in 10 of 10 seeds each",
+   "tex_lines": [
+    604
+   ],
+   "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)"
+  },
+  {
+   "key": "scenarioC.net_exporter_count.mpc",
+   "disposition": "REGEN",
+   "literal": "in all 10 seeds",
+   "tex_lines": [
+    605
+   ],
+   "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)"
+  },
+  {
+   "key": "scenarioC.net_exporter_count.rl",
+   "disposition": "REGEN",
+   "literal": "in 9 of 10",
+   "tex_lines": [
+    606
+   ],
+   "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)"
+  },
+  {
+   "key": "p2p.volume",
+   "disposition": "REGEN",
+   "literal": "community volume 53.15--181.63 kWh, mean 86.39",
+   "tex_lines": [
+    732
+   ],
+   "source": "matrix/p2p per-cell kpis.json total_community_volume_kwh (community basis)"
+  },
+  {
+   "key": "p2p.volume",
+   "disposition": "REGEN",
+   "literal": "zero zero-volume runs",
+   "tex_lines": [
+    733
+   ],
+   "source": "matrix/p2p per-cell kpis.json total_community_volume_kwh (community basis)"
+  },
+  {
+   "key": "p2p.volume",
+   "disposition": "REGEN",
+   "literal": "per-scenario means 80.77/72.37/117.93/80.77/80.08 kWh",
+   "tex_lines": [
+    733
+   ],
+   "source": "matrix/p2p per-cell kpis.json total_community_volume_kwh (community basis)"
+  },
+  {
+   "key": "p2p.aggregate_identical",
+   "disposition": "REGEN",
+   "literal": "(0/250 identical)",
+   "tex_lines": [
+    736
+   ],
+   "source": "matrix/{pool_tou,p2p} paired total_cost equality at display precision (USD shown to 2 dp; the exact-float count 121/250 is float-summation noise and must not be quoted)"
+  },
+  {
+   "key": "p2p.aggregate_range_A",
+   "disposition": "REGEN",
+   "literal": "$+4.36$ to $+8.62$ USD per run in scenario A",
+   "tex_lines": [
+    737
+   ],
+   "source": "matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario A"
+  },
+  {
+   "key": "p2p.aggregate_range_B",
+   "disposition": "REGEN",
+   "literal": "$+4.55$ to $+12.90$ in B",
+   "tex_lines": [
+    738
+   ],
+   "source": "matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario B"
+  },
+  {
+   "key": "p2p.aggregate_range_C",
+   "disposition": "REGEN",
+   "literal": "$-13.60$ to $+1.30$ in C",
+   "tex_lines": [
+    738
+   ],
+   "source": "same, scenario C"
+  },
+  {
+   "key": "p2p.aggregate_C_rl",
+   "disposition": "REGEN",
+   "literal": "$+1.30$ USD)",
+   "tex_lines": [
+    742
+   ],
+   "source": "same, scenario C RL controller"
+  },
+  {
+   "key": "p2p.member_bills",
+   "disposition": "REGEN",
+   "literal": "(paired, $n{=}40$ runs per member",
+   "tex_lines": [
+    748
+   ],
+   "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds"
+  },
+  {
+   "key": "p2p.member_bills",
+   "disposition": "REGEN",
+   "literal": "pays $1.90 \\pm 0.16$ USD less",
+   "tex_lines": [
+    751
+   ],
+   "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds"
+  },
+  {
+   "key": "p2p.member_bills",
+   "disposition": "REGEN",
+   "literal": "($t=-23.3$, $p < 0.0001$)",
+   "tex_lines": [
+    752
+   ],
+   "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds"
+  },
+  {
+   "key": "p2p.member_bills",
+   "disposition": "REGEN",
+   "literal": "building\\_1 ($+2.89 \\pm 0.62$)",
+   "tex_lines": [
+    752
+   ],
+   "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds"
+  },
+  {
+   "key": "p2p.member_bills",
+   "disposition": "REGEN",
+   "literal": "building\\_3 ($+1.66 \\pm 0.33$)",
+   "tex_lines": [
+    748
+   ],
+   "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds"
+  },
+  {
+   "key": "p2p.member_bills",
+   "disposition": "REGEN",
+   "literal": "building\\_4 ($+0.59 \\pm 0.22$)",
+   "tex_lines": [
+    753
+   ],
+   "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds"
+  },
+  {
+   "key": "p2p.member_bills",
+   "disposition": "REGEN",
+   "literal": "building\\_0 ($+0.60 \\pm 0.42$, $p{=}0.007$)",
+   "tex_lines": [
+    754
+   ],
+   "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds"
+  },
+  {
+   "key": "p2p.member_bills_abstract",
+   "disposition": "REGEN",
+   "literal": "building\\_2 $-1.90 \\pm 0.16$ USD",
+   "tex_lines": [
+    94
+   ],
+   "source": "same ledger basis, abstract phrasing"
+  },
+  {
+   "key": "p2p.member_bills_abstract",
+   "disposition": "REGEN",
+   "literal": "the other four members $+0.59$ to $+2.89$",
+   "tex_lines": [
+    95
+   ],
+   "source": "same ledger basis, abstract phrasing"
+  },
+  {
+   "key": "p2p.member_bills_abstract",
+   "disposition": "REGEN",
+   "literal": "$n{=}40$ per member",
+   "tex_lines": [
+    95
+   ],
+   "source": "same ledger basis, abstract phrasing"
+  },
+  {
+   "key": "p2p.gini",
+   "disposition": "REGEN",
+   "literal": "(0 of 250 paired cells differ, max $|\\Delta| = 0$)",
+   "tex_lines": [
+    756
+   ],
+   "source": "result.json per_member[].total_cost gini per paired cell (tolerance 1e-9)"
+  },
+  {
+   "key": "fallback.rl_base",
+   "disposition": "STEP",
+   "literal": "0--1 of 168 steps per run under the base-encoder policies",
+   "tex_lines": [
+    99
+   ],
+   "source": "controller_fallback_steps, rl_single, pool_tou+p2p legs"
+  },
+  {
+   "key": "fallback.rl_lmp",
+   "disposition": "STEP",
+   "literal": "83--85 unseen steps (49--51\\%)",
+   "tex_lines": [
+    702
+   ],
+   "source": "controller_fallback_steps, rl_single, lmp leg (share range rounded to whole %)"
+  },
+  {
+   "key": "fallback.rl_lmp",
+   "disposition": "STEP",
+   "literal": "hits 83--85 unseen states of 168 steps (49--51\\%, mean 49.8\\%)",
+   "tex_lines": [
+    681
+   ],
+   "source": "controller_fallback_steps, rl_single, lmp leg (share range rounded to whole %)"
+  },
+  {
+   "key": "fallback.multi_agent",
+   "disposition": "STEP",
+   "literal": "1--24 of the 168 steps in every one of the 50 runs of each of the three legs",
+   "tex_lines": [
+    709
+   ],
+   "source": "controller_fallback_steps, multi_agent, all three legs"
+  },
+  {
+   "key": "rl_policy.states",
+   "disposition": "STEP",
+   "literal": "65--120 states per scenario (A/D/E 117, B 65, C 120)",
+   "tex_lines": [
+    697
+   ],
+   "source": "rl_policies_381/scenario_*.json metadata.n_states"
+  },
+  {
+   "key": "repro.ci_tightening",
+   "disposition": "REGEN",
+   "literal": "factor of 0.644 (median five-seed/ten-seed half-width ratio 1.553",
+   "tex_lines": [
+    1094
+   ],
+   "source": "matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the mean-CI convention, width_ratio_median_protocol is the D1 median-protocol companion (ten-seed min-max width over the five-seed one) --- pick one in the rewrite"
+  },
+  {
+   "key": "repro.ci_tightening",
+   "disposition": "REGEN",
+   "literal": "over the 25 scenario $\\times$ controller groups",
+   "tex_lines": [
+    1097
+   ],
+   "source": "matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the mean-CI convention, width_ratio_median_protocol is the D1 median-protocol companion (ten-seed min-max width over the five-seed one) --- pick one in the rewrite"
+  },
+  {
+   "key": "lmp.mpc_shift",
+   "disposition": "REGEN",
+   "literal": "from $372.82 \\pm 15.69$ USD (TOU) to $308.25 \\pm 1.68$ (LMP)",
+   "tex_lines": [
+    646
+   ],
+   "source": "matrix D row, mpc, TOU vs LMP"
+  },
+  {
+   "key": "lmp.mpc_shift",
+   "disposition": "REGEN",
+   "literal": "$0.997 \\to 0.629$",
+   "tex_lines": [
+    647
+   ],
+   "source": "matrix D row, mpc, TOU vs LMP"
+  },
+  {
+   "key": "lmp.rl_shift",
+   "disposition": "REGEN",
+   "literal": "from $396.67 \\pm 17.37$ to",
+   "tex_lines": [
+    647
+   ],
+   "source": "matrix D row, rl, TOU vs LMP"
+  },
+  {
+   "key": "lmp.rl_shift",
+   "disposition": "REGEN",
+   "literal": "$221.39 \\pm 9.27$ with",
+   "tex_lines": [
+    648
+   ],
+   "source": "matrix D row, rl, TOU vs LMP"
+  },
+  {
+   "key": "lmp.rl_shift",
+   "disposition": "REGEN",
+   "literal": "$0.714 \\to 0.251$",
+   "tex_lines": [
+    648
+   ],
+   "source": "matrix D row, rl, TOU vs LMP"
+  },
+  {
+   "key": "lmp.insensitive_rebill",
+   "disposition": "REGEN",
+   "literal": "($-8.54$, $-25.91$, $-10.68$ USD",
+   "tex_lines": [
+    649
+   ],
+   "source": "matrix scenario A, price-insensitive controllers, LMP - TOU"
+  },
+  {
+   "key": "lmp.rule_based_A",
+   "disposition": "REGEN",
+   "literal": "$191.96 \\to 183.42$ USD",
+   "tex_lines": [
+    662
+   ],
+   "source": "matrix scenario A rule_based, TOU vs LMP"
+  },
+  {
+   "key": "lmp.price_insensitive_cells",
+   "disposition": "REGEN",
+   "literal": "300 of 300 paired price-insensitive cells bill",
+   "tex_lines": [
+    662
+   ],
+   "source": "matrix legs, price-insensitive controllers, cost equality across regimes"
+  },
+  {
+   "key": "lmp.price_insensitive_cells",
+   "disposition": "REGEN",
+   "literal": "150 vs.\\ LMP, 150 vs.\\ P2P",
+   "tex_lines": [
+    663
+   ],
+   "source": "matrix legs, price-insensitive controllers, cost equality across regimes"
+  },
+  {
+   "key": "lmp.price_insensitive_cells",
+   "disposition": "REGEN",
+   "literal": "zero bit-identical",
+   "tex_lines": [
+    660
+   ],
+   "source": "matrix legs, price-insensitive controllers, cost equality across regimes"
+  },
+  {
+   "key": "ablation.wall_time",
+   "disposition": "STEP",
+   "literal": "wall time 8.5--14.8\\,s per run (median 9.1\\,s)",
+   "tex_lines": [],
+   "source": "ablation/*/result.json agent.wall_clock_seconds"
+  },
+  {
+   "key": "m2a.usable_base",
+   "disposition": "REGEN",
+   "literal": "(49 unverified, 50 verified",
+   "tex_lines": [
+    891
+   ],
+   "source": "m2a base cells, manifest llm_contaminated flags"
+  },
+  {
+   "key": "m2a.table.first_attempt_validity",
+   "disposition": "REGEN",
+   "literal": "First-attempt validity (per step) & 1.0000 [0.9583, 1.0000] & 1.0000 [1.0000, 1.0000]",
+   "tex_lines": [
+    913
+   ],
+   "source": "m2a manifests, per-arm median [min, max] of first_attempt_validity"
+  },
+  {
+   "key": "m2a.table.repair_iterations",
+   "disposition": "REGEN",
+   "literal": "Repair iterations (per run) & 0 [0, 0] & 0 [0, 0]",
+   "tex_lines": [
+    914
+   ],
+   "source": "m2a manifests, per-arm median [min, max] of repair_iterations"
+  },
+  {
+   "key": "m2a.table.llm_fallback_steps",
+   "disposition": "REGEN",
+   "literal": "Fallback steps (per run) & 0 [0, 0] & 0 [0, 0]",
+   "tex_lines": [
+    915
+   ],
+   "source": "m2a manifests, per-arm median [min, max] of llm_fallback_steps"
+  },
+  {
+   "key": "m2a.table.llm_unrepaired_violations",
+   "disposition": "REGEN",
+   "literal": "Unrepaired violations (per run) & 0 [0, 1] & 0 [0, 0]",
+   "tex_lines": [
+    917
+   ],
+   "source": "m2a manifests, per-arm median [min, max] of llm_unrepaired_violations"
+  },
+  {
+   "key": "m2a.table.llm_calls",
+   "disposition": "REGEN",
+   "literal": "LLM calls (per run) & 24 [24, 24] & 24 [24, 24]",
+   "tex_lines": [
+    918
+   ],
+   "source": "m2a manifests, per-arm median [min, max] of llm_calls"
+  },
+  {
+   "key": "m2a.table.llm_fallback_step_share",
+   "disposition": "REGEN",
+   "literal": "Fallback-step share (per run) & 0.0000 [0, 0] & 0.0000 [0, 0]",
+   "tex_lines": [
+    916
+   ],
+   "source": "m2a manifests, per-arm median [min, max] of llm_fallback_step_share"
+  },
+  {
+   "key": "m2a.table.parse",
+   "disposition": "REGEN",
+   "literal": "Parse failures / fenced outputs (per run) & 0 [0, 0] / 0 [0, 0] & 0 [0, 0] / 0 [0, 0]",
+   "tex_lines": [
+    919
+   ],
+   "source": "m2a manifests, per-arm median [min, max]"
+  },
+  {
+   "key": "m2a.table.prompt_tokens",
+   "disposition": "REGEN",
+   "literal": "Prompt tokens (per run) & 29{,}662 [29{,}562, 30{,}457] & 29{,}647 [29{,}564, 30{,}461]",
+   "tex_lines": [
+    920
+   ],
+   "source": "m2a manifests, llm_prompt_tokens, median [min, max]"
+  },
+  {
+   "key": "m2a.table.latency",
+   "disposition": "REGEN",
+   "literal": "Latency p50 (s) & 7.70 [2.64, 19.93] & 8.15 [2.81, 15.85]",
+   "tex_lines": [
+    921
+   ],
+   "source": "m2a manifests, llm_latency_p50_ms/1000, median [min, max]"
+  },
+  {
+   "key": "m2a.paired.unverified",
+   "disposition": "REGEN",
+   "literal": "unverified $-110.62$ USD [$-203.95$, $+147.73$]",
+   "tex_lines": [
+    928
+   ],
+   "source": "m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]"
+  },
+  {
+   "key": "m2a.paired.unverified",
+   "disposition": "REGEN",
+   "literal": "$-13.34$ kW [$-33.47$, $+31.45$]",
+   "tex_lines": [
+    929
+   ],
+   "source": "m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]"
+  },
+  {
+   "key": "m2a.paired.verified",
+   "disposition": "REGEN",
+   "literal": "verified $-107.58$ USD [$-203.92$, $+90.58$]",
+   "tex_lines": [
+    927
+   ],
+   "source": "m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]"
+  },
+  {
+   "key": "m2a.paired.verified",
+   "disposition": "REGEN",
+   "literal": "$-12.85$ kW [$-33.47$, $+30.15$]",
+   "tex_lines": [
+    930
+   ],
+   "source": "m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]"
+  },
+  {
+   "key": "m2a.gate",
+   "disposition": "REGEN",
+   "literal": "($2.04$ and $0.00$ percentage points",
+   "tex_lines": [
+    938
+   ],
+   "source": "m2a manifests, per-arm mean shares (percentage points)"
+  },
+  {
+   "key": "m2a.gate",
+   "disposition": "REGEN",
+   "literal": "1 of 49 unverified runs and 0 of 50 verified runs",
+   "tex_lines": [
+    937
+   ],
+   "source": "m2a manifests, per-arm mean shares (percentage points)"
+  },
+  {
+   "key": "m2b.cost_rows",
+   "disposition": "REGEN",
+   "literal": "Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84]",
+   "tex_lines": [
+    1315
+   ],
+   "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456"
+  },
+  {
+   "key": "m2b.cost_rows",
+   "disposition": "REGEN",
+   "literal": "Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & ---",
+   "tex_lines": [
+    1316
+   ],
+   "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456"
+  },
+  {
+   "key": "m2b.unsafe_acceptance",
+   "disposition": "REGEN",
+   "literal": "Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & ---",
+   "tex_lines": [
+    1310
+   ],
+   "source": "m2b manifests, llm_unrepaired_violations over both epochs"
+  },
+  {
+   "key": "m2b.verified_zero",
+   "disposition": "REGEN",
+   "literal": "Unsafe acceptance, verified (per run) & 0 & 0 & ---",
+   "tex_lines": [
+    1311
+   ],
+   "source": "m2b manifests, llm_unrepaired_violations, verified arm"
+  },
+  {
+   "key": "m2b.overlaps",
+   "disposition": "REGEN",
+   "literal": "(overlap 0.00 USD)",
+   "tex_lines": [
+    1266,
+    1300
+   ],
+   "source": "m2b median intervals, pairwise overlap widths"
+  },
+  {
+   "key": "m2b.overlaps",
+   "disposition": "REGEN",
+   "literal": "overlap by 52.38 USD",
+   "tex_lines": [
+    1267,
+    1301
+   ],
+   "source": "m2b median intervals, pairwise overlap widths"
+  },
+  {
+   "key": "m2b.overlaps",
+   "disposition": "REGEN",
+   "literal": "overlap by 92.73 USD",
+   "tex_lines": [
+    1268
+   ],
+   "source": "m2b median intervals, pairwise overlap widths"
+  },
+  {
+   "key": "m2b.reference_cells",
+   "disposition": "REGEN",
+   "literal": "median 183.03 [117.96, 219.84] USD over the 15 cells",
+   "tex_lines": [
+    1264
+   ],
+   "source": "m2a multi_agent reference cells, seeds 42/123/456"
+  },
+  {
+   "key": "m2b.reference_cells",
+   "disposition": "REGEN",
+   "literal": "189.61/133.75/186.24/189.61/189.61 USD",
+   "tex_lines": [
+    1263,
+    1296
+   ],
+   "source": "m2a multi_agent reference cells, seeds 42/123/456"
+  },
+  {
+   "key": "m2b.case_study",
+   "disposition": "REGEN",
+   "literal": "at 418.00 USD against the",
+   "tex_lines": [
+    1183
+   ],
+   "source": "m2b recovery scenario_a seed 42 cell + reference cell"
+  },
+  {
+   "key": "m2b.case_study",
+   "disposition": "REGEN",
+   "literal": "verified arm's 417.94",
+   "tex_lines": [
+    1184
+   ],
+   "source": "m2b recovery scenario_a seed 42 cell + reference cell"
+  },
+  {
+   "key": "m2b.case_study",
+   "disposition": "REGEN",
+   "literal": "is 219.84 USD",
+   "tex_lines": [
+    1186
+   ],
+   "source": "m2b recovery scenario_a seed 42 cell + reference cell"
+  },
+  {
+   "key": "m2b.case_study",
+   "disposition": "REGEN",
+   "literal": "to within 0.06 USD",
+   "tex_lines": [
+    1188
+   ],
+   "source": "m2b recovery scenario_a seed 42 cell + reference cell"
+  },
+  {
+   "key": "m2a.reference_ev",
+   "disposition": "REGEN",
+   "literal": "(EV completion 0.000 in all 50 reference cells)",
+   "tex_lines": [
+    897
+   ],
+   "source": "m2a reference cells, service.ev_completion_rate"
+  },
+  {
+   "key": "comfort.zero",
+   "disposition": "REGEN",
+   "literal": "$0.0$ in every run of this study",
+   "tex_lines": [
+    388
+   ],
+   "source": "matrix legs, comfort_violations (KPI basis)"
+  },
+  {
+   "key": "artifact.tag",
+   "disposition": "STATIC",
+   "literal": "paper\\_artifacts\\_paper_artifacts_381",
+   "tex_lines": [],
+   "source": "bundle directory name; tex paths must name the bundle of record"
+  },
+  {
+   "key": "external.dispatch_hashes",
+   "disposition": "EXTERNAL",
+   "literal": "10/10 paired seeds each, 150/150 paired cells",
+   "tex_lines": [
+    642
+   ],
+   "source": "/home/user/OpenBot/Shared/SAEA-PaperGate/scripts/check_dispatch_regimes.py"
+  },
+  {
+   "key": "external.dispatch_hashes",
+   "disposition": "EXTERNAL",
+   "literal": "50/50 cells each",
+   "tex_lines": [
+    644
+   ],
+   "source": "/home/user/OpenBot/Shared/SAEA-PaperGate/scripts/check_dispatch_regimes.py"
+  },
+  {
+   "key": "external.code_repair",
+   "disposition": "EXTERNAL",
+   "literal": "repairs 5 of 9 seeded controller defects against a pre-registered bar of",
+   "tex_lines": [
+    127
+   ],
+   "source": "/home/user/OpenBot/Shared/clver-paper/docs/reviewer_response/code_repair_results.md"
+  },
+  {
+   "key": "external.code_repair",
+   "disposition": "EXTERNAL",
+   "literal": "7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts",
+   "tex_lines": [
+    128
+   ],
+   "source": "/home/user/OpenBot/Shared/clver-paper/docs/reviewer_response/code_repair_results.md"
+  },
+  {
+   "key": "external.code_repair",
+   "disposition": "EXTERNAL",
+   "literal": "agreeing 10 of 10)",
+   "tex_lines": [
+    129,
+    202
+   ],
+   "source": "/home/user/OpenBot/Shared/clver-paper/docs/reviewer_response/code_repair_results.md"
+  }
+ ]
+}

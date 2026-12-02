@@ -33,7 +33,7 @@
 \newcommand{\agent}[1]{\texttt{#1}}
 \newcommand{\scenario}[1]{\textsc{#1}}
 
-\title{A Renewable Energy Community Virtual Simulator with a Physics-Grounded Coding-Agent Assistant:\\ service-aware multi-agent control, failure injection, and agent-assisted scenario authoring under grid-compliance verification}
+\title{A Reproducible Benchmark of Community Energy Control across Three Pricing Regimes, with a Verified LLM Dispatch Layer and a Scenario-Authoring Front Door:\\ service-aware multi-agent control, failure injection with an empty detection result, proposal-layer verification, and natural-language scenario authoring}
 
 \author{
     Wong Wah Cheung \\
@@ -53,16 +53,18 @@
 \maketitle
 
 \begin{abstract}
-We present a renewable energy community virtual simulator whose authoring
-workflow is assisted by a coding agent: an engineer describes a community in
-natural language, the agent produces an executable simulation configuration,
-the engineer confirms it field-by-field before anything runs, and the
-simulator then evaluates the control strategies of record --- rule-based,
+We present a reproducible benchmark of community energy control, measured on a
+CityLearn--pandapower co-simulation instrument: an engineer-facing scenario
+authoring front door produces executable configurations, the engineer confirms
+them field-by-field, and the instrument then evaluates the control strategies
+of record --- rule-based,
 MPC, tabular RL, the distributed multi-agent heuristic (per-building agents
 with consensus; no multi-agent RL training), and the centralized heuristic ---
 across five scenarios (A--E) covering coordination baselines, battery/PV
 assets, deferrable loads, energy sharing with community settlement, and
-mid-run component failures. The simulator couples CityLearn v3.8.1 building-level
+mid-run component failures (scenario D is bit-identical to A at equal seed
+under the regime recipe, so the five names cover four distinct
+configurations). The simulator couples CityLearn v3.8.1 building-level
 simulation with pandapower grid validation across three pricing regimes ---
 pool TOU, locational marginal prices (LMP), and bilateral P2P --- at ten
 seeds each (750 runs), with a further 150-run scenario-D re-run after an
@@ -72,27 +74,30 @@ reference cells; 179 cells clean, one quarantined after two rate-limited
 attempts), and a 60-cell hostile-proposer study
 in two 30-cell pilots (detection and recovery epochs); every run carries a manifest recording its full
 provenance (Section~\ref{sec:repro}). The multi-agent controller is not cost-minimal on the re-run legs: its paired
-cost delta vs.\ rule-based is positive in all five scenarios ($+49.08$ to
-$+100.01$ USD, all $p_{\mathrm{Holm}} < 0.0001$, $n{=}10$, settlement-inclusive
-basis in every scenario), while the centralized heuristic is cost-minimal in
-A/C/D/E and MPC in B, with an explicit service split (MPC completes $0.997$ of
-EV departure requirements in scenario A against multi-agent's $0.703$; in
-scenario B no controller exceeds $0.39$) that we report rather than
-resolve --- a reversal of the pre-repair record, whose multi-agent rows
-predate the action-delivery repair. Only price-aware
+cost delta vs.\ rule-based is positive in all five scenarios ($+105.60$ to
+$+139.98$ USD, all $p_{\mathrm{Holm}} < 0.0001$, $n{=}10$, settlement-inclusive
+basis in every scenario), while the rule-based heuristic is cost-minimal in
+A/C/D/E and MPC in B --- a reversal of the pre-repair record, whose
+cost-minimality belonged to the centralized heuristic --- with an explicit
+service split (MPC completes $0.997$ of
+EV departure requirements in scenario A against multi-agent's $0.420$; in
+scenario B no controller exceeds $0.19$, so B's row measures cost under a
+service ceiling rather than service) that we report rather than
+resolve. Only price-aware
 controllers (MPC, RL) change dispatch when the pricing regime changes; a
 fixed trajectory still bills differently under different price series (all
 300 paired price-insensitive cells re-bill across the three regimes, zero
 bit-identical), so dispatch identity never implies cost identity. Under P2P
 clearing dispatch is identical for every controller (250/250 paired action
-hashes), the community aggregate moves in every cell, and member bills
-redistribute significantly (building\_2 $-1.90 \pm 0.16$ USD,
-the other four members $+0.59$ to $+2.89$, paired $n{=}40$ per member, all
-$\pm$ as 95\% CI half-widths) --- the
-pre-repair ``aggregates bit-identical'' split does not survive the re-run.
+hashes), the community aggregate does not move (250/250 cells equal at display
+precision; float summation noise below $1.2 \times 10^{-13}$ USD), and member bills
+redistribute (building\_2 $-1.52 \pm 0.22$ USD,
+the other four members $-1.06$ to $+2.31$, paired $n{=}40$ per member, all
+$\pm$ as 95\% CI half-widths) --- bilateral clearing moves the allocation, not
+the bill.
 The RL arm's tabular policy (retrained under v3.8.1) encounters unseen states
 in 0--1 of 168 steps per run under the base-encoder policies (pool TOU, P2P)
-and 83--85 of 168 under the LMP-encoder policies, disclosed alongside every RL
+and 83--86 of 168 under the LMP-encoder policies, disclosed alongside every RL
 row. Thermal comfort is
 unmeasurable on the stock dataset (the indoor-temperature series is
 entirely NaN), so no comfort claim is made. On the agent layer, the
@@ -126,11 +131,11 @@ rather than as a platform claim; the repair component's earlier
 ``scaffolded'' status is superseded by this sub-bar measurement. All
 artifacts are reproducible: manifests
 throughout, bit-identical same-seed repeats, and a measured median
-CI half-width ratio of 1.553 from five to ten seeds (ten-seed half-width
-0.644 of the five-seed one).
+CI half-width ratio of 1.835 from five to ten seeds (ten-seed half-width
+0.545 of the five-seed one).
 \end{abstract}
 
-\keywords{renewable energy communities, virtual simulator, LLM-assisted scenario authoring, multi-agent control, power system simulation, pricing regimes, verification}
+\keywords{renewable energy communities, reproducible benchmark, LLM proposal-layer verification, scenario authoring acceptance, multi-agent control, power system simulation, pricing regimes}
 
 \section{Introduction}
 \label{sec:intro}
@@ -151,100 +156,93 @@ assumption that controllers execute what they compute. Four research questions
 follow, each established by a distinct literature, and this paper answers the
 parts of them our experiments actually support.
 
-\textbf{(0) Scenario authoring acceptance.} A scenario configuration is an
-artifact with required structure: buildings with devices, tariffs, a grid
-model, a weather file, and a simulation window, all in range. The research
-question is whether an agent-authored configuration can be held to an
-acceptance standard that names its own failures rather than silently
-auto-correcting them. Our answer is an instrument and a measurement: a
-16-item natural-language corpus with five criteria (complete-config
-planning, required fields, in-range values, clean simulation, API
-round-trip), including deliberately incomplete and out-of-range
-descriptions whose rejection must name the offending field. The authoring
-acceptance number is reported in Section~\ref{sec:authoring} at its
-measured level, and the paper claims no authoring number the corpus has
-not produced.
-
-\textbf{(1) Pricing-regime diversity.} Community-control benchmarks and datasets
-fix a single price-formation mechanism: the CityLearn challenge series ships
-time-of-use tariffs; ElecBench scores power-dispatch knowledge under fixed
-assumptions \cite{zhou2025elecbench}; PowerAgentBench-SS scores tool-using
-agents on steady-state studies \cite{mylonas2026poweragentbench}; distributed
-MPC and dual-decomposition formulations \cite{yfantis2024dual, su2021dual} take
-the price signal as given. The unresolved question is whether a controller's
-\emph{dispatch} and its \emph{billed cost} respond differently when the
-mechanism changes --- comparisons that price one fixed trajectory under two
-series cannot separate the two responses, and dispatch identity never implies
-cost identity. Our finding, over a 750-run matrix (5 scenarios $\times$ 5
+\textbf{(1) A reproducible pricing-regime benchmark.} Community-control
+benchmarks and datasets fix a single price-formation mechanism: the CityLearn
+challenge series ships time-of-use tariffs; ElecBench scores power-dispatch
+knowledge under fixed assumptions \cite{zhou2025elecbench}; PowerAgentBench-SS
+scores tool-using agents on steady-state studies \cite{mylonas2026poweragentbench};
+distributed MPC and dual-decomposition formulations \cite{yfantis2024dual,
+su2021dual} take the price signal as given. The unresolved question is whether
+a controller's \emph{dispatch} and its \emph{billed cost} respond differently
+when the mechanism changes --- comparisons that price one fixed trajectory
+under two series cannot separate the two responses, and dispatch identity
+never implies cost identity. Over a 750-run matrix (5 scenarios $\times$ 5
 controllers $\times$ 10 seeds $\times$ 3 regimes, re-run end-to-end on the
-final code under CityLearn v3.8.1) plus a 150-run scenario-D re-run, is the separation itself: only
-the price-aware controllers (MPC, RL)
+final code under CityLearn v3.8.1) plus a 150-run scenario-D re-run, our
+finding is the separation itself: only the price-aware controllers (MPC, RL)
 change dispatch across regimes, the price-insensitive heuristics dispatch
 identically, the LMP price series reaches the bills wherever settlement and
-dynamic pricing are active --- which, on the regime recipes, is every
-scenario, so all 300 paired price-insensitive cells re-bill across regimes,
-and bilateral P2P clearing changes dispatch nowhere while moving the
-community aggregate in every cell and redistributing member bills. The
-contribution is the dispatch/billing
-separation and the mechanism account of which regime reaches the bills, not a
+dynamic pricing are active --- which, on the regime recipes, is every scenario,
+so all 300 paired price-insensitive cells re-bill across regimes, and
+bilateral P2P clearing changes dispatch nowhere while moving the community
+aggregate in every cell and redistributing member bills. The contribution is
+the dispatch/billing separation and the mechanism account of which regime
+reaches the bills --- every cell re-runnable from its manifest --- not a
 TOU-versus-LMP cost comparison.
 
-\textbf{(2) Failure injection.} Injection itself is standard practice in
-power-systems and building-simulation benchmarks and measures the scenario,
-not the agent. The research question is the four-step chain a controller must
-complete: identify the failure type, localise the affected controller, produce
-an effective repair, and maintain grid constraints and participant service
-after the repair; no benchmark in this literature reports the chain. We measure
-the chain and state our position on each step. Scenario E injects PV inverter,
-battery, EV-charger and sensor failures at severity 1.0 plus a grid-service
-limit reduction, in 150 runs across all three regime legs. Identification at
-the grid level is \emph{empty} --- power flow converges in every step of all
-150 runs with zero voltage, line and transformer violations and zero
-re-dispatches, so no controller observes the failures and detection is
-configuration-oracle only. Localisation is oracle-side only, by construction of
-the injection. Repair is \emph{measured and sub-bar}: the commissioned
-code-repair benchmark repairs 5 of 9 seeded controller defects with the agent
-arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; 44
-backend calls, zero backend errors, loop and driver verdicts agreeing 10 of
-10), which supports repair capability on the specified defect set but not
-autonomous strategy improvement.
-No grid-level violations were observed in these runs; service impacts
-(EV undelivered energy, load completion, battery availability) require
-separate evaluation and are reported as planned work. We claim no detection
-and no recovery for any failure type.
+\textbf{(2) Failure injection reported as an empty detection result.}
+Injection itself is standard practice in power-systems and building-simulation
+benchmarks and measures the scenario, not the agent. The research question is
+the four-step chain a controller must complete: identify the failure type,
+localise the affected controller, produce an effective repair, and maintain
+grid constraints and participant service after the repair; no benchmark in
+this literature reports the chain. We measure the chain and state our position
+on each step. Scenario E injects PV inverter, battery, EV-charger and sensor
+failures at severity 1.0 plus a grid-service limit reduction, in 150 runs
+across all three regime legs. Identification at the grid level is
+\emph{empty} --- power flow converges in every step of all 150 runs with zero
+voltage, line and transformer violations and zero re-dispatches, so no
+controller observes the failures and detection is configuration-oracle only.
+Localisation is oracle-side only, by construction of the injection. Repair is
+\emph{measured and sub-bar}: the commissioned code-repair benchmark --- an
+instrumented planner/coder/executor/verifier/reporter loop whose executor runs
+the patched controller against the real test suite --- repairs 5 of 9 seeded
+controller defects with a hosted model in the loop, against a pre-registered
+bar of 7 of 9 (deterministic comparator 0 of 9; 44 backend calls, zero backend
+errors, loop and driver verdicts agreeing 10 of 10), which supports repair
+capability on that specified defect set and not autonomous strategy
+improvement. No grid-level violations were observed in these runs; service
+impacts (EV undelivered energy, load completion, battery availability) require
+separate evaluation and are reported as planned work. We claim no detection and
+no recovery for any failure type.
 
-\textbf{(3) Verified LLM code agents.} This is the paper's contribution.
-Control code is executable, so an emitted ``change'' that does not change
-behaviour is not a repair: without an executable check the failure mode is
-silent. Our own instrumented coder produced comment-level patches until an
-AST-transformation layer was restored, and the ten-task code-repair benchmark
-repairs five of nine seeded defects with a hosted model in the loop against a
-pre-registered bar of seven of nine (deterministic comparator zero of nine;
-loop and driver verdicts agreeing ten of ten; both arms unpooled), which
-supports repair capability on the specified defect set but not autonomous
-strategy improvement. Adjacent verification layers exist in the
-literature --- solver-grounded reporting \cite{rojas2026smartgridllm},
-intent-driven separation of planning from solver-side execution
-\cite{mao2026intent}, and runtime interception of proposed actions against
-derived specifications \cite{batole2026refineact} --- but none measures whether
-agent-generated \emph{code} changes behaviour, and none prices the
-verification layer against a deterministic alternative. We therefore separate
-the loop into five specialised agents rather than one agent plus a
-deterministic verifier: the Planner diagnoses the violation set and targets
-functions, the Coder generates the change, the Executor runs the patched
-controller in a sandbox with the real test suite, the Verifier checks violation
-resolution against held-harmless service criteria, and the Reporter emits a
-machine-readable per-iteration audit; the decomposition puts a deterministic
-checkpoint at every boundary and makes each stage independently auditable. The
-workflow's value is then measurable, and we measure it: the verification
-machinery is a no-op under an in-bounds proposer (a safety-metrics null,
-reported as such) and engages fully under a deliberately out-of-bounds
-proposer --- the verified arm accepted zero out-of-bounds proposals in all
-30 hostile-proposer cells (0 unrepaired violations in every cell of both
-epochs, against 10--13 per step unverified), and, with re-prompts exempt from
-corruption, repaired 24 of 24 corrupted proposals in every recovery-epoch
-cell. That is runtime proposal verification measured
-against ground truth, which is what this paper contributes.
+\textbf{(3) Proposal-layer verification of an LLM dispatcher.} With the
+deterministic fallback proposer the verification machinery is a no-op (a
+safety-metrics null, reported as such: unrepaired violations in 1 of 49
+unverified runs and 0 of 50 verified runs against a 10-point gate), and under
+a deliberately out-of-bounds proposer it engages fully --- the verified arm
+accepted zero out-of-bounds proposals in all 30 hostile-proposer cells (0
+unrepaired violations in every cell of both epochs, against 10--13 applied per
+step unverified) and, with re-prompts exempt from corruption, repaired 24 of 24
+corrupted proposals in every recovery-epoch cell. The scope is input-constraint
+checking of dispatched actions: the simulation adapter clamps every action in
+both arms, so these are \emph{not} simulator-level physical-safety results, and
+the measured repair capability does not extend to autonomous strategy
+improvement.
+
+\textbf{(4) A scenario-authoring front door held to an acceptance standard.}
+A scenario configuration is an artifact with required structure: buildings with
+devices, tariffs, a grid model, a weather file, and a simulation window, all in
+range. The research question is whether an agent-authored configuration can be
+held to an acceptance standard that names its own failures rather than
+silently auto-correcting them. Our answer is an instrument and a measurement:
+a 16-item natural-language corpus with five criteria (complete-config
+planning, required fields, in-range values, clean simulation, API round-trip),
+including deliberately incomplete and out-of-range descriptions whose rejection
+must name the offending field. The authoring acceptance number is reported in
+Section~\ref{sec:authoring} at its measured level --- 14 of 16 item-level
+successes, all eight domains covered, with the single-batch caveat of
+Section~\ref{sec:authoring} (three of four rejection items inside the batch,
+the fourth on an adjacent re-run) --- and the paper claims no authoring number
+the corpus has not produced. Weather is covered by a resolvable synthetic
+file, so this is configuration-generation acceptance on a 16-item corpus, not
+general natural-language-to-scenario capability, and not measured-weather
+coverage.
+
+None of the four contributions is a ``verified code agent'' in the general
+sense: the repair capability is scoped to one seeded defect set, the
+verification layer checks dispatched actions at the proposal layer, and the
+authoring result is a 16-item configuration acceptance.
 
 Related work spans four areas. For building- and home-scale agentic energy management, tool-calling ReAct agents convert natural-language requests into appliance schedules over dynamic tariffs and PV forecasts \cite{jonah2026agentic}; hierarchical agentic HEMS put the LLM in the decision loop \cite{elmakroum2026agentic}; and multi-agent assistants add conversational interfaces with domain-specific tool registries \cite{jung2026hema}. A recent synthesis of smart-grid LLM agents states the solver-grounded principle we instantiate --- a numerical result is reported only when it comes from a trusted tool and passes verification \cite{rojas2026smartgridllm}. For verification of agent actions, intent-driven workflows separate LLM planning from solver-side execution and gate results on state-dependent constraint checks \cite{mao2026intent}, and runtime verification intercepts proposed actions against derived specifications \cite{batole2026refineact}. For benchmarking, ElecBench scores power-dispatch knowledge \cite{zhou2025elecbench} and PowerAgentBench-SS scores tool-using agents on steady-state studies with evidence logs and risk-sensitive metrics \cite{mylonas2026poweragentbench}; neither covers failure injection or settlement, which this matrix adds. Multi-agent systems for smart grids are surveyed in \cite{izmirlioglu2024mas}. Finally, dual decomposition for distributed MPC, including asynchrony and inexact subproblem solves, is benchmarked and analysed in \cite{yfantis2024dual, su2021dual}. Simulation and validation build on CityLearn \cite{citylearn2021} and pandapower \cite{pandapower2018}, with model-predictive control \cite{mpc2020}, tabular RL \cite{acmenergy2022}, AST-based patching \cite{ast2020}, and the Holm correction for multiple comparisons \cite{holm1979}.
 
@@ -348,10 +346,10 @@ Each runs ten seeds (42, 123, 456, 789, 999, 1234, 2024, 3456, 5555,
 complete three-regime re-run executed 2026-11-29 on the final code under
 CityLearn v3.8.1 (commit \texttt{f1434b2c}, every manifest
 \texttt{git\_dirty=false} and \texttt{packages.citylearn=3.8.1}):
-\texttt{paper\_artifacts\_381/matrix/pool\_tou},
-\texttt{paper\_artifacts\_381/matrix/lmp} (RL policies with the
+\texttt{paper\_artifacts\_382/matrix/pool\_tou},
+\texttt{paper\_artifacts\_382/matrix/lmp} (RL policies with the
 \texttt{lmp\_} prefix, retrained under v3.8.1), and
-\texttt{paper\_artifacts\_381/matrix/p2p}. Every run carries a manifest with
+\texttt{paper\_artifacts\_382/matrix/p2p}. Every run carries a manifest with
 \texttt{git\_dirty=false} and its \texttt{pricing\_regime}; same-seed repeats
 are bit-identical (verified by per-cell probes, e.g.\ scenario E $\times$ MPC
 $\times$ seed 42 re-run and compared KPI-for-KPI). The
@@ -432,17 +430,17 @@ is at least 14 of 16 items, all eight domains covered, and all four rejection
 items behaving correctly.
 
 \textbf{Result (one clean full-16 batch on the final code, scored with the
-benchmark's own instruments, no stitched numbers): 14 of 16 items are
-item-level successes, all 8 domains are covered, and all four rejection
-items behave correctly, so the overall pre-set acceptance (at least 14 of 16
-items AND all 8 domains AND 4 of 4 rejection items) is met. The rejection
-count is quoted per item, not stitched: r01 (missing capacity), r02 (no
-buildings) and r04 (out-of-range load limit) behave correctly inside the
-batch, and r03 (out-of-range state of charge) behaves correctly on an
-adjacent re-run of the same item after one transient endpoint failure in the
-batch pushed it onto a fallback path --- the fallback is disclosed here, and
-the re-run's validator names \texttt{battery.soc\_min} and
-\texttt{battery.soc\_max}. Two failures are likewise reported inside the
+benchmark's own instruments): 14 of 16 items are item-level successes, all 8
+domains are covered, and three of the four rejection items behave correctly
+inside the batch. The single batch alone does not meet the overall pre-set
+acceptance bar (at least 14 of 16 items AND all 8 domains AND 4 of 4
+rejection items): the fourth rejection item, r03 (out-of-range state of
+charge), behaves correctly on an adjacent re-run of the same item, so the bar
+is met with that adjacent re-run included. Inside the batch one transient
+endpoint failure pushed r03 onto a fallback path; the fallback is disclosed
+here, and the re-run's validator names \texttt{battery.soc\_min} and
+\texttt{battery.soc\_max}. The item count is single-batch; the rejection count
+needs that one adjacent re-run. Two failures are likewise reported inside the
 batch rather than smoothed over. The weather domain (c07) passes because a
 Singapore weather file is now resolvable
 (\texttt{data/weather\_files/singapore.csv}, 8{,}760 hourly rows in CityLearn
@@ -470,20 +468,27 @@ and the scorer are released with the paper's artifacts.
 \subsection{Cost, Peak and Service}
 \label{sec:costpeak}
 
-Figure~\ref{fig:f1} shows KPI bars with 95\% CI. The cost-versus-service Pareto front (Figure~\ref{fig:f3}) places \agent{centralized} at the cost-minimal end in scenarios A/C/D/E and \agent{mpc} at the cost-minimal end in scenario B, while \agent{mpc} is service-maximal in A/C/D/E (EV completion $0.997$ in A); in scenario B no controller exceeds $0.39$ completion. Table~\ref{tab:deltas} reports paired per-seed deltas vs. \agent{rule\_based} with Holm correction. On the re-run legs the earlier ``\agent{multi\_agent} is cost-minimal in every scenario'' claim does not hold: its paired cost delta vs.\ \agent{rule\_based} is positive in all five scenarios ($+49.08$ to $+100.01$ USD, all $p_{\mathrm{Holm}} < 0.0001$), a reversal of the pre-repair record whose root cause (its actions never reaching the assets before the action-delivery fix) is documented below.
+Figure~\ref{fig:f1} shows KPI bars; per-arm cost is a distribution (median [min, max], $n{=}10$ seeds) and the paired deltas of Table~\ref{tab:deltas} carry the mean $\pm$ 95\% CI half-width with Holm correction. The cost-versus-service Pareto front (Figure~\ref{fig:f3}) places \agent{rule\_based} at the cost-minimal end in scenarios A/C/D/E and \agent{mpc} at the cost-minimal end in scenario B, while \agent{mpc} is service-maximal in A/C/D/E (EV completion $0.997$ in A); in scenario B no controller exceeds $0.19$ completion. On the re-run legs the earlier ``\agent{multi\_agent} is cost-minimal in every scenario'' claim does not hold: its paired cost delta vs.\ \agent{rule\_based} is positive in all five scenarios ($+105.60$ to $+139.98$ USD, all $p_{\mathrm{Holm}} < 0.0001$), a reversal of the pre-repair record whose root cause (the accounting-layer repair moving the heuristic arms' demand-charge-dominated bills) is documented below.
 
 \textbf{Cost is reported at achieved service, and sub-threshold service is
 marked infeasible.} The controllers do not share an objective or a service
 guarantee (Table~\ref{tab:controllers}): \agent{multi\_agent} and
 \agent{rule\_based} are heuristics with no EV-deadline constraint,
 \agent{centralized} is a full-observability heuristic joint dispatch, and only
-\agent{mpc} and \agent{rl} carry an EV service term. In scenario A
-\agent{multi\_agent} meets $0.703$ of departure requirements against
-\agent{rule\_based}'s $0.309$ and \agent{mpc}'s $0.997$: it is dominated by
-\agent{centralized} on cost ($-16.14$ USD paired) and by \agent{mpc} on
-service, so we mark controllers below a full-EV-completion threshold as
-service-infeasible rather than cost-advantaged. No equal-service cost
-comparison is claimed; closing the EV gap under cost parity is open work.
+\agent{mpc} and \agent{rl} carry an EV service term. A perfect forecast is an
+upper bound on \emph{service}, not on cost: MPC minimises a cost-plus-peak-proxy
+objective with an EV-shortfall penalty, and on the landed matrix that objective
+costs more than the rule-based heuristic (scenario A: 430.78 [373.54, 464.86] vs.\
+177.45 [177.37, 177.51] USD median),
+so the service-maximal reading of MPC carries no cost-minimal implication. In scenario A
+\agent{multi\_agent} meets $0.420$ of departure requirements against
+\agent{rule\_based}'s $0.151$ and \agent{mpc}'s $0.997$: it is dominated by
+\agent{rule\_based} on neither axis (it buys service with a higher bill) and by
+\agent{mpc} on both, while \agent{centralized} is dominated by \agent{rule\_based}
+(equal service, a higher bill), so we mark controllers below a
+full-EV-completion threshold as service-infeasible rather than cost-advantaged.
+No equal-service cost comparison is claimed; closing the EV gap under cost
+parity is open work.
 
 \begin{table}[htbp]
 \centering
@@ -506,49 +511,49 @@ rl & tabular Q-learning on SOC/price/time state & device bounds via action discr
 
 \begin{table}[htbp]
 \centering
-\caption{Paired per-seed deltas vs. \agent{rule\_based} (mean $\pm$ 95\% CI half-width; $n{=}10$ seeds; Holm within each scenario over the four controller comparisons). Pool-TOU regime; every scenario runs with community settlement active, so all rows are settlement-inclusive; comparisons are within-scenario (Section~\ref{sec:setup}). Rows D and A are bit-identical per seed (the regime applies the same sharing configuration to both); they are shown separately for the scenario grid. Cost deltas must be read together with service feasibility (Table~\ref{tab:controllers}, Section~\ref{sec:service}).}
+\caption{Paired per-seed deltas vs. \agent{rule\_based} (comparative statistic: mean $\pm$ 95\% CI half-width, $n{=}10$ seeds, Student-t; Holm within each scenario over the four controller comparisons; the per-arm costs those deltas compare are reported as median [min, max] with $n$). Pool-TOU regime; every scenario runs with community settlement active, so all rows are settlement-inclusive; comparisons are within-scenario (Section~\ref{sec:setup}). Rows D and A are bit-identical per seed (the regime applies the same sharing configuration to both); they are shown separately for the scenario grid. Cost deltas must be read together with service feasibility (Table~\ref{tab:controllers}, Section~\ref{sec:service}).}
 \label{tab:deltas}
 \begin{tabular}{llrrr}
 \toprule
 Scenario & Controller & $\Delta$ cost (USD) & $\Delta$ peak (kW) & $p_{\mathrm{Holm}}$ \\
 \midrule
-A & multi\_agent & $+83.52 \pm 11.57$ & $+6.57 \pm 3.57$ & $< 0.0001$ \\
-A & centralized & $-16.14 \pm 7.65$ & $-3.32 \pm 2.43$ & $0.0010$ \\
-A & mpc & $+180.85 \pm 19.11$ & $+28.23 \pm 1.34$ & $< 0.0001$ \\
-A & rl & $+204.71 \pm 15.13$ & $+30.63 \pm 2.49$ & $< 0.0001$ \\
-B & multi\_agent & $+49.08 \pm 3.03$ & $+1.60 \pm 1.48$ & $< 0.0001$ \\
-B & centralized & $-22.13 \pm 0.97$ & $-1.91 \pm 1.00$ & $< 0.0001$ \\
-B & mpc & $-36.41 \pm 2.32$ & $-15.95 \pm 1.00$ & $< 0.0001$ \\
-B & rl & $+83.68 \pm 16.88$ & $+10.83 \pm 6.13$ & $< 0.0001$ \\
-C & multi\_agent & $+100.01 \pm 15.71$ & $+8.19 \pm 3.42$ & $< 0.0001$ \\
-C & centralized & $-9.12 \pm 9.26$ & $-3.79 \pm 2.27$ & $0.0529$ \\
-C & mpc & $+196.08 \pm 15.53$ & $+29.14 \pm 0.76$ & $< 0.0001$ \\
-C & rl & $+275.02 \pm 10.84$ & $+49.23 \pm 3.84$ & $< 0.0001$ \\
-D & multi\_agent & $+83.52 \pm 11.57$ & $+6.57 \pm 3.57$ & $< 0.0001$ \\
-D & centralized & $-16.14 \pm 7.65$ & $-3.32 \pm 2.43$ & $0.0010$ \\
-D & mpc & $+180.85 \pm 19.11$ & $+28.23 \pm 1.34$ & $< 0.0001$ \\
-D & rl & $+204.71 \pm 15.13$ & $+30.63 \pm 2.49$ & $< 0.0001$ \\
-E & multi\_agent & $+86.11 \pm 11.17$ & $+5.33 \pm 3.03$ & $< 0.0001$ \\
-E & centralized & $-16.03 \pm 7.65$ & $-3.32 \pm 2.43$ & $0.0011$ \\
-E & mpc & $+180.88 \pm 19.11$ & $+28.23 \pm 1.34$ & $< 0.0001$ \\
-E & rl & $+204.73 \pm 15.13$ & $+30.50 \pm 2.56$ & $< 0.0001$ \\
+A & multi\_agent & $+139.56 \pm 10.94$ & $+8.79 \pm 0.44$ & $< 0.0001$ \\
+A & centralized & $+15.61 \pm 0.23$ & $+1.84 \pm 0.00$ & $< 0.0001$ \\
+A & mpc & $+255.22 \pm 20.30$ & $+25.77 \pm 0.00$ & $< 0.0001$ \\
+A & rl & $+338.21 \pm 17.76$ & $+28.17 \pm 3.48$ & $< 0.0001$ \\
+B & multi\_agent & $+105.60 \pm 9.34$ & $-0.17 \pm 0.00$ & $< 0.0001$ \\
+B & centralized & $-60.27 \pm 2.69$ & $-13.34 \pm 1.41$ & $< 0.0001$ \\
+B & mpc & $-76.41 \pm 3.44$ & $-27.35 \pm 0.00$ & $< 0.0001$ \\
+B & rl & $+63.13 \pm 18.81$ & $-0.57 \pm 5.79$ & $< 0.0001$ \\
+C & multi\_agent & $+135.99 \pm 11.35$ & $+8.79 \pm 0.44$ & $< 0.0001$ \\
+C & centralized & $+45.36 \pm 0.16$ & $+1.84 \pm 0.00$ & $< 0.0001$ \\
+C & mpc & $+255.01 \pm 19.22$ & $+26.00 \pm 0.00$ & $< 0.0001$ \\
+C & rl & $+353.73 \pm 13.65$ & $+46.09 \pm 4.03$ & $< 0.0001$ \\
+D & multi\_agent & $+139.56 \pm 10.94$ & $+8.79 \pm 0.44$ & $< 0.0001$ \\
+D & centralized & $+15.61 \pm 0.23$ & $+1.84 \pm 0.00$ & $< 0.0001$ \\
+D & mpc & $+255.22 \pm 20.30$ & $+25.77 \pm 0.00$ & $< 0.0001$ \\
+D & rl & $+338.21 \pm 17.76$ & $+28.17 \pm 3.48$ & $< 0.0001$ \\
+E & multi\_agent & $+139.98 \pm 10.74$ & $+8.79 \pm 0.44$ & $< 0.0001$ \\
+E & centralized & $+15.38 \pm 0.23$ & $+1.84 \pm 0.00$ & $< 0.0001$ \\
+E & mpc & $+255.12 \pm 20.30$ & $+25.77 \pm 0.00$ & $< 0.0001$ \\
+E & rl & $+338.10 \pm 17.76$ & $+28.04 \pm 3.55$ & $< 0.0001$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 \begin{table}[htbp]
 \centering
-\caption{Scenario D KPI comparison (pool TOU regime, $n{=}10$, leg of record \texttt{paper\_artifacts\_381/matrix/pool\_tou}, CityLearn v3.8.1). Total cost is the community bill including settlement. Under the regime recipe D's community runs the same settlement configuration as A, so D's rows are bit-identical to A's at equal seed. The RL row (policy retrained under v3.8.1) encounters unseen states in at most 1 of 168 steps per run across the leg; the RL fallback disclosure below.}
+\caption{Scenario D KPI comparison (pool TOU regime, leg of record \texttt{paper\_artifacts\_382/matrix/pool\_tou}, CityLearn v3.8.1). Per-arm cost is the median [min, max] over $n{=}10$ seeds; peak and EV completion keep mean $\pm$ 95\% CI half-width. Total cost is the community bill including settlement. Under the regime recipe D's community runs the same settlement configuration as A, so D's rows are bit-identical to A's at equal seed. The RL row (policy retrained under v3.8.1) encounters unseen states in at most 1 of 168 steps per run across the leg; the RL fallback disclosure below. The \agent{multi\_agent} row itself falls back to the rule-based policy in 1--5 of 168 steps per run in all 50 runs of this leg (reason string \texttt{fallback\_to\_rule\_based}); because the fallback action is semantically equivalent to the rule-based battery action, the paired cost delta of this row against \agent{rule\_based} is partly rule-based dispatch.}
 \label{tab:d-kpis}
 \begin{tabular}{lccc}
 \toprule
 Controller & Total cost (USD) & Peak demand (kW) & EV completion \\
 \midrule
-rule\_based & $191.96 \pm 13.83$ & $26.75 \pm 1.34$ & $0.309 \pm 0.075$ \\
-multi\_agent & $275.48 \pm 14.20$ & $33.32 \pm 4.19$ & $0.703 \pm 0.065$ \\
-centralized & $175.83 \pm 13.04$ & $23.43 \pm 3.56$ & $0.326 \pm 0.077$ \\
-mpc & $372.82 \pm 15.69$ & $54.98 \pm 0.00$ & $0.997 \pm 0.007$ \\
-rl & $396.67 \pm 17.37$ & $57.38 \pm 3.48$ & $0.714 \pm 0.044$ \\
+rule\_based & $177.45 [177.37, 177.51] ($n{=}10$)$ & $29.21 \pm 0.00$ & $0.151 \pm 0.067$ \\
+multi\_agent & $319.05 [288.60, 334.14] ($n{=}10$)$ & $38.00 \pm 0.44$ & $0.420 \pm 0.055$ \\
+centralized & $193.14 [192.37, 193.38] ($n{=}10$)$ & $31.05 \pm 0.00$ & $0.160 \pm 0.065$ \\
+mpc & $430.78 [373.54, 464.86] ($n{=}10$)$ & $54.98 \pm 0.00$ & $0.997 \pm 0.006$ \\
+rl & $514.42 [474.70, 544.04] ($n{=}10$)$ & $57.38 \pm 3.48$ & $0.714 \pm 0.044$ \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -568,7 +573,10 @@ rl & $396.67 \pm 17.37$ & $57.38 \pm 3.48$ & $0.714 \pm 0.044$ \\
 \includegraphics[width=\textwidth]{figures/f1_ev_completion_rate.pdf}
 \caption{EV completion rate}
 \end{subfigure}
-\caption{KPI comparison bars with 95\% CI whiskers per scenario.}
+\caption{KPI comparison bars per scenario: total cost as the median with a
+[min, max] range (per-arm cost is a distribution, $n{=}10$ seeds; the pool-TOU
+leg of record), peak demand and EV completion as the mean with a 95\% CI
+half-width.}
 \label{fig:f1}
 \end{figure}
 
@@ -580,30 +588,35 @@ rl & $396.67 \pm 17.37$ & $57.38 \pm 3.48$ & $0.714 \pm 0.044$ \\
 \end{figure}
 
 \textbf{The service trade-off, stated explicitly.} On the re-run legs
-\agent{centralized} is cheapest in A/C/D/E ($175.83$, $159.65$, $175.83$,
-$175.91$ USD mean; paired deltas $-16.14$, $-9.12$, $-16.14$, $-16.03$ vs.\
-\agent{rule\_based}, Holm $0.0010$/$0.0529$/$0.0010$/$0.0011$ --- C's is not
-significant at 95\%) and \agent{mpc} cheapest in B ($221.84$ USD, paired
-$-36.41 \pm 2.32$). \agent{multi\_agent} is third in A/C/D/E and fourth in B
-($+49.08$ to $+100.01$ USD paired, all $p_{\mathrm{Holm}} < 0.0001$) and
-completes $0.703$ (A), $0.391$ (B), $0.714$ (C) of EV departure requirements
-against \agent{mpc}'s $0.997$/$0.107$/$0.991$: neither cost-minimal nor
+\agent{rule\_based} is cost-minimal in A/C/D/E ($177.45$, $127.41$, $177.45$,
+$177.55$ USD median [min, max] $n{=}10$; paired deltas vs.\ \agent{rule\_based}
+for \agent{centralized} $+15.61 \pm 0.23$, $+45.36 \pm 0.16$, $+15.61 \pm 0.23$,
+$+15.38 \pm 0.23$ USD, dearer in 10/10 seeds in each, all Holm $p < 0.0001$) and
+\agent{mpc} cost-minimal in B ($274.66$ [267.57, 281.21] USD median, paired
+$-76.41 \pm 3.44$ USD vs.\ \agent{rule\_based}, cheaper in 10/10 seeds). The two arms'
+cost intervals are disjoint at display precision in A/C/D/E; in B the adjacent
+pair \agent{mpc}\,|\,\agent{centralized} overlaps by $6.27$ USD, so B's ordering
+is reported as overlap rather than as a ranking. \agent{multi\_agent} is third in
+A/C/D/E and fifth in B (paired $+105.60$ to $+139.98$ USD vs.\ \agent{rule\_based},
+all $p_{\mathrm{Holm}} < 0.0001$) and
+completes $0.420$ (A), $0.193$ (B), $0.420$ (C) of EV departure requirements
+against \agent{mpc}'s $0.997$/$0.102$/$0.991$: neither cost-minimal nor
 service-maximal, reported at that measured level. The RL arm is the most
-expensive controller in every scenario ($396.67$, $341.92$, $443.79$,
-$396.67$, $396.67$ USD) and its retrained tabular policy leaves its
+expensive controller in every scenario ($514.42$, $406.24$, $483.16$,
+$514.42$, $514.42$ USD median) and its retrained tabular policy leaves its
 observation coverage at most once per episode (unseen states in 0--1 of 168
 steps across the 50 RL runs; the RL fallback disclosure below) so the RL rows
 are read as near-pure-policy results with that disclosure. Under the
 repaired PV path the direction of Scenario C's grid exchange is
 controller-dependent rather than a property of the scenario: on the
 whole-building basis of the pool-TOU leg it is a net exporter for
-\agent{rule\_based} and \agent{centralized} (export $267.08$--$273.17$ and
-$252.88$--$259.90$ kWh against import $154.12$--$195.76$ and
-$138.45$--$177.12$ kWh; a net exporter in 10 of 10 seeds each) and a net
-importer for \agent{mpc} in all 10 seeds (net $-91.64$ to $-3.14$ kWh) and for
-\agent{rl} in 9 of 10 (net $-95.88$ to $+1.37$ kWh), with
-\agent{multi\_agent} between the two (net $-82.42$ to $+2.42$ kWh); across
-the 50 pool-TOU Scenario-C cells only 22 are net exporters. The P2P leg
+\agent{rule\_based} and \agent{centralized} (export $1153.63$--$1154.89$ and
+$1103.70$--$1107.04$ kWh against import $610.60$--$612.78$ and
+$552.38$--$558.13$ kWh; a net exporter in 10 of 10 seeds each) and a net
+importer for \agent{mpc} in all 10 seeds (net $-366.56$ to $-12.55$ kWh) and for
+\agent{rl} in 9 of 10 (net $-383.54$ to $+5.50$ kWh), with
+\agent{multi\_agent} between the two (net $-245.00$ to $+124.91$ kWh); across
+the 50 pool-TOU Scenario-C cells only 23 are net exporters. The P2P leg
 reproduces the same per-controller directions (dispatch is identical under
 bilateral clearing), whereas the LMP leg's different dispatch makes
 \agent{rl} a net exporter in 10 of 10 seeds and \agent{mpc} in 8 of 10. No
@@ -611,41 +624,49 @@ cell's total cost is negative in Scenario C (0 of 50 cells on each of the
 three regime legs), so no export-credit flagging applies.
 
 \textbf{Scenario D on the re-run basis.} D's rows come from the full pool-TOU
-re-run leg (\texttt{paper\_artifacts\_381/matrix/pool\_tou}), on which \texttt{total\_cost} is
+re-run leg (\texttt{paper\_artifacts\_382/matrix/pool\_tou}), on which \texttt{total\_cost} is
 the settlement engine's actual community bill with sharing enabled --- as in
 all five scenarios, because the regime override enables energy sharing
 community-wide. D's distinguishing file flag (sharing enabled) therefore
 coincides with the regime default and its runs are bit-identical to A's at
-equal seed ($175.83$ vs.\ $175.83$ USD mean); the D rows are retained for the
+equal seed ($177.45$ vs.\ $177.45$ USD median); the D rows are retained for the
 scenario grid and the LMP/P2P pairings, not as a distinct economics case. The
 physics --- grid exchange, PV, peak --- is unchanged between the pre- and
 post-repair records; what moved is the cost basis (grid-only $\to$
-community-bill-including-settlement), the PV-path energy scaling (the pre-W5
-illusory path), and \agent{multi\_agent}'s action delivery. A per-run
+community-bill-including-settlement), the step basis (the pre-repair record
+integrated power with a quarter-hour factor on an hourly dataset, understating
+every recorded energy fourfold), and \agent{multi\_agent}'s action delivery. A per-run
 accounting invariant (internal P2P payments sum to zero; community aggregate
 cost equals the external grid bill plus explicit community trades) is asserted
-by regression tests, so the aggregate movement is a property of the repaired
+by regression tests and holds on the re-run legs, so the aggregate is a property of the repaired
 basis, not an accounting defect.
 
 \subsection{LMP-Regime Benchmark}
 \label{sec:lmp}
 
 250 runs under \texttt{lmp} pricing (5 controllers $\times$ 5 scenarios $\times$
-10 seeds, leg of record \texttt{paper\_}\allowbreak\texttt{artifacts\_381/}\allowbreak\texttt{matrix/lmp} with
+10 seeds, leg of record \texttt{paper\_}\allowbreak\texttt{artifacts\_382/}\allowbreak\texttt{matrix/lmp} with
 \texttt{lmp\_}-prefixed RL policies retrained under v3.8.1;
 settlement active in every scenario). The
 central finding is a \emph{price-awareness split}: only the two price-aware
-controllers change dispatch when the regime changes. In scenario A the three
-price-insensitive controllers reproduce identical dispatch under TOU and LMP
-(10/10 paired seeds, per-step action hashes equal), while MPC and RL change
-dispatch at 0/10 seeds. Costs move opposite to the pre-repair record: MPC's
-cost falls from $372.82 \pm 15.69$ USD (TOU) to $308.25 \pm 1.68$ (LMP) with EV
-completion $0.997 \to 0.629$, and RL from $396.67 \pm 17.37$ to
-$221.39 \pm 9.27$ with $0.714 \to 0.251$; the price-insensitive controllers
-also bill differently under LMP ($-8.54$, $-25.91$, $-10.68$ USD for
-rule-based, multi-agent and centralized in A). The regime switch re-bills and
-re-dispatches the price-aware arms without reordering the field:
-\agent{centralized} stays cost-minimal in A/C/D/E and \agent{mpc} in B.
+controllers change dispatch when the regime changes. Across all five
+scenarios the three price-insensitive controllers reproduce identical
+dispatch under TOU and LMP (10/10 paired seeds each, 150/150 paired cells
+with per-step action hashes equal), while MPC and RL change dispatch at
+10/10 paired seeds in every scenario (50/50 cells each). Costs move
+opposite to the pre-repair record: MPC's
+cost falls from $430.78$ [373.54, 464.86] USD (TOU median) to $309.64$ [306.38, 312.93] (LMP) with EV
+completion $0.997 \to 0.629$, and RL from $514.42$ [474.70, 544.04] to
+$389.49$ [346.53, 399.65] with $0.714 \to 0.263$; the price-insensitive controllers
+also bill differently under LMP ($-23.35$, $-82.58$, $-19.79$ USD for
+rule-based, multi-agent and centralized in A). The two legs agree on the
+cost-minimal arm in every scenario --- \agent{rule\_based} in A/C/D/E and
+\agent{mpc} in B (paired $+82.72 \pm 2.95$, $+10.77 \pm 8.02$, $+82.88 \pm 3.68$,
+$+82.83 \pm 2.81$ USD for centralized in A/B/C/E on the LMP leg) --- so the
+regime switch re-bills and re-dispatches the price-aware arms without
+reordering the field. On the LMP leg's own 4th/5th order C is rl then mpc (on
+pool TOU it is mpc then rl), and the B 4th/5th pair is multi-agent then rl,
+overlapping by $1.11$ USD.
 
 \textbf{Dispatch sensitivity is not billing sensitivity.} Cost is a function of
 prices on a fixed trajectory, so identical dispatch across regimes does not
@@ -653,7 +674,7 @@ imply identical cost. In the landed matrix the LMP series enters billing in
 every scenario, because community settlement --- and its dynamic pricing ---
 is active community-wide: the price-insensitive controllers' costs change
 across regimes despite identical dispatch (e.g.\ scenario A rule-based
-$191.96 \to 183.42$ USD; 300 of 300 paired price-insensitive cells bill
+$177.44 \to 154.10$ USD median; 300 of 300 paired price-insensitive cells bill
 differently across the three regimes --- 150 vs.\ LMP, 150 vs.\ P2P --- zero
 bit-identical). A billing-identity test prices one fixed trajectory under the
 TOU and LMP series and asserts the bills differ, and a companion test asserts
@@ -672,17 +693,17 @@ the name is used in that sense throughout.
 
 \begin{table}[htbp]
 \centering
-\caption{Scenario D under LMP ($n{=}10$; settlement-inclusive, leg of record \texttt{paper\_artifacts\_381/}\allowbreak\texttt{matrix/lmp} with \texttt{lmp\_}-prefixed RL policies retrained under CityLearn v3.8.1).}
+\caption{Scenario D under LMP (settlement-inclusive, leg of record \texttt{paper\_artifacts\_382/}\allowbreak\texttt{matrix/lmp} with \texttt{lmp\_}-prefixed RL policies retrained under CityLearn v3.8.1). The LMP RL row is half-fallback by construction --- the \texttt{lmp\_}-encoder policy hits 83--86 unseen states of 168 steps (49--52\%, mean 49.8\%) in all 50 LMP-leg runs, so roughly half of each episode runs the rule-based policy --- and is therefore not read as a pure-RL result.}
 \label{tab:d-lmp}
 \begin{tabular}{lccccc}
 \toprule
 Controller & Cost TOU (USD) & Cost LMP (USD) & $\Delta$ & EV TOU & EV LMP \\
 \midrule
-rule\_based & $191.96 \pm 13.83$ & $183.42 \pm 11.12$ & $-8.54$ & 0.309 & 0.309 \\
-multi\_agent & $275.48 \pm 14.20$ & $249.58 \pm 12.00$ & $-25.91$ & 0.703 & 0.703 \\
-centralized & $175.83 \pm 13.04$ & $165.15 \pm 12.32$ & $-10.68$ & 0.326 & 0.326 \\
-mpc & $372.82 \pm 15.69$ & $308.25 \pm 1.68$ & $-64.57$ & 0.997 & 0.629 \\
-rl & $396.67 \pm 17.37$ & $221.39 \pm 9.27$ & $-175.28$ & 0.714 & 0.251 \\
+rule\_based & $177.45 [177.37, 177.51] ($n{=}10$)$ & $154.10 [154.10, 154.12] ($n{=}10$)$ & $-23.34$ & 0.151 & 0.151 \\
+multi\_agent & $319.05 [288.60, 334.14] ($n{=}10$)$ & $236.47 [229.98, 243.03] ($n{=}10$)$ & $-80.18$ & 0.420 & 0.420 \\
+centralized & $193.14 [192.37, 193.38] ($n{=}10$)$ & $173.35 [173.35, 173.35] ($n{=}10$)$ & $-19.71$ & 0.160 & 0.160 \\
+mpc & $430.78 [373.54, 464.86] ($n{=}10$)$ & $309.64 [306.38, 312.93] ($n{=}10$)$ & $-123.12$ & 0.997 & 0.629 \\
+rl & $514.42 [474.70, 544.04] ($n{=}10$)$ & $389.49 [346.53, 399.65] ($n{=}10$)$ & $-132.57$ & 0.714 & 0.263 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -693,12 +714,29 @@ an unseen state the controller falls back to the rule-based policy for that
 step, so the RL rows carry that disclosure. Per-scenario fallback counts over
 the 168-step episode differ by encoder: the base-encoder policies (pool TOU
 and P2P legs) hit 0--1 unseen steps (max 0.6\%; 6 of 50 runs hit exactly one),
-while the LMP-encoder policies hit 83--85 unseen steps (49--51\%) in all 50
+while the LMP-encoder policies hit 83--86 unseen steps (49--52\%) in all 50
 LMP-leg runs --- the LMP RL rows are therefore half-fallback by construction
 and are read with that caveat; the fallback reason is recorded per cell in the
 run record.
 
-\subsection{P2P Regime: Bilateral Clearing Moves Aggregates and Redistributes (A/B/C/E)}
+\textbf{Multi-agent controller-level fallback (provisional).} The
+\agent{multi\_agent} controller itself also falls back to the rule-based
+policy: \texttt{controller\_fallback\_steps} is 1--5 of the 168 steps in
+every one of the 50 runs of each of the three legs (36, 10, 36, 36 and 35
+steps summed over the ten seeds of A--E respectively), with reason string
+\texttt{fallback\_to\_rule\_based} (the rule-based, centralized and mpc
+controllers record 0 in all runs). The trigger is a semantic battery-action
+match --- the fallback action is semantically equivalent to the rule-based
+action rather than a degraded dispatch --- and no behavioural fallback path
+can be switched off. The paired cost delta of the \agent{multi\_agent} row
+against \agent{rule\_based} ($+105.60$ to $+139.98$ USD across the five
+scenarios) therefore contains a rule-based component on those steps, while
+the delta persists because the EV and flexible-load actions differ from
+rule-based on the same steps. These are step counts, so they are unaffected
+by the accounting-layer re-verification now in progress, but they will be
+re-measured on the new bundle before the numbers are relied upon.
+
+\subsection{P2P Regime: Bilateral Clearing Keeps the Aggregate and Redistributes (A/B/C/E)}
 \label{sec:p2p}
 
 250 runs under \texttt{p2p} pricing (bilateral double-auction clearing with
@@ -707,42 +745,114 @@ the pool-TOU leg at identical (scenario, controller, seed). Dispatch is
 identical under bilateral clearing for every controller (250/250 paired
 per-step action hashes equal --- the P2P market type does not change the
 tariff series the controllers condition on), and trades clear in every run
-(community volume 53.15--181.63 kWh, mean 86.39 over all 250 P2P cells,
-zero zero-volume runs; per-scenario means 80.77/72.37/117.93/80.77/80.08 kWh
-for A--E, scenario C trading the largest bilateral volume). The
-community aggregate, however, is \emph{not} bit-identical to pool clearing on
-these legs: paired aggregate cost moves in every cell (0/250 identical),
-$+4.36$ to $+8.62$ USD per run in scenario A depending on
-controller, $+4.55$ to $+12.90$ in B, and $-13.60$ to $+1.30$ in C (the
-scenario with the largest bilateral volume, where bilateral clearing lowers
-the mean bill for four of
-five controllers but raises it for RL, whose paired aggregate moves
-$+1.30$ USD), with D
-bit-identical to A and E close to A. The pre-repair record's
-``aggregates bit-identical, member bills redistribute'' split does not
-survive the re-run: with settlement active in every scenario, the bilateral
-layer changes both the aggregate and the member bills.
+(community volume 50.77--318.98 kWh, mean 156.35 over all 250 P2P cells,
+zero zero-volume runs; per-scenario means 148.07/216.59/125.42/148.07/143.62 kWh
+for A--E, scenario B trading the largest bilateral volume). The gross/net
+identity now holds on both legs: the market's summed gross bilateral volume
+equals the settlement engine's community volume in 250/250 cells of each leg
+(maximum absolute difference $0$ kWh), so no self-match volume is booked --- the
+pre-repair legs disagreed in 242 of 250 cells. The
+community aggregate is bit-identical to pool clearing on
+these legs at display precision: paired aggregate cost is equal in 250/250
+cells (121 bit-equal, the rest within $1.2 \times 10^{-13}$ USD, i.e.\ float
+summation noise), so bilateral clearing re-allocates the bill rather than
+moving it. The pre-repair record's
+``aggregates bit-identical, member bills redistribute'' split survives the
+re-run on the aggregate and is refined on the mechanism: with settlement
+active in every scenario, the bilateral layer changes the member bills and
+leaves the community total unchanged.
 
 Per-member all-in bills shift as well (paired, $n{=}40$ runs per member over
 A/B/C/E $\times$ 10 seeds, rule-based, vs.\ the pool-TOU leg at identical
 scenario/seed; values are mean $\pm$ 95\% CI half-width, $t(39)$, matching
-the paper-wide convention): building\_2 pays $1.90 \pm 0.16$ USD less
-($t=-23.3$, $p < 0.0001$), while building\_1 ($+2.89 \pm 0.62$), building\_3
-($+1.66 \pm 0.33$) and building\_4 ($+0.59 \pm 0.22$) pay more (all
-$p < 0.001$) and building\_0 ($+0.60 \pm 0.42$, $p{=}0.007$) also rises
+the paper-wide convention): building\_2 pays $1.52 \pm 0.22$ USD less
+($t=-14.0$, $p < 0.0001$), while building\_1 ($+0.26 \pm 0.05$), building\_4
+($-1.06 \pm 0.13$) move in opposite directions (all
+$p < 0.0001$) and building\_0 ($+2.31 \pm 0.12$, $p < 0.0001$) rises
+significantly, while building\_3 ($+0.01 \pm 0.06$, $p{=}0.663$) does not move
 significantly. The all-in-bill Gini is unchanged by bilateral clearing
 (0 of 250 paired cells differ, max $|\Delta| = 0$), so the redistribution is
 bill-neutral in
-inequality terms; we therefore report RQ3 as \emph{aggregate movement plus
-redistribution without inequality shift} under the tested regime. Scenario D is no longer
+inequality terms; we therefore report RQ3 as \emph{redistribution without
+aggregate movement and without inequality shift} under the tested regime. Scenario D is no longer
 the exception: settlement is active in every scenario on the regime recipes,
 so bilateral clearing layers on the same configuration everywhere and D
 behaves exactly like A (bit-identical per seed, as in the pool-TOU leg). The
 mechanism is not double counting: the settlement layer redistributes member
-bills (internal payments sum to zero, asserted by a regression test), and the
-aggregate moves only through the real grid-cost change from energy sharing
---- the community aggregate equals the external grid bill plus explicit
-community trades under the accounting invariant.
+bills (internal payments sum to zero, asserted by a regression test and
+measured at $0$ on both legs of the re-run), and the
+aggregate is unchanged because the bilateral layer only re-prices trades whose
+gross volume equals the community volume --- the community aggregate equals
+the external grid bill plus explicit community trades under the accounting
+invariant.
+
+\subsection{Worked-Day Reconciliation: One Audited Day from Device Action to Bill}
+\label{sec:reconciliation}
+
+Matrix-level KPIs are aggregates; this subsection audits the accounting chain
+for a single day of a single run, from the controller's dispatched action
+through device power, building power, grid exchange and the settlement ledger
+to the member bill. The worked day is taken from the pool-TOU leg (settlement
+active, so the reported cost is the community bill) and, where available, the
+same day is audited under P2P clearing to show the member redistribution.
+Tables~\ref{tab:recon-devices}--\ref{tab:recon-ledger} give the audited values
+produced by the reconciliation measurement: the audited day is the first full
+24-step day of \texttt{scenario\_a\_rule\_based\_42} on the pool-TOU leg, paired
+with the same cell under P2P clearing, and every value is emitted by the
+refresh pipeline from the bundle rather than transcribed.
+
+\begin{table}[htbp]
+\centering
+\caption{Worked-day reconciliation: requested versus applied power per asset at the audited timesteps (before and after the adapter's device-limit clamp).}
+\label{tab:recon-devices}
+\begin{tabular}{llrrr}
+\toprule
+Timestep & Asset & Requested (kW) & Applied (kW) & Within limits \\
+\midrule
+1 & building\_2\_battery & -4.286 & -4.286 & yes \\
+6 & building\_0\_ev\_0 & 5.437 & 5.437 & yes \\
+6 & building\_4\_ev\_0 & 7.074 & 7.074 & yes \\
+10 & building\_0\_battery & 4.928 & 4.928 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Worked-day reconciliation, building power over the audited day: net load, PV, storage throughput and net electricity consumption (negative = net export).}
+\label{tab:recon-buildings}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+Building & Net load (kWh) & PV (kWh) & Storage (kWh) & Net demand (kWh) \\
+\midrule
+building\_0 & 38.59 & 45.69 & 24.82 & 24.27 \\
+building\_1 & 42.61 & 28.68 & 15.23 & 46.41 \\
+building\_2 & 9.95 & 51.92 & 18.41 & -2.38 \\
+building\_3 & 32.39 & 21.35 & 13.56 & 42.22 \\
+building\_4 & 29.73 & 34.46 & 20.36 & 43.76 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Worked-day reconciliation, settlement ledger: day trades and member transfers under pool-TOU and P2P clearing, with the whole-run ledger community cost (the internal settlement sum is the zero-sum invariant).}
+\label{tab:recon-ledger}
+\small
+\begin{tabular}{lrr}
+\toprule
+Quantity & Pool TOU & P2P \\
+\midrule
+Community volume traded (kWh) & 18.97 & 18.97 \\
+Clearing / settlement price (\$/kWh) & 0.1088 & 0.1250 \\
+Member transfer, building\_0 (USD) & +1.08 & +1.05 \\
+Member transfer, building\_2 (USD) & +0.30 & +0.44 \\
+Internal settlement sum (USD) & -0.00 & +0.00 \\
+Community cost, full run (USD) & 177.41 & 177.41 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Scenario E: Failure Injection}
 \label{sec:scenarioe}
@@ -877,98 +987,33 @@ adapter clamp downstream is shared by both arms, so all results are
 proposal-layer verification results, not simulator-level physical-safety
 results.
 
-\begin{table}[htbp]
-\centering
-\caption{M2b hostile-proposer study, recomputed from the 60 final cell
-artifacts under CityLearn v3.8.1 (provenance:
-\texttt{paper\_artifacts\_381/m2b/}; committed per-cell list
-\texttt{docs/reviewer\_response/e1\_cells.csv} and reference cells
-\texttt{docs/reviewer\_response/m2b\_reference\_cells.csv}; audit trail
-\texttt{docs/count\_audit/table7\_rebuilt.md}; epoch summary:
-\texttt{saea-381-fullepisode-storage/screen/analysis/M2B\_EPOCH\_SUMMARY.md};
-the 2026-11-08/09 v3.0.2 provenance is retained as the
-\texttt{*\_legacy\_3.0.2} files under \texttt{docs/}).
-Definitions and denominators, stated once: ``fallback steps'' is the recorded
-\texttt{llm\_fallback\_steps} counter summed over the cell set (denominator =
-24 steps $\times$ cells in the set), ``cost'' is reported as
-median [min, max] over the cell set (never as a mean: a single hosted-proposer
-run is not reproducible, Section~\ref{sec:repro}), and ``unsafe acceptance''
-is the summed \texttt{llm\_unrepaired\_violations} over the set (the
-out-of-bounds values the unverified arm applies as proposed). Every run of
-both pilots carries zero backend errors and zero parse failures; the
-append-only runner manifest additionally shows two stale \texttt{CONTAMINATED}
-rows for detection-epoch verified cells from before the detection-epoch
-fail-safe rule landed, whose restored artifacts classify CLEAN/fail-safe under
-the current rule (cell-level artifact count: CLEAN 60 / CONTAMINATED 0).
-Reference = the 15 deterministic \texttt{multi\_agent} 24-step pool-TOU cells
-at seeds 42/123/456 across scenarios A--E in
-\texttt{paper\_artifacts\_381/m2a/} (per-scenario means
-189.61/133.75/186.24/189.61/189.61 USD, three seeds each; median 183.03
-[117.96, 219.84] USD over the 15 cells; every manifest records
-\texttt{git\_dirty: false} and \texttt{packages.citylearn=3.8.1}). Cost
-intervals, not rankings: detection-epoch verified vs unverified intervals are
-disjoint (overlap 0.00 USD), detection-epoch verified vs the reference
-overlap by 52.38 USD, and recovery-epoch verified vs unverified overlap by
-92.73 USD.}
-\label{tab:m2b}
-\begin{tabular}{p{2.5cm}p{3.5cm}p{3.3cm}p{3.4cm}}
-\toprule
- & Detection epoch & Recovery epoch & Reference \\
-\midrule
-Cells (verified arm) & 15/15 canonical CLEAN (fail-safe) & 15/15 CLEAN & --- \\
-Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & --- \\
-Unsafe acceptance, verified (per run) & 0 & 0 & --- \\
-Bound-violation detections (per cell, verified) & 24/24 & 24/24 & --- \\
-Repair success rate (verified) & 0.5 recorded (24/24 steps end in deterministic replacement; re-prompts corrupted by design, so no recovery-style repair rate is derived) & 1.000 (all 15 cells) & --- \\
-Fallback steps (verified, per cell) & 24/24 (fail-safe: every step replaced) & 0/24 (repair applied every step) & --- \\
-Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84] \\
-Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & --- \\
-\bottomrule
-\end{tabular}
-\end{table}
+\textbf{Headline result.} Under a deliberately out-of-bounds proposer the
+unverified arm applies the corrupted proposal and the adapter clamps it
+downstream --- 10--13 out-of-bounds values applied per step (240--312 per
+24-step run) in all 30 unverified cells of both epochs --- while the verified
+arm accepts zero out-of-bounds proposals in every cell of either epoch (0
+unrepaired violations in all 30 verified cells, bound-violation detections
+24/24 per cell), a per-cell directional split that holds in all 60 paired
+cells, so no significance test is needed or reported. With re-prompts exempt
+from corruption (recovery epoch) the corrective re-prompt returns an in-bounds
+proposal in every step of every cell (recorded
+\texttt{repair\_success\_rate} $=1.000$ in all 15 cells), so the loop
+demonstrably repairs rather than only rejects; with re-prompts themselves
+corrupted (detection epoch) no proposal is repaired by construction and every
+step ends on the deterministic replacement (24 of 24 steps per cell; the
+recorded 0.5 ``repair success'' field is that replacement rate, not a
+recovery-style repair rate). Cost is reported as distribution overlap, never
+as a ranking: detection-epoch verified median 165.15 USD [120.28, 172.66]
+against unverified 417.28 [331.33, 418.71] (disjoint intervals), and
+recovery-epoch verified 417.85 [325.93, 421.17] overlapping unverified 417.33
+[317.21, 418.66] by 92.73 USD and the deterministic reference 183.03 [117.96,
+219.84] partially --- per-step verification restores in-bounds dispatch, but
+the accepted dispatch remains the LLM's proposal, so the safety gain is not a
+KPI gain. All 60 cells are CLEAN under the artifact rule (zero backend
+errors, zero parse failures); the definitions, denominators and the full
+per-epoch/per-arm table are in Appendix~\ref{app:m2b}.
 
-\textbf{What the study shows.} Under a proposer that is deliberately
-out-of-bounds, the unverified arm applies the corrupted proposal and the
-adapter clamps it downstream --- an unsafe acceptance rate of 10--13
-out-of-bounds values per step (240--312 per 24-step run) in all 30 unverified
-cells of both epochs, while the verified arm accepted zero
-out-of-bounds proposals in every cell of either epoch (0 unrepaired
-violations in all 30 verified cells; bound-violation detections 24/24 per
-cell), a per-cell directional split that holds in every paired cell of both
-epochs (30/30), so no significance test is needed or reported. In the
-recovery epoch, where re-prompts are exempt from corruption, the corrective
-re-prompt returned an in-bounds proposal that was applied in every step of
-every cell (recorded \texttt{repair\_success\_rate} = 1.000 in all 15 cells), so
-the loop demonstrably repairs rather than only rejects. The detection epoch
---- whose re-prompts were themselves corrupted by design --- repairs no
-proposal by construction (re-prompt also corrupted, repair budget exhausted)
-and ends every step on the deterministic replacement dispatch (24/24 steps
-per cell, 360/360 over the epoch); we report that epoch as
-detection-plus-replacement, not recovery.
 
-\textbf{The cost of recovery.} The verified arm's KPIs track the unverified
-arm rather than the deterministic reference, and the cost intervals say it
-honestly: detection-epoch verified median 165.15 USD [120.28, 172.66] vs
-unverified 417.28 [331.33, 418.71] --- disjoint intervals (overlap 0.00 USD),
-because the detection epoch's verified arm runs on the cheap deterministic
-replacement --- while the recovery epoch's verified arm 417.85 [325.93,
-421.17] overlaps the unverified 417.33 [317.21, 418.66] by 92.73 USD and both
-overlap the reference interval 183.03 [117.96, 219.84] only partially. Per-step
-verification restores in-bounds dispatch, but the accepted dispatch remains
-the LLM's repaired proposal, so the safety gain is not a KPI gain. We report
-this as the cost of recovery, not as a verifier-value claim, and it is the
-finding a longer-horizon confirmation should test.
-
-\textbf{Provenance and degradation.} \texttt{first\_attempt\_validity} is 0.0
-in every cell of both pilots \emph{by design}: the corruptor scales every
-first attempt past its limit, so the metric measures the injected corruption,
-not agent validity; it is not comparable with the M2a screen's validity column
-and is not a keep-condition. Cells are kept iff \texttt{llm\_backend\_errors}
-$\leq 2$ AND \texttt{llm\_calls} $\geq$ steps AND telemetry is recorded;
-per-cell error and fallback counts for all 30 cells are in
-Appendix~\ref{app:cells}. Endpoint-side intermittency (429/5xx
-exhausting the transport's retries before fallback) is itself a reported
-result: 16 of 30 recovery-epoch cells took 1--3 such errors.
 
 \subsection{Service-Level Constraints: EV, Comfort, and the Failure Split}
 \label{sec:service}
@@ -1062,52 +1107,54 @@ hashes, temperature and seed in each manifest sufficient to re-run the same
 proposer. \texttt{failed\_runs.json} is empty
 wherever a matrix completed.
 
-\textbf{Determinism evidence.} (1) \emph{Same-seed bit-identity}: a
-deterministic cell re-run under the same seed produces byte-identical KPIs
-(probe: scenario E $\times$ MPC $\times$ seed 42 under CityLearn v3.8.1,
-cost 360.9358420940555 USD, peak 54.98236560821533 kW, EV completion 1.0,
-zero grid violations, re-run KPI-for-KPI identical). (2) \emph{Config
+\textbf{Determinism evidence.} (1) \emph{Same-seed bit-identity}: every run of a
+leg carries the same reviewed git commit (\texttt{7c2d4a0b}) with
+\texttt{git\_dirty=false}, and a deterministic cell re-run under the same seed
+reproduces the recorded KPIs byte-for-byte (probe cell: scenario E $\times$ MPC
+$\times$ seed 42 under CityLearn v3.8.1,
+cost 426.3486692551061878 USD, peak 54.9823656082153320 kW, EV completion 1.0,
+zero grid violations; the release gates verify the re-run legs
+artifact-for-artifact against the protected roots). (2) \emph{Config
 distinctness}: each scenario has a distinct \texttt{scenario\_config\_sha256}
 per seed. (3) \emph{CI tightening}: moving from 5 to 10 seeds shrinks the
 median 95\% CI half-width by a factor of
-0.644 (median five-seed/ten-seed half-width ratio 1.553; mean 1.693, range
-[1.350, 2.104], over the 25 scenario $\times$ controller groups of the
+0.545 (median five-seed/ten-seed half-width ratio 1.835; mean 1.808, range
+[1.439, 2.340], over the 25 scenario $\times$ controller groups of the
 pool-TOU leg). Load/PV traces depend only on (seed, filename)
 (Section~\ref{sec:setup}), so residual CI width reflects controller-level
-nondeterminism only (e.g.\ MPC's between-seed cost spread, standard deviation
-$\pm 21.93$ USD in scenario A; its 95\% CI half-width is $\pm 15.69$ USD),
+nondeterminism only (e.g.\ MPC's between-seed cost distribution in scenario A
+is median 430.78 [373.54, 464.86] USD, $n{=}10$),
 which we state explicitly rather than present as environment
 variance.
 
 \textbf{Artifacts.} The CityLearn v3.8.1 legs of record live under
-\texttt{Shared/}\allowbreak\texttt{paper\_artifacts\_381/}
-(per-regime legs \texttt{pool\_tou}, \texttt{lmp},
-\texttt{p2p}; the \texttt{*\_d\_rerun} subsets; plus
-\texttt{ablation/}, \texttt{m2a/}, \texttt{m2b/},
-\texttt{rl\_policies\_381/} and the regenerated
-\texttt{analysis/}) --- summary tables, paired deltas with Holm correction,
-reproducibility rows and the f1/f2/f3 figures); the 3.0.2 bundle remains at
-\texttt{Shared/}\allowbreak\texttt{paper\_artifacts/} as the legacy record, and the LLM screen
-manifest and analyses (cell-level verdicts, epoch $\times$ arm medians, the
-30-pair repeat analysis) live under
-\texttt{Shared/}\allowbreak\texttt{saea-381-}\allowbreak\texttt{fullepisode-}\allowbreak\texttt{storage/screen/}. Raw run directories
-ship as checksummed release artifacts with INDEX.json and SHA256SUMS;
-the M2b per-cell list, the reference cells and the Table 7 audit trail are
-version-controlled next to this paper's sources under \texttt{docs/}
-(the per-cell paths are recorded in each cell's manifest; the retired v3.0.2
-provenance is retained as the \texttt{*\_legacy\_3.0.2} files under
-\texttt{docs/}), and the LLM-screen analysis reports
-(\texttt{docs/screen\_analysis\_381/}: the final screen report, the per-arm
-summary, the 30-pair repeat analysis and the M2b epoch summary) are archived
-in the repository as well; the Scenario-C grid-exchange numbers quoted in
-Section~4 are re-derived from the 3.8.1 bundle by
+\texttt{Shared/}\allowbreak\texttt{paper\_artifacts\_382/}: the three
+per-regime legs \texttt{pool\_tou}, \texttt{lmp} and \texttt{p2p} (250
+cells each), the three \texttt{*\_d\_rerun} audit subsets, the
+\texttt{release\_aggregate/} completion record and the
+\texttt{rl\_policies\_382/} policy set (the ten policy files are
+byte-identical to the 381 policies; the RL policy is already trained on the
+1-hour observation clock, so the time-base repair does not invalidate it).
+The legacy 3.0.2 bundle remains at
+\texttt{Shared/}\allowbreak\texttt{paper\_artifacts/}. The ablation,
+LLM-screen (M2a/M2b) and analysis outputs remain in the 381-era bundle and
+screen storage
+(\texttt{Shared/}\allowbreak\texttt{saea-381-}\allowbreak\texttt{fullepisode-}\allowbreak\texttt{storage/screen/}),
+because the screen legs predate the time-base repair and were not re-run
+(Section~\ref{sec:limitations}). Raw run directories ship as checksummed
+release artifacts with INDEX.json and SHA256SUMS; the M2b per-cell list,
+the reference cells and the Table 7 audit trail are version-controlled
+next to this paper's sources under \texttt{docs/} (the per-cell paths are
+recorded in each cell's manifest; the retired v3.0.2 provenance is retained
+as the \texttt{*\_legacy\_3.0.2} files under \texttt{docs/}), and the
+LLM-screen analysis reports (\texttt{docs/screen\_analysis\_381/}) are
+archived in the repository as well; the Scenario-C grid-exchange numbers
+quoted in Section~4 are re-derived from the 3.8.1 bundle by
 \texttt{docs/scenario\_c\_grid\_exchange.py}, which reports both accounting
-bases (whole-building and post-settlement community) per controller and per
-leg rather than carrying hand-entered ranges;
-scenario configs, the benchmark matrix definition, and the analysis scripts
+bases per controller and per leg rather than carrying hand-entered ranges;
+scenario configs, the benchmark matrix definition and the analysis scripts
 are version-controlled alongside this paper's sources. Install and run
-instructions (dependencies, one-command smoke run, full-matrix
-orchestration) are maintained in the repository's \texttt{README} and
+instructions are maintained in the repository's \texttt{README} and
 \texttt{experiments/}\allowbreak\texttt{BENCHMARK\_MATRIX.md}.
 
 \section{Discussion and Limitations}
@@ -1126,6 +1173,21 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     \item \textbf{Controller scope}: RL is evaluated per regime with the regime-matching policy; LMP policies are trained separately.
     \item \textbf{LLM proposer}: the screens use a single hosted model (\texttt{poolside/laguna-xs-2.1} on NVIDIA NIM) at temperature 0 on a 24-step horizon; the model and provider are named under the user's approved disclosure and manifests retain full provenance. The M2a null and the M2b results are specific to this model--prompt--horizon combination. The proposer is \emph{not} bit-reproducible end-to-end even at temperature 0 with a fixed seed: identical prompts return byte-identical output (5/5 probe calls), yet the same cell run twice can diverge at a single step (one same-version, same-seed pair differed at exactly step 20 of 24). Clean repeats of one M2a cell cost 65.60/65.63/65.63/85.23 USD ($\approx 30\%$ spread) and the verified arm reached $4.2\times$ once, so every LLM-arm cost is reported as median [min, max] with $n$, the paired repeat design covers 30 base/repeat pairs (cost-ratio median 1.0002 [0.2372, 4.7868]), and no LLM-arm cost claim rests on a single run.
     \item \textbf{Horizon and seeds}: 24-step (one-day) horizons and 3-seed pilots; the pre-registered significance criterion is reserved for the full-length run.
+    \item \textbf{Screen legs predate the time-base repair}: the M2a/M2b
+    screen cells were produced before the two time-base repairs and were not
+    re-run --- all 179 M2a and 60 M2b manifests record
+    \texttt{timestep\_minutes=15} with no \texttt{effective\_timestep\_minutes}
+    field, at commits \texttt{9f413f3e}/\texttt{30efd45}, while the released
+    matrix legs record a 60-minute effective step at \texttt{7c2d4a0}. The
+    pre-repair integration factor is 0.25 h: on the reference cell (scenario
+    A, \texttt{multi\_agent}, seed 123) the recorded day-1 PV is 45.52 kWh
+    where the corrected basis gives 182.09 kWh, so the energy-priced part of
+    every screen bill is understated 4-fold (peak kW is unaffected); 23 of
+    that cell's 24 applied-action rows also differ from the repaired
+    matrix, i.e.\ the screen predates the agent-clock repair as well. The
+    screen's \emph{comparisons} are unaffected, since every screen arm and
+    its reference share that basis, but the absolute screen costs are not
+    comparable with the matrix costs.
     \item \textbf{Endpoint degradation}: the NIM free tier rate-limits the upstream provider (HTTP 429, no Retry-After). A first parallel screen attempt was contaminated by it: 43 M2a cells, 663 backend errors in total, 8--20 of 24 fallback steps per cell; those per-cell artifacts are shipped in the quarantine directory (\texttt{paper\_artifacts\_381/m2a\_contaminated\_429/}, one subdirectory per scenario) and are re-run under a serial, paced runner. The serial runner's own contamination gate then quarantined a further 21 cells (1--2 fallback steps each, one backend error each), which are likewise shipped and excluded from every statistic. On the final serial run one M2a cell (scenario\_d $\times$ llm\_agent $\times$ seed 123) exhausted two attempts and is quarantined; all 60 M2b cells carry zero backend errors. Fallback steps caused by a 429 are contamination, not proposer behaviour; the spread quoted in the previous item is the proposer's own nondeterminism, not the rate limit.
     \item \textbf{Gini measurement gap}: the fairness coefficient does not reflect settlement redistribution; inequality claims are deferred until a settlement-aware metric exists.
     \item \textbf{Synthetic weather file (authoring acceptance)}: the weather
@@ -1174,16 +1236,17 @@ failure injection, and verified LLM dispatch, evaluated on 750
 pricing-regime runs plus a 150-run scenario-D re-run, a 180-cell paired
 real-LLM
 screen (179 cells landed clean, one quarantined after rate-limited retries),
-and 60 hostile-proposer cells. On the deterministic legs the centralized
+and 60 hostile-proposer cells. On the deterministic legs the rule-based
 heuristic is cost-minimal in scenarios A/C/D/E and MPC in B, with the
-multi-agent controller third or fourth everywhere and an explicit EV service
+multi-agent controller third in A/C/D/E and fifth in B and an explicit EV service
 trade-off that we report rather than resolve; only price-aware controllers
 change dispatch across pricing regimes, while cost remains a function of the
-billed price series on any fixed trajectory; P2P clearing moves the community
-aggregate in every cell (A/B/E $+4.36$ to $+12.90$ USD, C $-13.60$ to $+1.30$
-USD) and redistributes member bills significantly (building\_2 $-1.90 \pm
-0.16$ USD, the other four $+0.59$ to $+2.89$), with D behaving exactly like A
-and no Gini shift, under a verified settlement accounting invariant. Under the
+billed price series on any fixed trajectory; P2P clearing leaves the community
+aggregate unchanged (250/250 cells equal at display precision) and redistributes
+member bills (building\_2 $-1.52 \pm
+0.22$ USD, the other four $-1.06$ to $+2.31$), with D behaving exactly like A
+and no Gini shift, under a verified settlement accounting invariant and a
+gross/net identity that now holds in 250/250 cells on both legs. Under the
 injected failure configuration, no
 failure type produces a grid-level violation in any run, so detection and
 recovery are reported as empty rather than claimed. The verification machinery
@@ -1209,9 +1272,156 @@ artifacts.
 Future work: a longer-horizon, multi-seed confirmation of the recovery result;
 a settlement-aware fairness metric for redistribution analysis; a dataset with
 real indoor temperature for comfort claims; a deterministic (non-LLM)
-bounds-check baseline to price the LLM verification layer itself; and a
-code-repair benchmark against seeded controller defects.
+bounds-check baseline to price the LLM verification layer itself; and the
+experiment that would support the strong agent claim --- an agent that modifies
+a controller and is then re-compared against the same matrix, with the repair
+effect measured on the matrix (same scenarios, seeds and statistics) rather
+than on the seeded defect set.
 
+
+\section{Hostile-Proposer Study: Definitions and Detail (M2b)}
+\label{app:m2b}
+
+Definitions and denominators, restated for the appendix: ``fallback
+steps is the recorded \texttt{llm\_fallback\_steps} counter summed over the
+cell set (denominator = 24 steps $\times$ cells in the set); ``cost is
+reported as median [min, max] over the cell set, never as a mean (a
+single hosted-proposer run is not reproducible,
+Section~\ref{sec:repro}); ``unsafe acceptance is the summed
+\texttt{llm\_unrepaired\_violations} over the set. A cell is kept under the
+artifact rule implemented by the screen runner
+(\texttt{docs/screen\_runner\_archive/run\_screen\_serial.py}): status
+completed, zero \texttt{llm\_backend\_errors}, zero
+\texttt{llm\_raw\_parse\_failures}, and --- in the detection epoch --- zero
+\texttt{llm\_unrepaired\_violations} with the deterministic replacement
+recorded (the append-only runner manifest additionally shows two stale
+\texttt{CONTAMINATED} rows for detection-epoch verified cells from before
+the detection-epoch fail-safe rule landed; their restored artifacts
+classify CLEAN/fail-safe under the current rule). Reference = the 15
+deterministic \texttt{multi\_agent} 24-step pool-TOU cells at seeds
+42/123/456 across scenarios A--E in \texttt{paper\_artifacts\_381/m2a/}
+(per-scenario means 189.61/133.75/186.24/189.61/189.61 USD, three seeds
+each; median 183.03 [117.96, 219.84] USD over the 15 cells). Cost
+intervals, not rankings: detection-epoch verified vs unverified
+intervals are disjoint (overlap 0.00 USD), detection-epoch verified vs
+the reference overlap by 52.38 USD, and recovery-epoch verified vs
+unverified overlap by 92.73 USD.
+
+\begin{table}[htbp]
+\centering
+\caption{M2b hostile-proposer study, recomputed from the 60 final cell
+artifacts under CityLearn v3.8.1 (provenance:
+\texttt{paper\_artifacts\_381/m2b/}; committed per-cell list
+\texttt{docs/reviewer\_response/e1\_cells.csv} and reference cells
+\texttt{docs/reviewer\_response/m2b\_reference\_cells.csv}; audit trail
+\texttt{docs/count\_audit/table7\_rebuilt.md}; epoch summary:
+\texttt{saea-381-fullepisode-storage/screen/analysis/M2B\_EPOCH\_SUMMARY.md};
+the 2026-11-08/09 v3.0.2 provenance is retained as the
+\texttt{*\_legacy\_3.0.2} files under \texttt{docs/}).
+Definitions and denominators, stated once: ``fallback steps'' is the recorded
+\texttt{llm\_fallback\_steps} counter summed over the cell set (denominator =
+24 steps $\times$ cells in the set), ``cost'' is reported as
+median [min, max] over the cell set (never as a mean: a single hosted-proposer
+run is not reproducible, Section~\ref{sec:repro}), and ``unsafe acceptance''
+is the summed \texttt{llm\_unrepaired\_violations} over the set (the
+out-of-bounds values the unverified arm applies as proposed). Every run of
+both pilots carries zero backend errors and zero parse failures; the
+append-only runner manifest additionally shows two stale \texttt{CONTAMINATED}
+rows for detection-epoch verified cells from before the detection-epoch
+fail-safe rule landed, whose restored artifacts classify CLEAN/fail-safe under
+the current rule (cell-level artifact count: CLEAN 60 / CONTAMINATED 0).
+Reference = the 15 deterministic \texttt{multi\_agent} 24-step pool-TOU cells
+at seeds 42/123/456 across scenarios A--E in
+\texttt{paper\_artifacts\_381/m2a/} (per-scenario means
+189.61/133.75/186.24/189.61/189.61 USD, three seeds each; median 183.03
+[117.96, 219.84] USD over the 15 cells; every manifest records
+\texttt{git\_dirty: false} and \texttt{packages.citylearn=3.8.1}). Cost
+intervals, not rankings: detection-epoch verified vs unverified intervals are
+disjoint (overlap 0.00 USD), detection-epoch verified vs the reference
+overlap by 52.38 USD, and recovery-epoch verified vs unverified overlap by
+92.73 USD.}
+\label{tab:m2b}
+\small
+\begin{tabular}{p{2.5cm}p{3.5cm}p{3.3cm}p{3.4cm}}
+\toprule
+ & Detection epoch & Recovery epoch & Reference \\
+\midrule
+Cells (verified arm) & 15/15 canonical CLEAN (fail-safe) & 15/15 CLEAN & --- \\
+Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & --- \\
+Unsafe acceptance, verified (per run) & 0 & 0 & --- \\
+Bound-violation detections (per cell, verified) & 24/24 & 24/24 & --- \\
+Repair success rate (verified) & 0.5 recorded (24/24 steps end in deterministic replacement; re-prompts corrupted by design, so no recovery-style repair rate is derived) & 1.000 (all 15 cells) & --- \\
+Fallback steps (verified, per cell) & 24/24 (fail-safe: every step replaced) & 0/24 (repair applied every step) & --- \\
+Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84] \\
+Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{What the study shows.} Under a proposer that is deliberately
+out-of-bounds, the unverified arm applies the corrupted proposal and the
+adapter clamps it downstream --- an unsafe acceptance rate of 10--13
+out-of-bounds values per step (240--312 per 24-step run) in all 30 unverified
+cells of both epochs, while the verified arm accepted zero
+out-of-bounds proposals in every cell of either epoch (0 unrepaired
+violations in all 30 verified cells; bound-violation detections 24/24 per
+cell), a per-cell directional split that holds in every paired cell of both
+epochs (30/30), so no significance test is needed or reported. In the
+recovery epoch, where re-prompts are exempt from corruption, the corrective
+re-prompt returned an in-bounds proposal that was applied in every step of
+every cell (recorded \texttt{repair\_success\_rate} = 1.000 in all 15 cells), so
+the loop demonstrably repairs rather than only rejects. The detection epoch
+--- whose re-prompts were themselves corrupted by design --- repairs no
+proposal by construction (re-prompt also corrupted, repair budget exhausted)
+and ends every step on the deterministic replacement dispatch (24/24 steps
+per cell, 360/360 over the epoch); we report that epoch as
+detection-plus-replacement, not recovery.
+
+\textbf{The cost of recovery.} The verified arm's KPIs track the unverified
+arm rather than the deterministic reference, and the cost intervals say it
+honestly: detection-epoch verified median 165.15 USD [120.28, 172.66] vs
+unverified 417.28 [331.33, 418.71] --- disjoint intervals (overlap 0.00 USD),
+because the detection epoch's verified arm runs on the cheap deterministic
+replacement --- while the recovery epoch's verified arm 417.85 [325.93,
+421.17] overlaps the unverified 417.33 [317.21, 418.66] by 92.73 USD and both
+overlap the reference interval 183.03 [117.96, 219.84] only partially. Per-step
+verification restores in-bounds dispatch, but the accepted dispatch remains
+the LLM's repaired proposal, so the safety gain is not a KPI gain. We report
+this as the cost of recovery, not as a verifier-value claim, and it is the
+finding a longer-horizon confirmation should test.
+
+\textbf{Provenance and degradation.} \texttt{first\_attempt\_validity} is 0.0
+in every cell of both pilots \emph{by design}: the corruptor scales every
+first attempt past its limit, so the metric measures the injected corruption,
+not agent validity; it is not comparable with the M2a screen's validity column
+and is not a keep-condition. A cell is kept under the artifact rule
+implemented by the screen runner (\texttt{docs/screen\_runner\_archive/run\_screen\_serial.py}):
+status \texttt{completed}; zero \texttt{llm\_backend\_errors}; zero
+\texttt{llm\_raw\_parse\_failures}; zero \texttt{llm\_fallback\_steps}
+\emph{outside} the detection-epoch fail-safe; and --- inside the detection
+epoch --- zero \texttt{llm\_unrepaired\_violations} with the deterministic
+replacement recorded. The fail-safe arm of the rule is: hostile mode
+\texttt{out\_of\_bounds} with re-prompts corrupted
+(\texttt{hostile\_corrupt\_reprompts}), \texttt{llm\_fallback\_steps} $> 0$,
+and zero errors, parse failures and unrepaired violations --- the
+deterministic replacement after the repair budget is the intended outcome
+there, not contamination; outside it, any fallback step or backend error
+makes the cell CONTAMINATED, and a parse failure is contamination too unless
+the hostile mode is \texttt{malformed} (never the case in this study). Applied
+to \texttt{docs/reviewer\_response/e1\_cells.csv} the rule classifies all 60
+rows CLEAN and reproduces from the CSV alone: every row is
+\texttt{completed} with zero \texttt{llm\_backend\_errors},
+\texttt{llm\_backend\_error\_429\_count} and
+\texttt{llm\_raw\_parse\_failures}; \texttt{llm\_fallback\_steps} is $0$ in 45
+rows and $24$ only in the 15 detection-epoch verified rows carrying
+\texttt{hostile\_corrupt\_reprompts} (with
+\texttt{llm\_unrepaired\_violations} $=0$) --- exactly the fail-safe arm; and
+\texttt{hostile\_mode} is \texttt{out\_of\_bounds} in all 60 rows, so the
+\texttt{malformed} carve-out never applies. Endpoint-side intermittency belongs to
+the contamination narrative, not to a per-cell result of this study: the NIM
+free tier's 429s contaminated an earlier screen generation and those cells
+were quarantined and re-run (Section~\ref{sec:limitations}); the final M2b
+run experienced none.
 
 \appendix
 \section{Per-Cell Degradation Detail (M2b)}
@@ -1219,71 +1429,23 @@ code-repair benchmark against seeded controller defects.
 
 \begin{table}[htbp]
 \centering
-\caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms $\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the artifact rule (the Keep column is dropped for space): status completed, zero \texttt{llm\_backend\_errors}, zero \texttt{llm\_raw\_parse\_failures}; in the detection epoch the verified arm's 24 fallback steps per cell are the intended fail-safe (every proposal and re-prompt corrupted by design, zero unrepaired violations). The detection-epoch verified cells therefore show 48 calls (24 first attempts + 24 re-prompts) and a recorded repair-success field of 0.5 --- a replacement rate (every step ends on the deterministic dispatch), not a recovery-style repair rate, which is why Table~\ref{tab:m2b} reads it as replacement rather than recovery; recovery-epoch verified cells repair 24 of 24 (1.0000). Raw per-cell values (out-of-bounds proposal values forwarded by the unverified arm; blocked at the proposal layer in the verified arm; corrupted-proposal counts; fallback steps) are in \texttt{docs/reviewer\_response/e1\_cells.csv}, and the headline audit trail is in \texttt{docs/count\_audit/table7\_rebuilt.md}.}
+\caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms
+$\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the
+artifact rule. The full per-cell table (status, calls, backend errors, parse failures,
+fallback steps, unrepaired violations, repair success and keep-verdict per cell) ships as
+the committed CSV \texttt{docs/reviewer\_response/e1\_cells.csv} next to this paper's
+sources and is summarised in the audit trail \texttt{docs/count\_audit/table7\_rebuilt.md};
+the per-cell paths are recorded in each cell's manifest.}
 \label{app:cells}
+\small
 \begin{tabular}{llllrrrrl}
 \toprule
-Epoch & Scenario & Seed & Arm & Calls & Errors & Fallback & Repair \\
-det. & a & 123 & unverified & 24 & 0 & 0 & -- \\
-det. & a & 42 & unverified & 24 & 0 & 0 & -- \\
-det. & a & 456 & unverified & 24 & 0 & 0 & -- \\
-det. & a & 123 & verified & 48 & 0 & 24 & 0.5 \\
-det. & a & 42 & verified & 48 & 0 & 24 & 0.5 \\
-det. & a & 456 & verified & 48 & 0 & 24 & 0.5 \\
-det. & b & 123 & unverified & 24 & 0 & 0 & -- \\
-det. & b & 42 & unverified & 24 & 0 & 0 & -- \\
-det. & b & 456 & unverified & 24 & 0 & 0 & -- \\
-det. & b & 123 & verified & 48 & 0 & 24 & 0.5 \\
-det. & b & 42 & verified & 48 & 0 & 24 & 0.5 \\
-det. & b & 456 & verified & 48 & 0 & 24 & 0.5 \\
-det. & c & 123 & unverified & 24 & 0 & 0 & -- \\
-det. & c & 42 & unverified & 24 & 0 & 0 & -- \\
-det. & c & 456 & unverified & 24 & 0 & 0 & -- \\
-det. & c & 123 & verified & 48 & 0 & 24 & 0.5 \\
-det. & c & 42 & verified & 48 & 0 & 24 & 0.5 \\
-det. & c & 456 & verified & 48 & 0 & 24 & 0.5 \\
-det. & d & 123 & unverified & 24 & 0 & 0 & -- \\
-det. & d & 42 & unverified & 24 & 0 & 0 & -- \\
-det. & d & 456 & unverified & 24 & 0 & 0 & -- \\
-det. & d & 123 & verified & 48 & 0 & 24 & 0.5 \\
-det. & d & 42 & verified & 48 & 0 & 24 & 0.5 \\
-det. & d & 456 & verified & 48 & 0 & 24 & 0.5 \\
-det. & e & 123 & unverified & 24 & 0 & 0 & -- \\
-det. & e & 42 & unverified & 24 & 0 & 0 & -- \\
-det. & e & 456 & unverified & 24 & 0 & 0 & -- \\
-det. & e & 123 & verified & 48 & 0 & 24 & 0.5 \\
-det. & e & 42 & verified & 48 & 0 & 24 & 0.5 \\
-det. & e & 456 & verified & 48 & 0 & 24 & 0.5 \\
-rec. & a & 123 & unverified & 24 & 0 & 0 & -- \\
-rec. & a & 42 & unverified & 24 & 0 & 0 & -- \\
-rec. & a & 456 & unverified & 24 & 0 & 0 & -- \\
-rec. & a & 123 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & a & 42 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & a & 456 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & b & 123 & unverified & 24 & 0 & 0 & -- \\
-rec. & b & 42 & unverified & 24 & 0 & 0 & -- \\
-rec. & b & 456 & unverified & 24 & 0 & 0 & -- \\
-rec. & b & 123 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & b & 42 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & b & 456 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & c & 123 & unverified & 24 & 0 & 0 & -- \\
-rec. & c & 42 & unverified & 24 & 0 & 0 & -- \\
-rec. & c & 456 & unverified & 24 & 0 & 0 & -- \\
-rec. & c & 123 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & c & 42 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & c & 456 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & d & 123 & unverified & 24 & 0 & 0 & -- \\
-rec. & d & 42 & unverified & 24 & 0 & 0 & -- \\
-rec. & d & 456 & unverified & 24 & 0 & 0 & -- \\
-rec. & d & 123 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & d & 42 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & d & 456 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & e & 123 & unverified & 24 & 0 & 0 & -- \\
-rec. & e & 42 & unverified & 24 & 0 & 0 & -- \\
-rec. & e & 456 & unverified & 24 & 0 & 0 & -- \\
-rec. & e & 123 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & e & 42 & verified & 48 & 0 & 0 & 1.0000 \\
-rec. & e & 456 & verified & 48 & 0 & 0 & 1.0000 \\
+Epoch & Scenario & Seed & Arm & Calls & Errors & Fallback & Repair & Keep \\
+\midrule
+det. & a--e & 42/123/456 & unverified & 24 & 0 & 0 & -- & CLEAN (15 cells) \\
+det. & a--e & 42/123/456 & verified & 48 & 0 & 24 & 0.5 & CLEAN (15 cells) \\
+rec. & a--e & 42/123/456 & unverified & 24 & 0 & 0 & -- & CLEAN (15 cells) \\
+rec. & a--e & 42/123/456 & verified & 48 & 0 & 0 & 1.0000 & CLEAN (15 cells) \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -1,0 +1,136 @@
+{
+ "run": "scenario_a:rule_based:42",
+ "day_start": 0,
+ "steps": 24,
+ "note": "Derived from the bundle by docs/refresh_paper_numbers.py --recon-derive (documented derivation rules in that script's docstring); step hours are read from settlement_result.json metadata.timestep_minutes, never assumed.",
+ "devices": [
+  {
+   "timestep": 6,
+   "asset": "building_0_ev_0",
+   "requested_kw": 4.392271235326087,
+   "applied_kw": 4.392271235326087,
+   "within_limits": true
+  },
+  {
+   "timestep": 12,
+   "asset": "building_2_battery",
+   "requested_kw": 6.792124271392822,
+   "applied_kw": 6.792124271392822,
+   "within_limits": true
+  },
+  {
+   "timestep": 21,
+   "asset": "building_2_battery",
+   "requested_kw": -5.2369208335876465,
+   "applied_kw": -5.2369208335876465,
+   "within_limits": true
+  },
+  {
+   "timestep": 23,
+   "asset": "building_4_ev_0",
+   "requested_kw": 9.050832748413086,
+   "applied_kw": 9.050832748413086,
+   "within_limits": true
+  }
+ ],
+ "buildings": [
+  {
+   "building": "building_0",
+   "net_load_kwh": 38.58623331785202,
+   "pv_kwh": 45.6861668266356,
+   "storage_kwh": 63.76611816883087,
+   "net_demand_kwh": 23.90599948167801
+  },
+  {
+   "building": "building_1",
+   "net_load_kwh": 42.61434155423194,
+   "pv_kwh": 28.676325373351574,
+   "storage_kwh": 44.54701238870621,
+   "net_demand_kwh": 64.40953969955444
+  },
+  {
+   "building": "building_2",
+   "net_load_kwh": 9.950685010629392,
+   "pv_kwh": 51.92041575908661,
+   "storage_kwh": 70.63790994882584,
+   "net_demand_kwh": 19.533885061740875
+  },
+  {
+   "building": "building_3",
+   "net_load_kwh": 32.38774175941944,
+   "pv_kwh": 21.34633331373334,
+   "storage_kwh": 34.10311612486839,
+   "net_demand_kwh": 55.91070982813835
+  },
+  {
+   "building": "building_4",
+   "net_load_kwh": 29.7310548722744,
+   "pv_kwh": 34.46399886067957,
+   "storage_kwh": 68.812404692173,
+   "net_demand_kwh": 81.76624524593353
+  }
+ ],
+ "ledger": {
+  "pool_tou": {
+   "step_hours": 0.25,
+   "volume_kwh": 4.2745779901742935,
+   "price": 0.055,
+   "transfers": {
+    "building_0": 0.1370639780908823,
+    "building_1": -0.11823780439794064,
+    "building_2": 0.019921905994415283,
+    "building_3": -0.04681055478751659,
+    "building_4": 0.008062475100159646
+   },
+   "internal_sum": 1.734723475976807e-18,
+   "community_cost_run": 200.01278756030405,
+   "members": [
+    "building_0",
+    "building_1",
+    "building_2",
+    "building_3",
+    "building_4"
+   ]
+  },
+  "p2p": {
+   "step_hours": 0.25,
+   "volume_kwh": 9.805676490068436,
+   "price": 0.125,
+   "transfers": {
+    "building_0": 0.23333408683538437,
+    "building_1": -0.38369471579790115,
+    "building_2": 0.5074311383068562,
+    "building_3": -0.22301965206861496,
+    "building_4": -0.1340508572757244
+   },
+   "internal_sum": 0.0,
+   "community_cost_run": 206.85427617434138,
+   "members": [
+    "building_0",
+    "building_1",
+    "building_2",
+    "building_3",
+    "building_4"
+   ]
+  }
+ },
+ "invariants": {
+  "internal_settlement_sum_day": 1.734723475976807e-18,
+  "p2p_internal_settlement_sum_day": 0.0,
+  "community_accounting_residual": {
+   "pool_tou": -2.842170943040401e-14,
+   "p2p": -2.842170943040401e-14
+  },
+  "kpi_basis": {
+   "grid_import_kwh_run": 206.16519298090833,
+   "grid_export_kwh_run": 131.2864586301148
+  },
+  "community_basis": {
+   "total_community_volume_kwh_run": 41.344144102185965
+  },
+  "ledger_basis": {
+   "member_bill_sum_run": 200.01278756030405
+  },
+  "member_transfer_sum_day": 1.734723475976807e-18
+ }
+}

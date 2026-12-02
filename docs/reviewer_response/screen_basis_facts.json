@@ -1,0 +1,133 @@
+{
+  "note": "Derived from the artifacts' own manifests; no value is hand-typed.",
+  "reviewed_commit_382_bundle": "7c2d4a0bd498c8d3d18a4dd90e9e842b02afd517",
+  "screen_legs": {
+    "m2a": {
+      "leg": "m2a",
+      "cells": 179,
+      "timestep_minutes_values": {
+        "15": 179
+      },
+      "effective_timestep_minutes_values": {
+        "null": 179
+      },
+      "cells_with_effective_timestep": 0,
+      "history_steps_values": {
+        "24": 179
+      },
+      "git_commits": {
+        "9f413f3e6d6e72e1a0889ac6add9602deb172949": 179
+      },
+      "git_dirty_values": {
+        "false": 179
+      },
+      "citylearn_versions": {
+        "3.8.1": 179
+      },
+      "simulated_window_hours": {
+        "min": 6.0,
+        "max": 6.0
+      }
+    },
+    "m2b": {
+      "leg": "m2b",
+      "cells": 60,
+      "timestep_minutes_values": {
+        "15": 60
+      },
+      "effective_timestep_minutes_values": {
+        "null": 60
+      },
+      "cells_with_effective_timestep": 0,
+      "history_steps_values": {
+        "24": 60
+      },
+      "git_commits": {
+        "9f413f3e6d6e72e1a0889ac6add9602deb172949": 47,
+        "30efd457276f0260e07eb0e6ec2635eace5506d0": 13
+      },
+      "git_dirty_values": {
+        "false": 52,
+        "true": 8
+      },
+      "citylearn_versions": {
+        "3.8.1": 60
+      },
+      "simulated_window_hours": {
+        "min": 6.0,
+        "max": 6.0
+      }
+    },
+    "m2a_contaminated_429": {
+      "leg": "m2a_contaminated_429",
+      "cells": 43,
+      "timestep_minutes_values": {
+        "15": 43
+      },
+      "effective_timestep_minutes_values": {
+        "null": 43
+      },
+      "cells_with_effective_timestep": 0,
+      "history_steps_values": {
+        "24": 43
+      },
+      "git_commits": {
+        "f1434b2c21a30382eeb4d3e4691f32d0b478c4c4": 43
+      },
+      "git_dirty_values": {
+        "false": 43
+      },
+      "citylearn_versions": {
+        "3.8.1": 43
+      },
+      "simulated_window_hours": {
+        "min": 6.0,
+        "max": 6.0
+      }
+    },
+    "m2b_contaminated_429": {
+      "leg": "m2b_contaminated_429",
+      "cells": 0,
+      "timestep_minutes_values": {},
+      "effective_timestep_minutes_values": {},
+      "cells_with_effective_timestep": 0,
+      "history_steps_values": {},
+      "git_commits": {},
+      "git_dirty_values": {},
+      "citylearn_versions": {},
+      "simulated_window_hours": {
+        "min": null,
+        "max": null
+      }
+    }
+  },
+  "matrix_legs_382": {
+    "pool_tou": {
+      "leg": "pool_tou",
+      "(timestep_minutes, effective_timestep_minutes)": {
+        "15/60": 250
+      },
+      "history_steps": {
+        "168": 250
+      }
+    },
+    "lmp": {
+      "leg": "lmp",
+      "(timestep_minutes, effective_timestep_minutes)": {
+        "15/60": 250
+      },
+      "history_steps": {
+        "168": 250
+      }
+    },
+    "p2p": {
+      "leg": "p2p",
+      "(timestep_minutes, effective_timestep_minutes)": {
+        "15/60": 250
+      },
+      "history_steps": {
+        "168": 250
+      }
+    }
+  }
+}
