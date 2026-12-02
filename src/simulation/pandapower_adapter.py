@@ -187,6 +187,7 @@ class PandapowerAdapter:
         self.convergence_history: List[bool] = []
         self.voltage_history: List[Dict[int, float]] = []
         self.loading_history: List[Dict[str, Dict[int, float]]] = []
+        self.loss_history: List[float] = []
         self.lmp_opf_fallback_steps = 0  # Counter for LMP OPF fallback steps
 
         self._create_network()
@@ -1060,6 +1061,9 @@ class PandapowerAdapter:
             )
 
         self.convergence_history.append(converged)
+        self.loss_history.append(
+            self.calculate_losses()["total_active_loss_kw"] if converged else 0.0
+        )
         self.time_step += 1
 
         return converged, report
@@ -1241,49 +1245,42 @@ class PandapowerAdapter:
                 "trafo_losses_kw": {},
             }
 
-        # Line losses
-        line_losses_kw = {}
-        total_active_loss = 0.0
-        total_reactive_loss = 0.0
+        # Use pandapower's solved power-flow losses, not an I^2R estimate from
+        # loading percentages. This is reporting only and does not alter dispatch.
+        def _read_result(result):
+            active = {}
+            reactive = 0.0
+            if result is None or len(result) == 0:
+                return active, reactive
+            for idx in result.index:
+                try:
+                    active_mw = (
+                        float(result.at[idx, "pl_mw"])
+                        if "pl_mw" in result.columns
+                        else 0.0
+                    )
+                    reactive_mvar = (
+                        float(result.at[idx, "ql_mvar"])
+                        if "ql_mvar" in result.columns
+                        else 0.0
+                    )
+                except (TypeError, ValueError):
+                    continue
+                if np.isfinite(active_mw):
+                    active[idx] = active_mw * 1000.0
+                if np.isfinite(reactive_mvar):
+                    reactive += reactive_mvar * 1000.0
+            return active, reactive
 
-        if len(self.net.res_line) > 0:
-            for idx in self.net.res_line.index:
-                # P_loss = I^2 * R (approximate from loading)
-                loading = self.net.res_line.at[idx, "loading_percent"] / 100.0
-                r_ohm = (
-                    self.net.line.at[idx, "r_ohm_per_km"]
-                    * self.net.line.at[idx, "length_km"]
-                )
-                # Approximate current from loading and thermal limit
-                i_max = self.net.line.at[idx, "max_i_ka"] * 1000  # A
-                i_actual = loading * i_max
-                p_loss_kw = (i_actual**2) * r_ohm / 1000  # kW
-                line_losses_kw[idx] = p_loss_kw
-                total_active_loss += p_loss_kw
-
-        # Transformer losses
+        line_losses_kw, total_reactive_loss = _read_result(self.net.res_line)
         trafo_losses_kw = {}
-        if len(self.net.res_trafo) > 0:
-            for idx in self.net.res_trafo.index:
-                loading = self.net.res_trafo.at[idx, "loading_percent"] / 100.0
-                pfe_kw = (
-                    self.net.trafo.at[idx, "pfe_kw"]
-                    if "pfe_kw" in self.net.trafo.columns
-                    else 0
-                )
-                vkr = (
-                    self.net.trafo.at[idx, "vkr_percent"]
-                    if "vkr_percent" in self.net.trafo.columns
-                    else 1.0
-                )
-                sn_mva = self.net.trafo.at[idx, "sn_mva"]
-                p_load_loss_kw = (loading**2) * vkr * sn_mva * 1000 / 100  # kW
-                p_loss_kw = pfe_kw + p_load_loss_kw
-                trafo_losses_kw[idx] = p_loss_kw
-                total_active_loss += p_loss_kw
+        if hasattr(self.net, "res_trafo"):
+            trafo_losses_kw, trafo_reactive = _read_result(self.net.res_trafo)
+            total_reactive_loss += trafo_reactive
 
         return {
-            "total_active_loss_kw": total_active_loss,
+            "total_active_loss_kw": sum(line_losses_kw.values())
+            + sum(trafo_losses_kw.values()),
             "total_reactive_loss_kvar": total_reactive_loss,
             "line_losses_kw": line_losses_kw,
             "trafo_losses_kw": trafo_losses_kw,
@@ -1451,17 +1448,18 @@ class PandapowerAdapter:
         return results
 
     def get_enhanced_kpis(self, timestep_hours: float = 0.25) -> Dict[str, Any]:
-        """Get enhanced KPIs including grid metrics on the supplied time basis."""
+        """Get enhanced KPIs including grid metrics on the supplied time basis.
+
+        ``total_active_loss_kwh`` integrates the solved loss rate once per
+        power-flow solve, including grid-loop re-solves within a timestep; it is
+        not a once-per-timestep or community-boundary-only quantity.
+        """
         if not self.convergence_history:
             return {}
 
-        losses = self.calculate_losses()
-
         return {
             "grid_convergence_rate": np.mean(self.convergence_history),
-            "total_active_loss_kwh": losses["total_active_loss_kw"]
-            * len(self.convergence_history)
-            * timestep_hours,
+            "total_active_loss_kwh": sum(self.loss_history) * timestep_hours,
             "avg_voltage_pu": (
                 np.mean([np.mean(list(v.values())) for v in self.voltage_history])
                 if self.voltage_history
@@ -1495,6 +1493,7 @@ class PandapowerAdapter:
         self.convergence_history = []
         self.voltage_history = []
         self.loading_history = []
+        self.loss_history = []
 
     def export_results(self, output_path: str):
         """Export network and results to JSON."""
