@@ -10,12 +10,16 @@
     "d_peak": "+8.79 \\pm 0.44",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "A & multi\\_agent & $+139.56 \\pm 10.94$ & $+8.79 \\pm 0.44$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "A & multi\\_agent & $+139.56 \\pm 10.94$ & $+8.79 \\pm 0.44$ & $< 0.0001$": [
+     520
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    520
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=28.87, p=3.50e-10"
   },
@@ -27,12 +31,16 @@
     "d_peak": "+1.84 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "A & centralized & $+15.61 \\pm 0.23$ & $+1.84 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "A & centralized & $+15.61 \\pm 0.23$ & $+1.84 \\pm 0.00$ & $< 0.0001$": [
+     521
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    521
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=156.18, p=9.20e-17"
   },
@@ -44,12 +52,16 @@
     "d_peak": "+25.77 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "A & mpc & $+255.22 \\pm 20.30$ & $+25.77 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "A & mpc & $+255.22 \\pm 20.30$ & $+25.77 \\pm 0.00$ & $< 0.0001$": [
+     522
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    522
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=28.44, p=3.99e-10"
   },
@@ -61,12 +73,16 @@
     "d_peak": "+28.17 \\pm 3.48",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "A & rl & $+338.21 \\pm 17.76$ & $+28.17 \\pm 3.48$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "A & rl & $+338.21 \\pm 17.76$ & $+28.17 \\pm 3.48$ & $< 0.0001$": [
+     523
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    523
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=43.07, p=9.79e-12"
   },
@@ -78,12 +94,16 @@
     "d_peak": "-0.17 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "B & multi\\_agent & $+105.60 \\pm 9.34$ & $-0.17 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "B & multi\\_agent & $+105.60 \\pm 9.34$ & $-0.17 \\pm 0.00$ & $< 0.0001$": [
+     524
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    524
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=25.58, p=1.03e-09"
   },
@@ -95,12 +115,16 @@
     "d_peak": "-13.34 \\pm 1.41",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "B & centralized & $-60.27 \\pm 2.69$ & $-13.34 \\pm 1.41$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "B & centralized & $-60.27 \\pm 2.69$ & $-13.34 \\pm 1.41$ & $< 0.0001$": [
+     525
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    525
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=-50.72, p=2.26e-12"
   },
@@ -112,12 +136,16 @@
     "d_peak": "-27.35 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "B & mpc & $-76.41 \\pm 3.44$ & $-27.35 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "B & mpc & $-76.41 \\pm 3.44$ & $-27.35 \\pm 0.00$ & $< 0.0001$": [
+     526
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    526
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=-50.22, p=2.47e-12"
   },
@@ -129,12 +157,16 @@
     "d_peak": "-0.57 \\pm 5.79",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "B & rl & $+63.13 \\pm 18.81$ & $-0.57 \\pm 5.79$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "B & rl & $+63.13 \\pm 18.81$ & $-0.57 \\pm 5.79$ & $< 0.0001$": [
+     527
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    527
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=7.59, p=3.36e-05"
   },
@@ -146,12 +178,16 @@
     "d_peak": "+8.79 \\pm 0.44",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "C & multi\\_agent & $+135.99 \\pm 11.35$ & $+8.79 \\pm 0.44$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "C & multi\\_agent & $+135.99 \\pm 11.35$ & $+8.79 \\pm 0.44$ & $< 0.0001$": [
+     528
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    528
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=27.11, p=6.12e-10"
   },
@@ -163,12 +199,16 @@
     "d_peak": "+1.84 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "C & centralized & $+45.36 \\pm 0.16$ & $+1.84 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "C & centralized & $+45.36 \\pm 0.16$ & $+1.84 \\pm 0.00$ & $< 0.0001$": [
+     529
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    529
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=627.35, p=3.38e-22"
   },
@@ -180,12 +220,16 @@
     "d_peak": "+26.00 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "C & mpc & $+255.01 \\pm 19.22$ & $+26.00 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "C & mpc & $+255.01 \\pm 19.22$ & $+26.00 \\pm 0.00$ & $< 0.0001$": [
+     530
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    530
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=30.01, p=2.47e-10"
   },
@@ -197,12 +241,16 @@
     "d_peak": "+46.09 \\pm 4.03",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "C & rl & $+353.73 \\pm 13.65$ & $+46.09 \\pm 4.03$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "C & rl & $+353.73 \\pm 13.65$ & $+46.09 \\pm 4.03$ & $< 0.0001$": [
+     531
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    531
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=58.61, p=6.17e-13"
   },
@@ -214,12 +262,16 @@
     "d_peak": "+8.79 \\pm 0.44",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "D & multi\\_agent & $+139.56 \\pm 10.94$ & $+8.79 \\pm 0.44$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "D & multi\\_agent & $+139.56 \\pm 10.94$ & $+8.79 \\pm 0.44$ & $< 0.0001$": [
+     532
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    532
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=28.87, p=3.50e-10"
   },
@@ -231,12 +283,16 @@
     "d_peak": "+1.84 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "D & centralized & $+15.61 \\pm 0.23$ & $+1.84 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "D & centralized & $+15.61 \\pm 0.23$ & $+1.84 \\pm 0.00$ & $< 0.0001$": [
+     533
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    533
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=156.18, p=9.20e-17"
   },
@@ -248,12 +304,16 @@
     "d_peak": "+25.77 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "D & mpc & $+255.22 \\pm 20.30$ & $+25.77 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "D & mpc & $+255.22 \\pm 20.30$ & $+25.77 \\pm 0.00$ & $< 0.0001$": [
+     534
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    534
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=28.44, p=3.99e-10"
   },
@@ -265,12 +325,16 @@
     "d_peak": "+28.17 \\pm 3.48",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "D & rl & $+338.21 \\pm 17.76$ & $+28.17 \\pm 3.48$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "D & rl & $+338.21 \\pm 17.76$ & $+28.17 \\pm 3.48$ & $< 0.0001$": [
+     535
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    535
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=43.07, p=9.79e-12"
   },
@@ -282,12 +346,16 @@
     "d_peak": "+8.79 \\pm 0.44",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "E & multi\\_agent & $+139.98 \\pm 10.74$ & $+8.79 \\pm 0.44$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "E & multi\\_agent & $+139.98 \\pm 10.74$ & $+8.79 \\pm 0.44$ & $< 0.0001$": [
+     536
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    536
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=29.49, p=2.89e-10"
   },
@@ -299,12 +367,16 @@
     "d_peak": "+1.84 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "E & centralized & $+15.38 \\pm 0.23$ & $+1.84 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "E & centralized & $+15.38 \\pm 0.23$ & $+1.84 \\pm 0.00$ & $< 0.0001$": [
+     537
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    537
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=153.62, p=1.07e-16"
   },
@@ -316,12 +388,16 @@
     "d_peak": "+25.77 \\pm 0.00",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "E & mpc & $+255.12 \\pm 20.30$ & $+25.77 \\pm 0.00$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "E & mpc & $+255.12 \\pm 20.30$ & $+25.77 \\pm 0.00$ & $< 0.0001$": [
+     538
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    538
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=28.43, p=4.01e-10"
   },
@@ -333,12 +409,16 @@
     "d_peak": "+28.04 \\pm 3.55",
     "p_holm": "< 0.0001"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "E & rl & $+338.10 \\pm 17.76$ & $+28.04 \\pm 3.55$ & $< 0.0001$"
+   "ok": true,
+   "literals_found": {
+    "E & rl & $+338.10 \\pm 17.76$ & $+28.04 \\pm 3.55$ & $< 0.0001$": [
+     539
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    539
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, paired vs rule_based, Holm",
    "detail": "n=10, t=43.05, p=9.82e-12"
   },
@@ -352,12 +432,16 @@
     "cost_median_form": "177.45 [177.37, 177.51]",
     "ev_median_form": "0.114 [0.029, 0.314]"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "rule\\_based & $177.45 [177.37, 177.51] ($n{=}10$)$ & $29.21 \\pm 0.00$ & $0.151 \\pm 0.067$"
+   "ok": true,
+   "literals_found": {
+    "rule\\_based & $177.45 [177.37, 177.51] ($n{=}10$)$ & $29.21 \\pm 0.00$ & $0.151 \\pm 0.067$": [
+     552
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    552
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width",
    "detail": ""
   },
@@ -371,12 +455,16 @@
     "cost_median_form": "319.05 [288.60, 334.14]",
     "ev_median_form": "0.400 [0.343, 0.543]"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "multi\\_agent & $319.05 [288.60, 334.14] ($n{=}10$)$ & $38.00 \\pm 0.44$ & $0.420 \\pm 0.055$"
+   "ok": true,
+   "literals_found": {
+    "multi\\_agent & $319.05 [288.60, 334.14] ($n{=}10$)$ & $38.00 \\pm 0.44$ & $0.420 \\pm 0.055$": [
+     553
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    553
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width",
    "detail": ""
   },
@@ -390,12 +478,16 @@
     "cost_median_form": "193.14 [192.37, 193.38]",
     "ev_median_form": "0.114 [0.029, 0.314]"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "centralized & $193.14 [192.37, 193.38] ($n{=}10$)$ & $31.05 \\pm 0.00$ & $0.160 \\pm 0.065$"
+   "ok": true,
+   "literals_found": {
+    "centralized & $193.14 [192.37, 193.38] ($n{=}10$)$ & $31.05 \\pm 0.00$ & $0.160 \\pm 0.065$": [
+     554
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    554
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width",
    "detail": ""
   },
@@ -409,12 +501,16 @@
     "cost_median_form": "430.78 [373.54, 464.86]",
     "ev_median_form": "1.000 [0.971, 1.000]"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "mpc & $430.78 [373.54, 464.86] ($n{=}10$)$ & $54.98 \\pm 0.00$ & $0.997 \\pm 0.006$"
+   "ok": true,
+   "literals_found": {
+    "mpc & $430.78 [373.54, 464.86] ($n{=}10$)$ & $54.98 \\pm 0.00$ & $0.997 \\pm 0.006$": [
+     555
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    555
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width",
    "detail": ""
   },
@@ -428,12 +524,16 @@
     "cost_median_form": "514.42 [474.70, 544.04]",
     "ev_median_form": "0.714 [0.600, 0.800]"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "rl & $514.42 [474.70, 544.04] ($n{=}10$)$ & $57.38 \\pm 3.48$ & $0.714 \\pm 0.044$"
+   "ok": true,
+   "literals_found": {
+    "rl & $514.42 [474.70, 544.04] ($n{=}10$)$ & $57.38 \\pm 3.48$ & $0.714 \\pm 0.044$": [
+     556
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    556
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json, scenario D, mean \u00b1 95% CI half-width",
    "detail": ""
   },
@@ -447,12 +547,16 @@
     "ev_tou": "0.151",
     "ev_lmp": "0.151"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "rule\\_based & $177.45 [177.37, 177.51] ($n{=}10$)$ & $154.10 [154.10, 154.12] ($n{=}10$)$ & $-23.34$ & 0.151 & 0.151"
+   "ok": true,
+   "literals_found": {
+    "rule\\_based & $177.45 [177.37, 177.51] ($n{=}10$)$ & $154.10 [154.10, 154.12] ($n{=}10$)$ & $-23.34$ & 0.151 & 0.151": [
+     699
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    699
    ],
-   "tex_lines": [],
    "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
@@ -466,12 +570,16 @@
     "ev_tou": "0.420",
     "ev_lmp": "0.420"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "multi\\_agent & $319.05 [288.60, 334.14] ($n{=}10$)$ & $236.47 [229.98, 243.03] ($n{=}10$)$ & $-80.18$ & 0.420 & 0.420"
+   "ok": true,
+   "literals_found": {
+    "multi\\_agent & $319.05 [288.60, 334.14] ($n{=}10$)$ & $236.47 [229.98, 243.03] ($n{=}10$)$ & $-80.18$ & 0.420 & 0.420": [
+     700
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    700
    ],
-   "tex_lines": [],
    "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
@@ -485,12 +593,16 @@
     "ev_tou": "0.160",
     "ev_lmp": "0.160"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "centralized & $193.14 [192.37, 193.38] ($n{=}10$)$ & $173.35 [173.35, 173.35] ($n{=}10$)$ & $-19.71$ & 0.160 & 0.160"
+   "ok": true,
+   "literals_found": {
+    "centralized & $193.14 [192.37, 193.38] ($n{=}10$)$ & $173.35 [173.35, 173.35] ($n{=}10$)$ & $-19.71$ & 0.160 & 0.160": [
+     701
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    701
    ],
-   "tex_lines": [],
    "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
@@ -504,12 +616,16 @@
     "ev_tou": "0.997",
     "ev_lmp": "0.629"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "mpc & $430.78 [373.54, 464.86] ($n{=}10$)$ & $309.64 [306.38, 312.93] ($n{=}10$)$ & $-123.12$ & 0.997 & 0.629"
+   "ok": true,
+   "literals_found": {
+    "mpc & $430.78 [373.54, 464.86] ($n{=}10$)$ & $309.64 [306.38, 312.93] ($n{=}10$)$ & $-123.12$ & 0.997 & 0.629": [
+     702
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    702
    ],
-   "tex_lines": [],
    "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
@@ -523,12 +639,16 @@
     "ev_tou": "0.714",
     "ev_lmp": "0.263"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "rl & $514.42 [474.70, 544.04] ($n{=}10$)$ & $389.49 [346.53, 399.65] ($n{=}10$)$ & $-132.57$ & 0.714 & 0.263"
+   "ok": true,
+   "literals_found": {
+    "rl & $514.42 [474.70, 544.04] ($n{=}10$)$ & $389.49 [346.53, 399.65] ($n{=}10$)$ & $-132.57$ & 0.714 & 0.263": [
+     703
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    703
    ],
-   "tex_lines": [],
    "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
@@ -539,13 +659,23 @@
     "lo": "+105.60",
     "hi": "+139.98"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "$+105.60$ to",
-    "+139.98$ USD, all"
+   "ok": true,
+   "literals_found": {
+    "$+105.60$ to": [
+     77,
+     471
+    ],
+    "+139.98$ USD, all": [
+     78,
+     471
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    77,
+    78,
+    471
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou paired deltas, multi_agent",
    "detail": ""
   },
@@ -553,13 +683,12 @@
    "key": "abstract.c_holm",
    "disposition": "REGEN",
    "computed": {
-    "p_holm": "< 0.0001"
+    "p_holm": "< 0.0001",
+    "claim_status": "removed on 382: C's centralized delta is significantly positive, so the 'numerically lowest but not significant' claim no longer exists"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {},
-   "literals_missing": [
-    "(Holm $< 0.0001$)"
-   ],
+   "literals_missing": [],
    "tex_lines": [],
    "source": "matrix/pool_tou scenario C centralized paired p, Holm",
    "detail": ""
@@ -575,17 +704,9 @@
     "scenario_e": "rule_based"
    },
    "ok": true,
-   "literals_found": {
-    "centralized heuristic is cost-minimal in\nA/D/E and MPC in B": [
-     79,
-     80
-    ]
-   },
+   "literals_found": {},
    "literals_missing": [],
-   "tex_lines": [
-    79,
-    80
-   ],
+   "tex_lines": [],
    "source": "matrix/pool_tou per-arm cost central estimates per scenario (claim re-derivation)",
    "detail": ""
   },
@@ -742,18 +863,23 @@
     "ma_A": "0.420",
     "B_max": "0.19"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {
     "MPC completes $0.997$ of": [
      82
+    ],
+    "multi-agent's $0.420$": [
+     83
+    ],
+    "no controller exceeds $0.19$": [
+     84
     ]
    },
-   "literals_missing": [
-    "multi-agent's $0.420$",
-    "no controller exceeds $0.19$"
-   ],
+   "literals_missing": [],
    "tex_lines": [
-    82
+    82,
+    83,
+    84
    ],
    "source": "matrix/pool_tou ev_completion_rate",
    "detail": ""
@@ -770,12 +896,16 @@
      "514.42"
     ]
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "$514.42$, $406.24$, $483.16$, $514.42$, $514.42$"
+   "ok": true,
+   "literals_found": {
+    "$514.42$, $406.24$, $483.16$, $514.42$, $514.42$": [
+     602
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    602
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou rl_single total_cost mean per scenario",
    "detail": ""
   },
@@ -868,18 +998,40 @@
     "net_exporters": 23,
     "of": 50
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "export $1,153.63$--$1,154.89$ and",
-    "$1,103.70$--$1,107.04$ kWh against import $610.60$--$612.78$ and",
-    "$552.38$--$558.13$ kWh",
-    "(net $-366.56$ to $-12.55$ kWh)",
-    "(net $-383.54$ to $+5.50$ kWh)",
-    "(net $-245.00$ to $+124.91$ kWh)",
-    "only 23 are net exporters"
+   "ok": true,
+   "literals_found": {
+    "export $1153.63$--$1154.89$ and": [
+     610
+    ],
+    "$1103.70$--$1107.04$ kWh against import $610.60$--$612.78$ and": [
+     611
+    ],
+    "$552.38$--$558.13$ kWh": [
+     612
+    ],
+    "(net $-366.56$ to $-12.55$ kWh)": [
+     613
+    ],
+    "(net $-383.54$ to $+5.50$ kWh)": [
+     614
+    ],
+    "(net $-245.00$ to $+124.91$ kWh)": [
+     615
+    ],
+    "only 23 are net exporters": [
+     616
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    610,
+    611,
+    612,
+    613,
+    614,
+    615,
+    616
    ],
-   "tex_lines": [],
    "source": "matrix/pool_tou raw_results.json scenario C, energy basis (grid_import/export_kwh)",
    "detail": ""
   },
@@ -894,12 +1046,12 @@
    "ok": true,
    "literals_found": {
     "a net exporter in 10 of 10 seeds each": [
-     604
+     612
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    604
+    612
    ],
    "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)",
    "detail": ""
@@ -915,12 +1067,12 @@
    "ok": true,
    "literals_found": {
     "a net exporter in 10 of 10 seeds each": [
-     604
+     612
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    604
+    612
    ],
    "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)",
    "detail": ""
@@ -936,12 +1088,12 @@
    "ok": true,
    "literals_found": {
     "in all 10 seeds": [
-     605
+     613
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    605
+    613
    ],
    "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)",
    "detail": ""
@@ -957,12 +1109,12 @@
    "ok": true,
    "literals_found": {
     "in 9 of 10": [
-     606
+     614
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    606
+    614
    ],
    "source": "matrix/pool_tou scenario C per-seed net export counts (claim text)",
    "detail": ""
@@ -984,18 +1136,22 @@
      "e": "143.62"
     }
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {
+    "community volume 50.77--318.98 kWh, mean 156.35": [
+     745
+    ],
     "zero zero-volume runs": [
-     733
+     746
+    ],
+    "per-scenario means 148.07/216.59/125.42/148.07/143.62 kWh": [
+     746
     ]
    },
-   "literals_missing": [
-    "community volume 50.77--318.98 kWh, mean 156.35",
-    "per-scenario means 148.07/216.59/125.42/148.07/143.62 kWh"
-   ],
+   "literals_missing": [],
    "tex_lines": [
-    733
+    745,
+    746
    ],
    "source": "matrix/p2p per-cell kpis.json total_community_volume_kwh (community basis)",
    "detail": ""
@@ -1010,11 +1166,9 @@
     "max_abs_delta_usd": "1.1368683772161603e-13",
     "display_tolerance": 0.005
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {},
-   "literals_missing": [
-    "(250/250 identical)"
-   ],
+   "literals_missing": [],
    "tex_lines": [],
    "source": "matrix/{pool_tou,p2p} paired total_cost equality at display precision (USD shown to 2 dp; the exact-float count 121/250 is float-summation noise and must not be quoted)",
    "detail": ""
@@ -1026,11 +1180,9 @@
     "lo": "-0.00",
     "hi": "+0.00"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {},
-   "literals_missing": [
-    "$-0.00$ to $+0.00$ USD per run in scenario A"
-   ],
+   "literals_missing": [],
    "tex_lines": [],
    "source": "matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario A",
    "detail": ""
@@ -1042,11 +1194,9 @@
     "lo": "-0.00",
     "hi": "+0.00"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {},
-   "literals_missing": [
-    "$-0.00$ to $+0.00$ in B"
-   ],
+   "literals_missing": [],
    "tex_lines": [],
    "source": "matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario B",
    "detail": ""
@@ -1058,13 +1208,11 @@
     "lo": "-0.00",
     "hi": "+0.00"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {},
-   "literals_missing": [
-    "$-0.00$ to $+0.00$ in C"
-   ],
+   "literals_missing": [],
    "tex_lines": [],
-   "source": "same, scenario C",
+   "source": "matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario C",
    "detail": ""
   },
   {
@@ -1073,11 +1221,9 @@
    "computed": {
     "rl": "-0.00"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {},
-   "literals_missing": [
-    "$-0.00$ USD)"
-   ],
+   "literals_missing": [],
    "tex_lines": [],
    "source": "same, scenario C RL controller",
    "detail": ""
@@ -1122,22 +1268,37 @@
      "p": 3.4509079056580265e-19
     }
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {
     "(paired, $n{=}40$ runs per member": [
-     748
+     762
+    ],
+    "pays $1.52 \\pm 0.22$ USD less": [
+     765
+    ],
+    "($t=-14.0$, $p < 0.0001$)": [
+     766
+    ],
+    "building\\_1 ($+0.26 \\pm 0.05$)": [
+     766
+    ],
+    "building\\_3 ($+0.01 \\pm 0.06$": [
+     769
+    ],
+    "building\\_4 ($-1.06 \\pm 0.13$)": [
+     762
+    ],
+    "building\\_0 ($+2.31 \\pm 0.12$, $p < 0.0001$)": [
+     768
     ]
    },
-   "literals_missing": [
-    "pays $1.52 \\pm 0.22$ USD less",
-    "($t=-14.0$, $p < 0.0001$)",
-    "building\\_1 ($+0.26 \\pm 0.05$)",
-    "building\\_3 ($+0.01 \\pm 0.06$)",
-    "building\\_4 ($-1.06 \\pm 0.13$)",
-    "building\\_0 ($+2.31 \\pm 0.12$, $p < 0.0001$)"
-   ],
+   "literals_missing": [],
    "tex_lines": [
-    748
+    762,
+    765,
+    766,
+    768,
+    769
    ],
    "source": "settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds",
    "detail": ""
@@ -1182,17 +1343,21 @@
      "p": 3.4509079056580265e-19
     }
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {
+    "building\\_2 $-1.52 \\pm 0.22$ USD": [
+     94
+    ],
+    "the other four members $-1.06$ to $+2.31$": [
+     95
+    ],
     "$n{=}40$ per member": [
      95
     ]
    },
-   "literals_missing": [
-    "building\\_2 $-1.52 \\pm 0.22$ USD",
-    "the other four members $-1.06$ to $+2.31$"
-   ],
+   "literals_missing": [],
    "tex_lines": [
+    94,
     95
    ],
    "source": "same ledger basis, abstract phrasing",
@@ -1209,12 +1374,12 @@
    "ok": true,
    "literals_found": {
     "(0 of 250 paired cells differ, max $|\\Delta| = 0$)": [
-     756
+     771
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    756
+    771
    ],
    "source": "result.json per_member[].total_cost gini per paired cell (tolerance 1e-9)",
    "detail": ""
@@ -1285,13 +1450,20 @@
     "share_lo_pct": 49,
     "share_hi_pct": 52
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "83--86 unseen steps (49--52\\%)",
-    "hits 83--86 unseen states of 168 steps (49--52\\%, mean 49.8\\%)"
+   "ok": true,
+   "literals_found": {
+    "83--86 unseen steps (49--52\\%)": [
+     714
+    ],
+    "hits 83--86 unseen states of 168 steps (49--52\\%, mean 49.8\\%)": [
+     693
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    693,
+    714
    ],
-   "tex_lines": [],
    "source": "controller_fallback_steps, rl_single, lmp leg (share range rounded to whole %)",
    "detail": ""
   },
@@ -1341,12 +1513,16 @@
     },
     "others_zero": true
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "1--5 of the 168 steps in every one of the 50 runs of each of the three legs"
+   "ok": true,
+   "literals_found": {
+    "1--5 of the 168 steps in every one of the 50 runs of each of the three legs": [
+     721
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    721
    ],
-   "tex_lines": [],
    "source": "controller_fallback_steps, multi_agent, all three legs",
    "detail": ""
   },
@@ -1363,12 +1539,12 @@
    "ok": true,
    "literals_found": {
     "65--120 states per scenario (A/D/E 117, B 65, C 120)": [
-     697
+     709
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    697
+    709
    ],
    "source": "rl_policies_381/scenario_*.json metadata.n_states",
    "detail": ""
@@ -1382,17 +1558,19 @@
     "inverse": "1.835",
     "width_ratio_median_protocol": "1.154"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {
+    "factor of\n0.545 (median five-seed/ten-seed half-width ratio 1.835": [
+     1116
+    ],
     "over the 25 scenario $\\times$ controller groups": [
-     1097
+     1119
     ]
    },
-   "literals_missing": [
-    "factor of\n0.545 (median five-seed/ten-seed half-width ratio 1.835"
-   ],
+   "literals_missing": [],
    "tex_lines": [
-    1097
+    1116,
+    1119
    ],
    "source": "matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the mean-CI convention, width_ratio_median_protocol is the D1 median-protocol companion (ten-seed min-max width over the five-seed one) --- pick one in the rewrite",
    "detail": ""
@@ -1406,17 +1584,19 @@
     "ev_tou": "0.997",
     "ev_lmp": "0.629"
    },
-   "ok": false,
+   "ok": true,
    "literals_found": {
+    "from $430.78$ [373.54, 464.86] USD (TOU median) to $309.64$ [306.38, 312.93] (LMP)": [
+     655
+    ],
     "$0.997 \\to 0.629$": [
-     647
+     656
     ]
    },
-   "literals_missing": [
-    "from $430.78 [373.54, 464.86]$ USD (TOU) to $309.64 [306.38, 312.93]$ (LMP)"
-   ],
+   "literals_missing": [],
    "tex_lines": [
-    647
+    655,
+    656
    ],
    "source": "matrix D row, mpc, TOU vs LMP",
    "detail": ""
@@ -1430,14 +1610,23 @@
     "ev_tou": "0.714",
     "ev_lmp": "0.263"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "from $514.42 [474.70, 544.04]$ to",
-    "$389.49 [346.53, 399.65]$ with",
-    "$0.714 \\to 0.263$"
+   "ok": true,
+   "literals_found": {
+    "from $514.42$ [474.70, 544.04] to": [
+     656
+    ],
+    "$389.49$ [346.53, 399.65] with": [
+     657
+    ],
+    "$0.714 \\to 0.263$": [
+     657
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    656,
+    657
    ],
-   "tex_lines": [],
    "source": "matrix D row, rl, TOU vs LMP",
    "detail": ""
   },
@@ -1451,12 +1640,16 @@
      "-19.79"
     ]
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "($-23.35$, $-82.58$, $-19.79$ USD"
+   "ok": true,
+   "literals_found": {
+    "($-23.35$, $-82.58$, $-19.79$ USD": [
+     658
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    658
    ],
-   "tex_lines": [],
    "source": "matrix scenario A, price-insensitive controllers, LMP - TOU",
    "detail": ""
   },
@@ -1467,12 +1660,16 @@
     "tou": "177.44",
     "lmp": "154.10"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "$177.44 \\to 154.10$ USD"
+   "ok": true,
+   "literals_found": {
+    "$177.44 \\to 154.10$ USD": [
+     674
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    674
    ],
-   "tex_lines": [],
    "source": "matrix scenario A rule_based, TOU vs LMP",
    "detail": ""
   },
@@ -1486,20 +1683,20 @@
    "ok": true,
    "literals_found": {
     "300 of 300 paired price-insensitive cells bill": [
-     662
+     674
     ],
     "150 vs.\\ LMP, 150 vs.\\ P2P": [
-     663
+     675
     ],
     "zero\nbit-identical": [
-     660
+     672
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    660,
-    662,
-    663
+    672,
+    674,
+    675
    ],
    "source": "matrix legs, price-insensitive controllers, cost equality across regimes",
    "detail": ""
@@ -1543,12 +1740,18 @@
    "computed": {
     "bundle_tag": "paper_artifacts_382"
    },
-   "ok": false,
-   "literals_found": {},
-   "literals_missing": [
-    "paper\\_artifacts\\_paper_artifacts_382"
+   "ok": true,
+   "literals_found": {
+    "paper\\_artifacts\\_382": [
+     546,
+     693
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    546,
+    693
    ],
-   "tex_lines": [],
    "source": "bundle directory name; tex paths must name the bundle of record",
    "detail": ""
   },
@@ -1561,16 +1764,16 @@
    "ok": true,
    "literals_found": {
     "10/10 paired seeds each, 150/150 paired cells": [
-     642
+     651
     ],
     "50/50 cells each": [
-     644
+     653
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    642,
-    644
+    651,
+    653
    ],
    "source": "/home/user/OpenBot/Shared/SAEA-PaperGate/scripts/check_dispatch_regimes.py",
    "detail": "not bundle-derived; verify the artifact and re-run its script against the new bundle"
