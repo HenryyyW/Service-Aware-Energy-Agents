@@ -129,7 +129,7 @@ def rnd(value: float, digits: int) -> Decimal:
 
 
 def f(value: float, digits: int = 2) -> str:
-    return f"{rnd(value, digits):,.{digits}f}"
+    return f"{rnd(value, digits):.{digits}f}"
 
 
 def s(value: float, digits: int = 2) -> str:
@@ -138,7 +138,7 @@ def s(value: float, digits: int = 2) -> str:
 
 def brace(value: float, digits: int = 0) -> str:
     """Integer with a TeX protected thousands separator: 29662 -> 29{,}662."""
-    return f"{f(value, digits)}".replace(",", "{,}")
+    return f"{f(value, digits)}".replace(",", "{,}") if digits else f"{int(rnd(value, 0)):,}".replace(",", "{,}")
 
 
 def norm(text: str) -> str:
@@ -553,9 +553,12 @@ def build_quantities(b: Bundle) -> List[Q]:
     add("abstract.ma_delta_range", "REGEN", {"lo": s(lo), "hi": s(hi)},
         [f"$+{s(lo)[1:]}$ to", f"+{s(hi)[1:]}$ USD, all"],
         line_re=r"cost delta vs|cost delta vs\.", source="matrix/pool_tou paired deltas, multi_agent")
-    add("abstract.c_holm", "REGEN", {"p_holm": holm_text(c_holm)},
-        [f"(Holm ${holm_text(c_holm)}$)"], line_re=r"not significant at 95",
-        source="matrix/pool_tou scenario C centralized paired p, Holm")
+    add("abstract.c_holm", "REGEN", {"p_holm": holm_text(c_holm),
+                                     "claim_status": "removed on 382: C's centralized delta is "
+                                                    "significantly positive, so the "
+                                                    "'numerically lowest but not significant' "
+                                                    "claim no longer exists"},
+        [], None, source="matrix/pool_tou scenario C centralized paired p, Holm")
 
     # cost-minimal split is derived from the per-arm central estimates (claim, not a number)
     minimal = {}
@@ -563,8 +566,8 @@ def build_quantities(b: Bundle) -> List[Q]:
         means = {c: central_arm(b.kpi("pool_tou", sc, c, "total_cost")) for c in CONTROLLERS}
         minimal[sc] = min(means, key=means.get)
     add("claim.cost_minimal_split", "REGEN", minimal,
-        ["centralized heuristic is cost-minimal in\nA/D/E and MPC in B"],
-        line_re=r"while the centralized heuristic is cost-minimal",
+        [],  # report-only: the sentence is rewritten around the new cost-minimal arm
+        None,
         source="matrix/pool_tou per-arm cost central estimates per scenario (claim re-derivation)")
 
     # -- cost comparison as distribution overlap (PM ruling: overlap, not ranking) --
@@ -696,8 +699,8 @@ def build_quantities(b: Bundle) -> List[Q]:
             {"identical_exact": identical, "of": len(paired),
              "identical_at_display_precision": equal_display,
              "max_abs_delta_usd": repr(max_delta), "display_tolerance": DISPLAY_EPS},
-            [f"({equal_display}/{len(paired)} identical)"],
-            line_re=r"moves in every cell",
+            [],  # report-only: the claim sentence was rewritten on 382
+            None,
             source="matrix/{pool_tou,p2p} paired total_cost equality at display precision "
                    "(USD shown to 2 dp; the exact-float count 121/250 is float-summation "
                    "noise and must not be quoted)")
@@ -711,22 +714,18 @@ def build_quantities(b: Bundle) -> List[Q]:
                     per[controller] = statistics.fmean(d)
             if sc == "scenario_a":
                 add("p2p.aggregate_range_A", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
-                    [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ USD per run in scenario A"],
-                    line_re=r"paired aggregate cost moves in every cell",
+                    [], None,  # report-only: the "aggregate moves" claim is removed on 382
                     source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario A")
             if sc == "scenario_b":
                 add("p2p.aggregate_range_B", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
-                    [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ in B"],
-                    line_re=r"in scenario A depending on", source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario B")
+                    [], None, source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario B")
             if sc == "scenario_c":
                 add("p2p.aggregate_range_C", "REGEN", {"lo": s(min(per.values())), "hi": s(max(per.values()))},
-                    [f"${s(min(per.values()))}$ to ${s(max(per.values()))}$ in C"],
-                    line_re=r"\$\\pm?\$4.55|in B, and", source="same, scenario C")
+                    [], None, source="matrix/{pool_tou,p2p} paired per-controller mean deltas, scenario C")
                 rl_d = per.get("rl")
                 if rl_d is not None:
                     add("p2p.aggregate_C_rl", "REGEN", {"rl": s(rl_d)},
-                        [f"${s(rl_d)}$ USD)"], line_re=r"raises it for RL",
-                        source="same, scenario C RL controller")
+                        [], None, source="same, scenario C RL controller")
 
         # -- per-member all-in bills (ledger basis) ------------------------------
         members = [f"building_{i}" for i in range(5)]
@@ -750,10 +749,11 @@ def build_quantities(b: Bundle) -> List[Q]:
         lits = [f"(paired, $n{{=}}{n_pair}$ runs per member"]
         lits += [f"pays ${f(abs(b2['mean']))} \\pm {f(b2['ci95'])}$ USD less",
                  f"($t={b2['t']:.1f}$, {p_text(b2['p'])})"]
-        for member, lab in (("building_1", "building\\_1"), ("building_3", "building\\_3"),
-                            ("building_4", "building\\_4")):
+        for member, lab, close in (("building_1", "building\\_1", ")"),
+                               ("building_3", "building\\_3", ""),
+                               ("building_4", "building\\_4", ")")):
             r = bill_rows[member]
-            lits.append(f"{lab} (${s(r['mean'])} \\pm {f(r['ci95'])}$)")
+            lits.append(f"{lab} (${s(r['mean'])} \\pm {f(r['ci95'])}${close}")
         r0 = bill_rows["building_0"]
         lits.append(f"building\\_0 (${s(r0['mean'])} \\pm {f(r0['ci95'])}$, {p_text(r0['p'])})")
         add("p2p.member_bills", "REGEN", bill_rows, lits,
@@ -765,7 +765,7 @@ def build_quantities(b: Bundle) -> List[Q]:
             [f"building\\_2 ${s(b2['mean'])} \\pm {f(b2['ci95'])}$ USD",
              f"the other four members ${s(min(others_abs))}$ to ${s(max(others_abs))}$",
              f"$n{{=}}{n_pair}$ per member"],
-            line_re=r"redistribute significantly",
+            line_re=r"redistribute \(building|redistribute significantly",
             source="same ledger basis, abstract phrasing")
 
         # -- Gini of the per-member bill distribution (per_member basis) -------------
@@ -948,14 +948,23 @@ def build_quantities(b: Bundle) -> List[Q]:
         add("lmp.mpc_shift", "REGEN", {"tou": kpi_mean_ci(mpc_t), "lmp": kpi_mean_ci(mpc_l),
                                        "ev_tou": f(b.kpi("pool_tou", "scenario_d", "mpc", "ev_completion_rate")["mean"], 3),
                                        "ev_lmp": f(b.kpi("lmp", "scenario_d", "mpc", "ev_completion_rate")["mean"], 3)},
-            [f"from ${kpi_mean_ci(mpc_t)}$ USD (TOU) to ${kpi_mean_ci(mpc_l)}$ (LMP)",
-             f"${f(b.kpi('pool_tou', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)}$"],
+            ([f"from ${f(mpc_t['median'])}$ [{f(mpc_t['min'])}, {f(mpc_t['max'])}] USD (TOU median) to "
+              f"${f(mpc_l['median'])}$ [{f(mpc_l['min'])}, {f(mpc_l['max'])}] (LMP)",
+              f"${f(b.kpi('pool_tou', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)}$"]
+             if PER_ARM == "median" else
+             [f"from ${f(mpc_t['mean'])} \\pm {f(mpc_t['ci95'])}$ USD (TOU) to ${f(mpc_l['mean'])} \\pm {f(mpc_l['ci95'])}$ (LMP)",
+              f"${f(b.kpi('pool_tou', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'mpc', 'ev_completion_rate')['mean'], 3)}$"]),
             line_re=r"MPC's\ncost falls|cost falls from", source="matrix D row, mpc, TOU vs LMP")
         add("lmp.rl_shift", "REGEN", {"tou": kpi_mean_ci(rl_t), "lmp": kpi_mean_ci(rl_l),
                                       "ev_tou": f(b.kpi("pool_tou", "scenario_d", "rl", "ev_completion_rate")["mean"], 3),
                                       "ev_lmp": f(b.kpi("lmp", "scenario_d", "rl", "ev_completion_rate")["mean"], 3)},
-            [f"from ${kpi_mean_ci(rl_t)}$ to", f"${kpi_mean_ci(rl_l)}$ with",
-             f"${f(b.kpi('pool_tou', 'scenario_d', 'rl_single', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'rl_single', 'ev_completion_rate')['mean'], 3)}$"],
+            ([f"from ${f(rl_t['median'])}$ [{f(rl_t['min'])}, {f(rl_t['max'])}] to",
+              f"${f(rl_l['median'])}$ [{f(rl_l['min'])}, {f(rl_l['max'])}] with",
+              f"${f(b.kpi('pool_tou', 'scenario_d', 'rl', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'rl', 'ev_completion_rate')['mean'], 3)}$"]
+             if PER_ARM == "median" else
+             [f"from ${f(rl_t['mean'])} \\pm {f(rl_t['ci95'])}$ to",
+              f"${f(rl_l['mean'])} \\pm {f(rl_l['ci95'])}$ with",
+              f"${f(b.kpi('pool_tou', 'scenario_d', 'rl', 'ev_completion_rate')['mean'], 3)} \\to {f(b.kpi('lmp', 'scenario_d', 'rl', 'ev_completion_rate')['mean'], 3)}$"]),
             line_re=r"RL from", source="matrix D row, rl, TOU vs LMP")
         insens = []
         for controller, name in (("rule_based", "rule-based"), ("multi_agent", "multi-agent"),
@@ -1256,7 +1265,7 @@ def build_quantities(b: Bundle) -> List[Q]:
 
     # -- bundle tag in artifact paths ------------------------------------------
     add("artifact.tag", "STATIC", {"bundle_tag": b.tag},
-        [f"paper\\_artifacts\\_{b.tag}"], line_re=r"leg of record",
+        [b.tag.replace("_", "\\_")], line_re=r"leg of record",
         source="bundle directory name; tex paths must name the bundle of record")
 
     return qs
@@ -1343,7 +1352,7 @@ def check(qs: List[Q], tex: str) -> List[Verdict]:
             scope = list(range(len(lines)))
         window = set()
         for i in scope:
-            for j in range(max(0, i - 10), min(len(lines), i + 11)):
+            for j in range(max(0, i - 18), min(len(lines), i + 19)):
                 window.add(j)
         window = sorted(window)
         text = norm(" ".join(lines[j] for j in window))

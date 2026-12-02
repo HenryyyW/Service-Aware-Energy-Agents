@@ -82,3 +82,42 @@ steps, unchanged), and the reproducibility numbers (CI-tightening factor becomes
 0.545 under the mean-CI convention; the D1 median-protocol companion — ten-seed
 min-max width over the five-seed one — is emitted alongside it in the refresh
 report so the rewrite picks one convention and states it).
+
+## Claims REMOVED (not renumbered) by the 382 rewrite
+
+These are neither stale numbers nor reviewer misreadings: the bundle kills the
+claim, so the sentence is gone rather than recomputed. Listed explicitly so the
+change set is auditable.
+
+1. **"in scenario C the centralized heuristic is numerically lowest but the paired
+   difference is not significant at 95% (Holm 0.0529)"** — abstract + §4.1. On
+   382, C's centralized delta is **+45.36 ± 0.16 USD, dearer in 10/10 seeds,
+   Holm p < 0.0001**: the non-significance is gone (and the ordering flipped), so
+   the clause is deleted rather than updated.
+2. **"the centralized heuristic is cost-minimal in A/C/D/E (and MPC in B)"** —
+   abstract, §4.1, §4.2, §4.4 (LMP) and the conclusion. Replaced by
+   "the rule-based heuristic is cost-minimal in A/C/D/E (and MPC in B)"; the
+   mechanism sentence now names the accounting-layer repair (the clock fix moved
+   the heuristic arms' demand-charge-dominated bills) instead of the
+   action-delivery repair.
+3. **"the community aggregate moves in every cell (A/B/E +4.36 to +12.90 USD,
+   C −13.60 to +1.30 USD)"** — abstract, §4.4 and the conclusion. Replaced by
+   "the aggregate does not move (250/250 cells equal at display precision), the
+   allocation does"; the surviving redistribution claim is the per-member ledger
+   shift (building_2 −1.52 ± 0.22 USD; building_0 +2.31 ± 0.12; building_1
+   +0.26 ± 0.05; building_4 −1.06 ± 0.13; building_3 +0.01 ± 0.06 **not
+   significant**, p = 0.663).
+4. **"dominance: multi_agent is dominated by centralized on cost (−16.14 USD
+   paired)"** — §4.1. On 382 centralized is +15.61 USD dearer than rule_based,
+   so the dominance that exists is centralized dominated by rule_based (equal
+   service, higher bill) and rl dominated by mpc (higher cost, lower service).
+
+## Also new (not in the 381 paper)
+
+- The gross/net identity: market gross bilateral volume equals the settlement
+  community volume in **250/250 cells of both legs** (max |difference| 0.0 kWh);
+  the 381 p2p leg disagreed in 250/250 cells (max 163.7 kWh, the phantom
+  self-match volume).
+- The overlap framing: adjacent-arm cost-interval overlaps (A/C/D/E disjoint;
+  B mpc|centralized 6.27 USD and rl|multi_agent 9.17 USD), so B's 4th/5th swap
+  is reported as overlap, not as a reordering.
