@@ -86,6 +86,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP
+from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -361,7 +362,8 @@ class Bundle:
         base = self.root / screen
         if not base.is_dir():
             return out
-        for d in sorted(base.glob(f"*/{pattern}*")):
+        for d in sorted(p for p in base.glob("*/*")
+                       if p.is_dir() and (not pattern or fnmatch(p.name, pattern))):
             if not (d / "manifest.json").is_file() or not (d / "result.json").is_file():
                 continue
             out.append((d, json.loads((d / "manifest.json").read_text()),
@@ -552,7 +554,7 @@ def build_quantities(b: Bundle) -> List[Q]:
         [f"$+{s(lo)[1:]}$ to", f"+{s(hi)[1:]}$ USD, all"],
         line_re=r"cost delta vs|cost delta vs\.", source="matrix/pool_tou paired deltas, multi_agent")
     add("abstract.c_holm", "REGEN", {"p_holm": holm_text(c_holm)},
-        ["(Holm $0.0529$)"], line_re=r"not significant at 95",
+        [f"(Holm ${holm_text(c_holm)}$)"], line_re=r"not significant at 95",
         source="matrix/pool_tou scenario C centralized paired p, Holm")
 
     # cost-minimal split is derived from the per-arm central estimates (claim, not a number)
@@ -676,9 +678,29 @@ def build_quantities(b: Bundle) -> List[Q]:
         p2p_idx = {(x["scenario"], x["controller"], x["seed"]): x for x in b.leg("p2p")}
         identical = sum(1 for k, x in p2p_idx.items()
                         if k in tou_idx and x["total_cost"] == tou_idx[k]["total_cost"])
-        add("p2p.aggregate_identical", "REGEN", {"identical": identical, "of": len(p2p_idx)},
-            [f"({identical}/{len(p2p_idx)} identical)"], line_re=r"moves in every cell",
-            source="matrix/{pool_tou,p2p} paired total_cost equality")
+        # Display-precision comparison: the two legs' community totals agree to
+        # float summation noise (max |delta| ~1e-13), so "equal" is judged at
+        # display precision, never by raw float equality. Both counts are
+        # reported so the paper can state the noise bound explicitly.
+        paired = [p2p_idx[k]["total_cost"] - tou_idx[k]["total_cost"]
+                  for k in p2p_idx if k in tou_idx]
+        # Display precision: the paper shows USD to 2 dp, so a pair is "equal"
+        # when |delta| is below half of the last displayed digit. The two legs'
+        # community totals agree to float summation noise (max |delta| ~1.1e-13),
+        # so every pair is equal at display precision; the exact-float count is
+        # an artefact and must not be quoted in the paper.
+        DISPLAY_EPS = 0.005
+        equal_display = sum(1 for d in paired if abs(d) < DISPLAY_EPS)
+        max_delta = max(abs(d) for d in paired) if paired else 0.0
+        add("p2p.aggregate_identical", "REGEN",
+            {"identical_exact": identical, "of": len(paired),
+             "identical_at_display_precision": equal_display,
+             "max_abs_delta_usd": repr(max_delta), "display_tolerance": DISPLAY_EPS},
+            [f"({equal_display}/{len(paired)} identical)"],
+            line_re=r"moves in every cell",
+            source="matrix/{pool_tou,p2p} paired total_cost equality at display precision "
+                   "(USD shown to 2 dp; the exact-float count 121/250 is float-summation "
+                   "noise and must not be quoted)")
         for sc in SCENARIOS:
             per = {}
             for controller in CONTROLLERS:
@@ -776,6 +798,31 @@ def build_quantities(b: Bundle) -> List[Q]:
             [f"({nz} of {len(gd)} paired cells differ, max $|\\Delta| = {max_txt}$)"],
             line_re=r"all-in-bill Gini",
             source="result.json per_member[].total_cost gini per paired cell (tolerance 1e-9)")
+
+        # -- gross/net identity: market gross bilateral volume vs the settlement
+        #    community volume (the 381 phantom self-match defect's footprint).
+        #    A cell passes when the two agree to display precision; the paper's
+        #    claim is the identity, so the count must be reported as such.
+        GNET_EPS = 1e-9
+        for leg in ("pool_tou", "p2p"):
+            ok = tot = 0
+            worst = 0.0
+            for mkt in sorted((b.root / "matrix" / leg).glob("*/*/market_results.jsonl")):
+                sett = json.loads((mkt.parent / "settlement_result.json").read_text())
+                gross = sum(json.loads(line)["total_volume_kwh"] for line in open(mkt))
+                net = sett["total_community_volume_kwh"]
+                d = abs(gross - net)
+                tot += 1
+                ok += 1 if d <= GNET_EPS else 0
+                worst = max(worst, d)
+            if tot:
+                add(f"p2p.gross_net_identity.{leg}", "REGEN",
+                    {"cells_matching": ok, "of": tot, "max_abs_diff_kwh": repr(worst)},
+                    [],  # report-only: the gross/net identity is a claim to ADD in the
+                         # rewrite (it fails on the 381 bundle), not a literal in the paper
+                    None,
+                    source=f"matrix/{leg}: market_results.jsonl summed total_volume_kwh vs "
+                           "settlement_result.json total_community_volume_kwh (display tolerance 1e-9)")
 
     else:
         add("p2p.leg_absent", "SKIP", {"note": "p2p leg not in this bundle"},

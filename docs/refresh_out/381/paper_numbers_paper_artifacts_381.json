@@ -428,7 +428,9 @@
    "computed": {
     "cost": "191.96 \\pm 13.83",
     "peak": "26.75 \\pm 1.34",
-    "ev": "0.309 \\pm 0.075"
+    "ev": "0.309 \\pm 0.075",
+    "cost_median_form": "195.66 [155.69, 216.99]",
+    "ev_median_form": "0.300 [0.171, 0.514]"
    },
    "ok": true,
    "literals_found": {
@@ -449,7 +451,9 @@
    "computed": {
     "cost": "275.48 \\pm 14.20",
     "peak": "33.32 \\pm 4.19",
-    "ev": "0.703 \\pm 0.065"
+    "ev": "0.703 \\pm 0.065",
+    "cost_median_form": "272.62 [247.08, 309.38]",
+    "ev_median_form": "0.729 [0.543, 0.800]"
    },
    "ok": true,
    "literals_found": {
@@ -470,7 +474,9 @@
    "computed": {
     "cost": "175.83 \\pm 13.04",
     "peak": "23.43 \\pm 3.56",
-    "ev": "0.326 \\pm 0.077"
+    "ev": "0.326 \\pm 0.077",
+    "cost_median_form": "173.95 [144.06, 206.26]",
+    "ev_median_form": "0.343 [0.171, 0.543]"
    },
    "ok": true,
    "literals_found": {
@@ -491,7 +497,9 @@
    "computed": {
     "cost": "372.82 \\pm 15.69",
     "peak": "54.98 \\pm 0.00",
-    "ev": "0.997 \\pm 0.006"
+    "ev": "0.997 \\pm 0.006",
+    "cost_median_form": "371.89 [325.45, 400.98]",
+    "ev_median_form": "1.000 [0.971, 1.000]"
    },
    "ok": false,
    "literals_found": {},
@@ -508,7 +516,9 @@
    "computed": {
     "cost": "396.67 \\pm 17.37",
     "peak": "57.38 \\pm 3.48",
-    "ev": "0.714 \\pm 0.044"
+    "ev": "0.714 \\pm 0.044",
+    "cost_median_form": "396.78 [347.70, 425.53]",
+    "ev_median_form": "0.714 [0.600, 0.800]"
    },
    "ok": true,
    "literals_found": {
@@ -543,7 +553,7 @@
    "tex_lines": [
     687
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D",
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
   {
@@ -566,7 +576,7 @@
    "tex_lines": [
     688
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D",
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
   {
@@ -589,7 +599,7 @@
    "tex_lines": [
     689
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D",
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
   {
@@ -612,7 +622,7 @@
    "tex_lines": [
     690
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D",
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
   {
@@ -635,7 +645,7 @@
    "tex_lines": [
     691
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D",
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment",
    "detail": ""
   },
   {
@@ -706,7 +716,152 @@
     79,
     80
    ],
-   "source": "matrix/pool_tou KPI means per scenario (claim re-derivation)",
+   "source": "matrix/pool_tou per-arm cost central estimates per scenario (claim re-derivation)",
+   "detail": ""
+  },
+  {
+   "key": "cost_overlap.A",
+   "disposition": "REGEN",
+   "computed": {
+    "order": [
+     "centralized",
+     "rule_based",
+     "multi_agent",
+     "mpc",
+     "rl"
+    ],
+    "overlap_widths_usd": {
+     "centralized|rule_based": "50.57",
+     "rule_based|multi_agent": "0.00",
+     "multi_agent|mpc": "0.00",
+     "mpc|rl": "53.28"
+    },
+    "cheapest": "centralized",
+    "second": "rule_based",
+    "cheapest_vs_second_overlap_usd": "50.57",
+    "overlapping_adjacent_pairs": 2
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/pool_tou per-arm cost distributions (median [min, max], n=10); the cost comparison is framed as interval overlap, never as a ranking",
+   "detail": ""
+  },
+  {
+   "key": "cost_overlap.B",
+   "disposition": "REGEN",
+   "computed": {
+    "order": [
+     "mpc",
+     "centralized",
+     "rule_based",
+     "multi_agent",
+     "rl"
+    ],
+    "overlap_widths_usd": {
+     "mpc|centralized": "0.00",
+     "centralized|rule_based": "0.00",
+     "rule_based|multi_agent": "0.00",
+     "multi_agent|rl": "12.76"
+    },
+    "cheapest": "mpc",
+    "second": "centralized",
+    "cheapest_vs_second_overlap_usd": "0.00",
+    "overlapping_adjacent_pairs": 1
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/pool_tou per-arm cost distributions (median [min, max], n=10); the cost comparison is framed as interval overlap, never as a ranking",
+   "detail": ""
+  },
+  {
+   "key": "cost_overlap.C",
+   "disposition": "REGEN",
+   "computed": {
+    "order": [
+     "centralized",
+     "rule_based",
+     "multi_agent",
+     "mpc",
+     "rl"
+    ],
+    "overlap_widths_usd": {
+     "centralized|rule_based": "39.31",
+     "rule_based|multi_agent": "0.00",
+     "multi_agent|mpc": "0.00",
+     "mpc|rl": "0.00"
+    },
+    "cheapest": "centralized",
+    "second": "rule_based",
+    "cheapest_vs_second_overlap_usd": "39.31",
+    "overlapping_adjacent_pairs": 1
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/pool_tou per-arm cost distributions (median [min, max], n=10); the cost comparison is framed as interval overlap, never as a ranking",
+   "detail": ""
+  },
+  {
+   "key": "cost_overlap.D",
+   "disposition": "REGEN",
+   "computed": {
+    "order": [
+     "centralized",
+     "rule_based",
+     "multi_agent",
+     "mpc",
+     "rl"
+    ],
+    "overlap_widths_usd": {
+     "centralized|rule_based": "50.57",
+     "rule_based|multi_agent": "0.00",
+     "multi_agent|mpc": "0.00",
+     "mpc|rl": "53.28"
+    },
+    "cheapest": "centralized",
+    "second": "rule_based",
+    "cheapest_vs_second_overlap_usd": "50.57",
+    "overlapping_adjacent_pairs": 2
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/pool_tou per-arm cost distributions (median [min, max], n=10); the cost comparison is framed as interval overlap, never as a ranking",
+   "detail": ""
+  },
+  {
+   "key": "cost_overlap.E",
+   "disposition": "REGEN",
+   "computed": {
+    "order": [
+     "centralized",
+     "rule_based",
+     "multi_agent",
+     "mpc",
+     "rl"
+    ],
+    "overlap_widths_usd": {
+     "centralized|rule_based": "50.66",
+     "rule_based|multi_agent": "0.00",
+     "multi_agent|mpc": "0.00",
+     "mpc|rl": "53.28"
+    },
+    "cheapest": "centralized",
+    "second": "rule_based",
+    "cheapest_vs_second_overlap_usd": "50.66",
+    "overlapping_adjacent_pairs": 2
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/pool_tou per-arm cost distributions (median [min, max], n=10); the cost comparison is framed as interval overlap, never as a ranking",
    "detail": ""
   },
   {
@@ -832,7 +987,7 @@
       "net_exporters": 0,
       "n": 10
      },
-     "rl_single": {
+     "rl": {
       "export": [
        338.5760288089514,
        356.86304169707
@@ -1014,8 +1169,11 @@
    "key": "p2p.aggregate_identical",
    "disposition": "REGEN",
    "computed": {
-    "identical": 0,
-    "of": 250
+    "identical_exact": 0,
+    "of": 250,
+    "identical_at_display_precision": 0,
+    "max_abs_delta_usd": "36.316668268274526",
+    "display_tolerance": 0.005
    },
    "ok": true,
    "literals_found": {
@@ -1027,7 +1185,7 @@
    "tex_lines": [
     736
    ],
-   "source": "matrix/{pool_tou,p2p} paired total_cost equality",
+   "source": "matrix/{pool_tou,p2p} paired total_cost equality at display precision (USD shown to 2 dp; the exact-float count 121/250 is float-summation noise and must not be quoted)",
    "detail": ""
   },
   {
@@ -1266,6 +1424,36 @@
    "detail": ""
   },
   {
+   "key": "p2p.gross_net_identity.pool_tou",
+   "disposition": "REGEN",
+   "computed": {
+    "cells_matching": 250,
+    "of": 250,
+    "max_abs_diff_kwh": "0.0"
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/pool_tou: market_results.jsonl summed total_volume_kwh vs settlement_result.json total_community_volume_kwh (display tolerance 1e-9)",
+   "detail": ""
+  },
+  {
+   "key": "p2p.gross_net_identity.p2p",
+   "disposition": "REGEN",
+   "computed": {
+    "cells_matching": 0,
+    "of": 250,
+    "max_abs_diff_kwh": "163.66585987620056"
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/p2p: market_results.jsonl summed total_volume_kwh vs settlement_result.json total_community_volume_kwh (display tolerance 1e-9)",
+   "detail": ""
+  },
+  {
    "key": "fallback.rl_base",
    "disposition": "STEP",
    "computed": {
@@ -1316,6 +1504,32 @@
     702
    ],
    "source": "controller_fallback_steps, rl_single, lmp leg (share range rounded to whole %)",
+   "detail": ""
+  },
+  {
+   "key": "fallback.multi_agent_sums",
+   "disposition": "STEP",
+   "computed": {
+    "multi_agent_per_scenario_sum": {
+     "scenario_a": 190,
+     "scenario_b": 10,
+     "scenario_c": 120,
+     "scenario_d": 190,
+     "scenario_e": 152
+    },
+    "rl_per_scenario_sum": {
+     "scenario_a": 2,
+     "scenario_b": 0,
+     "scenario_c": 0,
+     "scenario_d": 2,
+     "scenario_e": 2
+    }
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "matrix/pool_tou controller_fallback_steps summed per scenario over the 10 seeds",
    "detail": ""
   },
   {
@@ -1380,7 +1594,8 @@
    "computed": {
     "groups": 25,
     "ratio": "0.644",
-    "inverse": "1.553"
+    "inverse": "1.553",
+    "width_ratio_median_protocol": "1.271"
    },
    "ok": true,
    "literals_found": {
@@ -1396,7 +1611,7 @@
     1094,
     1097
    ],
-   "source": "matrix/pool_tou, 5-vs-10-seed CI half-width ratios over 25 groups",
+   "source": "matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the mean-CI convention, width_ratio_median_protocol is the D1 median-protocol companion (ten-seed min-max width over the five-seed one) --- pick one in the rewrite",
    "detail": ""
   },
   {
@@ -1819,6 +2034,58 @@
     938
    ],
    "source": "m2a manifests, per-arm mean shares (percentage points)",
+   "detail": ""
+  },
+  {
+   "key": "m2a.safety_no_change",
+   "disposition": "REGEN",
+   "computed": {
+    "repair_iterations_zero": {
+     "unverified": "49 of 49",
+     "verified": "50 of 50"
+    },
+    "fallback_steps_zero": {
+     "unverified": "49 of 49",
+     "verified": "50 of 50"
+    }
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "m2a manifests; no-change findings reported as '0 of n changed' counts",
+   "detail": ""
+  },
+  {
+   "key": "m2a.overlap.unverified",
+   "disposition": "REGEN",
+   "computed": {
+    "arm_interval": "-110.62 [-203.95, 147.73]",
+    "reference_interval": "176.51 [112.09, 269.53]",
+    "overlap_usd": "35.64",
+    "interval_contains_zero": true
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "m2a per-pair cost differences vs the multi_agent reference distribution; framed as overlap, not a ranking",
+   "detail": ""
+  },
+  {
+   "key": "m2a.overlap.verified",
+   "disposition": "REGEN",
+   "computed": {
+    "arm_interval": "-107.58 [-203.92, 90.58]",
+    "reference_interval": "176.51 [112.09, 269.53]",
+    "overlap_usd": "0.00",
+    "interval_contains_zero": true
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "m2a per-pair cost differences vs the multi_agent reference distribution; framed as overlap, not a ranking",
    "detail": ""
   },
   {

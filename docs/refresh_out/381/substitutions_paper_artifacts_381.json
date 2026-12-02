@@ -232,7 +232,7 @@
    "tex_lines": [
     687
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D"
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
   },
   {
    "key": "table5.multi_agent",
@@ -241,7 +241,7 @@
    "tex_lines": [
     688
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D"
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
   },
   {
    "key": "table5.centralized",
@@ -250,7 +250,7 @@
    "tex_lines": [
     689
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D"
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
   },
   {
    "key": "table5.mpc",
@@ -259,7 +259,7 @@
    "tex_lines": [
     690
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D"
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
   },
   {
    "key": "table5.rl",
@@ -268,7 +268,7 @@
    "tex_lines": [
     691
    ],
-   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D"
+   "source": "matrix/{pool_tou,lmp} raw_results.json, scenario D; cost columns are the per-arm distribution (median [min, max], n), the shift is the difference of the per-arm central estimates, EV keeps the mean \u00b1 CI treatment"
   },
   {
    "key": "abstract.ma_delta_range",
@@ -307,7 +307,7 @@
     79,
     80
    ],
-   "source": "matrix/pool_tou KPI means per scenario (claim re-derivation)"
+   "source": "matrix/pool_tou per-arm cost central estimates per scenario (claim re-derivation)"
   },
   {
    "key": "abstract.ev_split",
@@ -478,7 +478,7 @@
    "tex_lines": [
     736
    ],
-   "source": "matrix/{pool_tou,p2p} paired total_cost equality"
+   "source": "matrix/{pool_tou,p2p} paired total_cost equality at display precision (USD shown to 2 dp; the exact-float count 121/250 is float-summation noise and must not be quoted)"
   },
   {
    "key": "p2p.aggregate_range_A",
@@ -667,7 +667,7 @@
    "tex_lines": [
     1094
    ],
-   "source": "matrix/pool_tou, 5-vs-10-seed CI half-width ratios over 25 groups"
+   "source": "matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the mean-CI convention, width_ratio_median_protocol is the D1 median-protocol companion (ten-seed min-max width over the five-seed one) --- pick one in the rewrite"
   },
   {
    "key": "repro.ci_tightening",
@@ -676,7 +676,7 @@
    "tex_lines": [
     1097
    ],
-   "source": "matrix/pool_tou, 5-vs-10-seed CI half-width ratios over 25 groups"
+   "source": "matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the mean-CI convention, width_ratio_median_protocol is the D1 median-protocol companion (ten-seed min-max width over the five-seed one) --- pick one in the rewrite"
   },
   {
    "key": "lmp.mpc_shift",
