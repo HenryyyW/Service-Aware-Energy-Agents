@@ -8,6 +8,7 @@ hourly dataset, all energy, tariff-clock, and settlement bookkeeping must use
 import json
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 from src.evaluation.fairness import FairnessAnalyzer, compute_per_member_metrics
@@ -216,14 +217,53 @@ def test_coupling_energy_summary_uses_effective_native_hour():
 def test_grid_losses_use_supplied_effective_hour():
     adapter = SimpleNamespace(
         convergence_history=[True, True],
+        loss_history=[2.0, 2.0],
         voltage_history=[{"bus": 1.0}],
         loading_history=[{"lines": {"line": 0.1}, "trafos": {"trafo": 0.2}}],
-        calculate_losses=lambda: {"total_active_loss_kw": 2.0},
+        # The cumulative KPI must use per-step history, not the final-step rate.
+        calculate_losses=lambda: {"total_active_loss_kw": 100.0},
     )
 
     kpis = PandapowerAdapter.get_enhanced_kpis(adapter, timestep_hours=1.0)
 
     assert kpis["total_active_loss_kwh"] == pytest.approx(4.0)
+
+
+def test_losses_use_solved_pandapower_results_not_loading_estimate():
+    net = SimpleNamespace(
+        converged=True,
+        res_line=pd.DataFrame(
+            {"pl_mw": [0.001, 0.002], "ql_mvar": [0.003, 0.004]},
+            index=[4, 9],
+        ),
+        res_trafo=pd.DataFrame({"pl_mw": [0.005], "ql_mvar": [0.006]}, index=[2]),
+    )
+
+    losses = PandapowerAdapter.calculate_losses(SimpleNamespace(net=net))
+
+    assert losses["line_losses_kw"] == {4: 1.0, 9: 2.0}
+    assert losses["trafo_losses_kw"] == {2: 5.0}
+    assert losses["total_active_loss_kw"] == pytest.approx(8.0)
+    assert losses["total_reactive_loss_kvar"] == pytest.approx(13.0)
+
+
+def test_losses_skip_non_finite_values_and_allow_empty_transformers():
+    net = SimpleNamespace(
+        converged=True,
+        res_line=pd.DataFrame(
+            {"pl_mw": [float("nan"), 0.002, float("inf")], "ql_mvar": [0.0] * 3}
+        ),
+        # Empty and lacking pl_mw/ql_mvar columns must be valid on any supported
+        # pandapower version.
+        res_trafo=pd.DataFrame(),
+    )
+
+    losses = PandapowerAdapter.calculate_losses(SimpleNamespace(net=net))
+
+    assert losses["line_losses_kw"] == {1: 2.0}
+    assert losses["trafo_losses_kw"] == {}
+    assert losses["total_active_loss_kw"] == pytest.approx(2.0)
+    assert losses["total_reactive_loss_kvar"] == pytest.approx(0.0)
 
 
 def test_manifest_records_configured_and_effective_steps(tmp_path):
