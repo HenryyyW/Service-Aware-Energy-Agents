@@ -89,9 +89,13 @@ for (scenario, controller), expected in quoted.items():
         continue
     plotted = distribution_center(match, "total_cost")
     ok = abs(plotted - expected) <= 0.005
-    print(f"  {scenario}/{controller}: plotted median {plotted:.2f} (paper says {expected:.2f})")
+    print(
+        f"  {scenario}/{controller}: plotted median {plotted:.2f} (paper says {expected:.2f})"
+    )
     if not ok:
-        failures.append(f"{scenario}/{controller}: plotted {plotted} != paper {expected}")
+        failures.append(
+            f"{scenario}/{controller}: plotted {plotted} != paper {expected}"
+        )
 
 if failures:
     print("\nFAILURES:")

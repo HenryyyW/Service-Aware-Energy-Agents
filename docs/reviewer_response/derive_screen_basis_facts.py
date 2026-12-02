@@ -25,7 +25,9 @@ from pathlib import Path
 
 BUNDLE_381 = Path("/home/user/OpenBot/Shared/paper_artifacts_381")
 BUNDLE_382 = Path("/home/user/OpenBot/Shared/paper_artifacts_382")
-OUT = Path("/home/user/OpenBot/Shared/stage4_verify/refresh_382/screen_basis_facts.json")
+OUT = Path(
+    "/home/user/OpenBot/Shared/stage4_verify/refresh_382/screen_basis_facts.json"
+)
 
 REVIEWED_COMMIT = json.loads(
     (BUNDLE_382 / "BUNDLE_MANIFEST.json").read_text(encoding="utf-8")
@@ -114,9 +116,7 @@ facts = {
         leg: scan(leg)
         for leg in ("m2a", "m2b", "m2a_contaminated_429", "m2b_contaminated_429")
     },
-    "matrix_legs_382": {
-        leg: matrix_basis(leg) for leg in ("pool_tou", "lmp", "p2p")
-    },
+    "matrix_legs_382": {leg: matrix_basis(leg) for leg in ("pool_tou", "lmp", "p2p")},
 }
 
 OUT.parent.mkdir(parents=True, exist_ok=True)

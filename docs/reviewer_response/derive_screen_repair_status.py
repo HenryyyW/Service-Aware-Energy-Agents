@@ -30,7 +30,9 @@ from pathlib import Path
 
 B382 = Path("/home/user/OpenBot/Shared/paper_artifacts_382/matrix")
 B381 = Path("/home/user/OpenBot/Shared/paper_artifacts_381")
-OUT = Path("/home/user/OpenBot/Shared/stage4_verify/refresh_382/screen_repair_status.json")
+OUT = Path(
+    "/home/user/OpenBot/Shared/stage4_verify/refresh_382/screen_repair_status.json"
+)
 
 SCENARIO = "scenario_a"
 CONTROLLER = "multi_agent"
@@ -94,10 +96,7 @@ def compare_actions(a: Path, b: Path, nsteps: int):
         if da["timestep"] >= nsteps:
             break
         oa, ob = da.get("observations") or {}, db.get("observations") or {}
-        changed = [
-            k for k in set(oa) | set(ob)
-            if oa.get(k) != ob.get(k)
-        ]
+        changed = [k for k in set(oa) | set(ob) if oa.get(k) != ob.get(k)]
         if changed:
             diffs["observations"] += 1
             if len(obs_examples) < 5:
@@ -134,9 +133,9 @@ out = {
         "screen_leg": "paper_artifacts_381/m2a (pre-repair)",
         "screen_solar_resource_sum": solar_screen,
         "screen_recorded_pv_generation_kwh": rec_screen["pv_generation_kwh"],
-        "screen_integration_factor_hours": rec_screen["pv_generation_kwh"] / solar_screen
-        if solar_screen
-        else None,
+        "screen_integration_factor_hours": (
+            rec_screen["pv_generation_kwh"] / solar_screen if solar_screen else None
+        ),
         "matrix_leg": "paper_artifacts_382/matrix/pool_tou (repaired)",
         "matrix_solar_resource_sum": solar_matrix,
         "matrix_recorded_pv_generation_kwh_whole_week": rec_matrix["pv_generation_kwh"],

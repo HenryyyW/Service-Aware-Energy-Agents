@@ -225,7 +225,9 @@ def plot_metric_bars(summary, metric: str, out_dir: Path) -> List[Path]:
                 continue
             counts.append(int(stats.get("n", 0)))
             if distribution:
-                values = [float(value) for value in stats.get(f"{metric}__values") or []]
+                values = [
+                    float(value) for value in stats.get(f"{metric}__values") or []
+                ]
                 center = distribution_center(stats, metric)
                 low = min(values) if values else center
                 high = max(values) if values else center
