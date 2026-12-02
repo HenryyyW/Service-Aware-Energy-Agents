@@ -4,7 +4,7 @@
 ```
 arxiv_submission/
 ├── arxiv_main.tex      # Main LaTeX (article class, single column)
-├── arxiv_main.pdf      # compiled output (24 pages)
+├── arxiv_main.pdf      # compiled output (26 pages)
 ├── references.bib      # bibliography (plainnat style)
 └── figures/            # see "Figures" below
 ```
@@ -26,7 +26,7 @@ bibtex arxiv_main
 pdflatex arxiv_main
 pdflatex arxiv_main
 ```
-Output: `arxiv_main.pdf` — **24 pages**, single column (TinyTeX/Linux;
+Output: `arxiv_main.pdf` — **26 pages**, single column (TinyTeX/Linux;
 `pdflatex -> bibtex -> pdflatex x2`; 0 undefined references/citations).
 
 ### CI paper-build check
@@ -38,8 +38,8 @@ directory on every pull request and every push to `main`, then runs
 - any unresolved `\ref` / `\cite` (0 required),
 - a page count outside the accepted window (20–26; the accepted PDF sits
   inside it),
-- more than 5 overfull hboxes wider than 20pt (the accepted paper has 3, all
-  pre-existing: 131.86pt, 158.24pt, 165.63pt),
+- more than 5 overfull hboxes wider than 20pt (the accepted paper has 4:
+  131.86pt, 165.63pt, 158.24pt and 73.14pt),
 - a hard LaTeX error (a `! ` line in the log),
 - a missing or malformed PDF.
 
@@ -73,8 +73,8 @@ python scripts/check_paper_build.py \
 
 ## Provenance of the reported results (CityLearn v3.8.1)
 
-All paper numbers come from the CityLearn **v3.8.1** legs of record
-(`packages.citylearn=3.8.1` in every manifest, commit `f1434b2c`,
+The deterministic matrix results come from the released **382** legs of record
+(`packages.citylearn=3.8.1` in every manifest, reviewed commit `7c2d4a0`,
 `git_dirty: false`; the v3.0.2 profile is retained as a gated CI job):
 
 | Leg | Runs |
@@ -85,17 +85,35 @@ All paper numbers come from the CityLearn **v3.8.1** legs of record
 | Paired real-LLM screen (m2a_paired: 100 base LLM-arm + 30 repeat + 50 reference cells; 179 clean, 1 quarantined) | 180 |
 | Hostile-proposer study (m2b: 2 epochs x 5 scenarios x 2 arms x 3 seeds; all 60 canonical CLEAN) | 60 |
 
-Raw artifacts live under `Shared/paper_artifacts_381/` (matrix per regime,
-d_rerun subsets, ablation, m2a, m2b, rl_policies_381) with the regenerated
-analysis tables and figures under `Shared/paper_artifacts_381/analysis/`. The
-retired CityLearn v3.0.2 record (125-run matrix + 50-run ablation, the
-2026-11-08/09 LLM screens) stays under `Shared/paper_artifacts/`; see
-`docs/reviewer_response/LEGACY_NOTE.md`.
+The matrix legs of record live under `Shared/paper_artifacts_382/matrix/`
+(`pool_tou`, `lmp`, `p2p`, the three `*_d_rerun` audit subsets,
+`release_aggregate/`, `rl_policies_382/`), with the completion record in
+`BUNDLE_MANIFEST.json`. The ablation, the LLM screen (M2a/M2b) and the
+analysis outputs remain in `Shared/paper_artifacts_381/` and
+`Shared/saea-381-fullepisode-storage/screen/`, because the screen legs
+predate the time-base repair and were not re-run (see the limitations list in
+the paper). The retired CityLearn v3.0.2 record (125-run matrix + 50-run
+ablation, the 2026-11-08/09 LLM screens) stays under
+`Shared/paper_artifacts/`; see `docs/reviewer_response/LEGACY_NOTE.md`.
+
+The four included quantitative figures are regenerated from the 382
+pool-TOU leg with the repository's own generator:
+
+```bash
+PYTHONPATH=. python experiments/make_figures.py \
+  --input /home/user/OpenBot/Shared/paper_artifacts_382/matrix/pool_tou \
+  --out arxiv_submission/figures
+```
+
+Per-arm cost is drawn as the median with a [min, max] range (the PM ruling
+of 2026-12-01); peak demand and EV completion keep the mean +/- 95% CI
+half-width. The `f2_*` seed-strip files are legacy artifacts and are not
+regenerated.
 
 ## Paper Stats
-- Runs of record: 750 deterministic (3 regimes x 250) + 150 scenario-D re-run + 50 fallback-mode ablation + 180-cell paired screen + 60 hostile-proposer cells, on commit `f1434b2c`, `git_dirty: false`, 0 failed runs
+- Runs of record: 750 deterministic (3 regimes x 250) + 150 scenario-D re-run + 50 fallback-mode ablation + 180-cell paired screen + 60 hostile-proposer cells; the matrix legs are bound to reviewed commit `7c2d4a0` (release plan `timebase_382_2026-12-02`, `plan_complete=True`), the screen legs to commits `9f413f3e`/`30efd45`, all `git_dirty: false`, 0 failed runs
 - Seeded reproducibility: same-seed deterministic repeats are bit-identical (probe: scenario E x MPC x seed 42)
-- Tests: **825 passed** (`pytest tests`, Python 3.11.17, CityLearn 3.8.1, verified by test collection from this branch's tree) + **118 passed** (`vitest run`, 20 files, frontend)
+- Tests: **873 passed** (`pytest tests`, Python 3.11.17, CityLearn 3.8.1) + **118 passed** (`vitest run`, 20 files, frontend)
 - Sections: Intro, Method, Setup, Results (5 subsections), Discussion, Conclusion
 - Tables: **9** tabular environments (scenarios, controllers, deltas, D-KPI, deltas-vs-reference, service, D-LMP, M2a execution, M2b)
 - Figures: **6** included (f1: 3-panel KPI bars, f3: cost-vs-EV Pareto, architecture, agent workflow; f2/f7 legacy, not included)

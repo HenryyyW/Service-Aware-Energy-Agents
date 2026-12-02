@@ -1,0 +1,6727 @@
+{
+ "revision": "paper/reviewer-fixes",
+ "tex": "arxiv_submission/arxiv_main.tex",
+ "note": "Regenerate with: PYTHONPATH=. python docs/gen_number_inventory.py paper/reviewer-fixes",
+ "entries": [
+  {
+   "line": 78,
+   "value": "100.01",
+   "label": "?",
+   "section": "?",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 78,
+   "value": "0.0001",
+   "label": "?",
+   "section": "?",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 78,
+   "value": "10",
+   "label": "?",
+   "section": "?",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 81,
+   "value": "95",
+   "label": "?",
+   "section": "?",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 81,
+   "value": "0.0529",
+   "label": "?",
+   "section": "?",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 94,
+   "value": "1.90",
+   "label": "?",
+   "section": "?",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 94,
+   "value": "0.16",
+   "label": "?",
+   "section": "?",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 96,
+   "value": "95",
+   "label": "?",
+   "section": "?",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 106,
+   "value": "10",
+   "label": "?",
+   "section": "?",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 125,
+   "value": "2",
+   "label": "?",
+   "section": "?",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 125,
+   "value": "6",
+   "label": "?",
+   "section": "?",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 125,
+   "value": "12",
+   "label": "?",
+   "section": "?",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 125,
+   "value": "6",
+   "label": "?",
+   "section": "?",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 202,
+   "value": "10",
+   "label": "sec:intro",
+   "section": "Introduction",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 202,
+   "value": "10",
+   "label": "sec:intro",
+   "section": "Introduction",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 215,
+   "value": "10",
+   "label": "sec:intro",
+   "section": "Introduction",
+   "basis": "service-EV",
+   "tabular": false
+  },
+  {
+   "line": 215,
+   "value": "13",
+   "label": "sec:intro",
+   "section": "Introduction",
+   "basis": "service-EV",
+   "tabular": false
+  },
+  {
+   "line": 253,
+   "value": "5",
+   "label": "sec:method",
+   "section": "Simulation Coupling",
+   "basis": "service-EV",
+   "tabular": false
+  },
+  {
+   "line": 271,
+   "value": "24",
+   "label": "sec:method",
+   "section": "Controller Suite",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 307,
+   "value": "0,",
+   "label": "sec:repairloop",
+   "section": "Verified LLM Dispatch Verification and the Code-Re",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 307,
+   "value": "240",
+   "label": "sec:repairloop",
+   "section": "Verified LLM Dispatch Verification and the Code-Re",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 364,
+   "value": "1.6",
+   "label": "sec:setup",
+   "section": "Experimental Setup",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 364,
+   "value": "10",
+   "label": "sec:setup",
+   "section": "Experimental Setup",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 364,
+   "value": "5",
+   "label": "sec:setup",
+   "section": "Experimental Setup",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 366,
+   "value": "4.21",
+   "label": "sec:setup",
+   "section": "Experimental Setup",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 388,
+   "value": "0.0",
+   "label": "sec:setup",
+   "section": "Experimental Setup",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 452,
+   "value": "2",
+   "label": "sec:authoring",
+   "section": "Scenario Authoring Acceptance (Core 3)",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 452,
+   "value": "6",
+   "label": "sec:authoring",
+   "section": "Scenario Authoring Acceptance (Core 3)",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 452,
+   "value": "12",
+   "label": "sec:authoring",
+   "section": "Scenario Authoring Acceptance (Core 3)",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 453,
+   "value": "6",
+   "label": "sec:authoring",
+   "section": "Scenario Authoring Acceptance (Core 3)",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 471,
+   "value": "95",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 471,
+   "value": "0.997",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 471,
+   "value": "0.39",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 471,
+   "value": "49.08",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 471,
+   "value": "100.01",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 471,
+   "value": "0.0001",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 481,
+   "value": "372.82",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 481,
+   "value": "191.96",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 485,
+   "value": "16.14",
+   "label": "sec:costpeak",
+   "section": "Cost, Peak and Service",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 496,
+   "value": "2.1",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 496,
+   "value": "3.4",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 496,
+   "value": "3.2",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 496,
+   "value": "3.2",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 503,
+   "value": "24",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 503,
+   "value": "24",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 511,
+   "value": "95",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 511,
+   "value": "10",
+   "label": "tab:controllers",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 517,
+   "value": "83.52",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 517,
+   "value": "11.57",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 517,
+   "value": "6.57",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 517,
+   "value": "3.57",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 517,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 518,
+   "value": "16.14",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 518,
+   "value": "7.65",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 518,
+   "value": "3.32",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 518,
+   "value": "2.43",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 518,
+   "value": "0.0010",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 519,
+   "value": "180.85",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 519,
+   "value": "19.11",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 519,
+   "value": "28.23",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 519,
+   "value": "1.34",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 519,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 520,
+   "value": "204.71",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 520,
+   "value": "15.13",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 520,
+   "value": "30.63",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 520,
+   "value": "2.49",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 520,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 521,
+   "value": "49.08",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 521,
+   "value": "3.03",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 521,
+   "value": "1.60",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 521,
+   "value": "1.48",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 521,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 522,
+   "value": "22.13",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 522,
+   "value": "0.97",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 522,
+   "value": "1.91",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 522,
+   "value": "1.00",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 522,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 523,
+   "value": "36.41",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 523,
+   "value": "2.32",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 523,
+   "value": "15.95",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 523,
+   "value": "1.00",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 523,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 524,
+   "value": "83.68",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 524,
+   "value": "16.88",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 524,
+   "value": "10.83",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 524,
+   "value": "6.13",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 524,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 525,
+   "value": "100.01",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 525,
+   "value": "15.71",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 525,
+   "value": "8.19",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 525,
+   "value": "3.42",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 525,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 526,
+   "value": "9.12",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 526,
+   "value": "9.26",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 526,
+   "value": "3.79",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 526,
+   "value": "2.27",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 526,
+   "value": "0.0529",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 527,
+   "value": "196.08",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 527,
+   "value": "15.53",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 527,
+   "value": "29.14",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 527,
+   "value": "0.76",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 527,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 528,
+   "value": "275.02",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 528,
+   "value": "10.84",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 528,
+   "value": "49.23",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 528,
+   "value": "3.84",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 528,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 529,
+   "value": "83.52",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 529,
+   "value": "11.57",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 529,
+   "value": "6.57",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 529,
+   "value": "3.57",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 529,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 530,
+   "value": "16.14",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 530,
+   "value": "7.65",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 530,
+   "value": "3.32",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 530,
+   "value": "2.43",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 530,
+   "value": "0.0010",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 531,
+   "value": "180.85",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 531,
+   "value": "19.11",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 531,
+   "value": "28.23",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 531,
+   "value": "1.34",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 531,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 532,
+   "value": "204.71",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 532,
+   "value": "15.13",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 532,
+   "value": "30.63",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 532,
+   "value": "2.49",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 532,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 533,
+   "value": "86.11",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 533,
+   "value": "11.17",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 533,
+   "value": "5.33",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 533,
+   "value": "3.03",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 533,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 534,
+   "value": "16.03",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 534,
+   "value": "7.65",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 534,
+   "value": "3.32",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 534,
+   "value": "2.43",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 534,
+   "value": "0.0011",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 535,
+   "value": "180.88",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 535,
+   "value": "19.11",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 535,
+   "value": "28.23",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 535,
+   "value": "1.34",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 535,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 536,
+   "value": "204.73",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 536,
+   "value": "15.13",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 536,
+   "value": "30.50",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 536,
+   "value": "2.56",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 536,
+   "value": "0.0001",
+   "label": "tab:deltas",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 549,
+   "value": "191.96",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 549,
+   "value": "13.83",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 549,
+   "value": "26.75",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 549,
+   "value": "1.34",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 549,
+   "value": "0.309",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 549,
+   "value": "0.075",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 550,
+   "value": "275.48",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 550,
+   "value": "14.20",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 550,
+   "value": "33.32",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 550,
+   "value": "4.19",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 550,
+   "value": "0.703",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 550,
+   "value": "0.065",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 551,
+   "value": "175.83",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 551,
+   "value": "13.04",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 551,
+   "value": "23.43",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 551,
+   "value": "3.56",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 551,
+   "value": "0.326",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 551,
+   "value": "0.077",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 552,
+   "value": "372.82",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 552,
+   "value": "15.69",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 552,
+   "value": "54.98",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 552,
+   "value": "0.00",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 552,
+   "value": "0.997",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 552,
+   "value": "0.007",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 553,
+   "value": "396.67",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 553,
+   "value": "17.37",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 553,
+   "value": "57.38",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 553,
+   "value": "3.48",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 553,
+   "value": "0.714",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 553,
+   "value": "0.044",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 573,
+   "value": "95",
+   "label": "tab:d-kpis",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 586,
+   "value": "175.91",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 586,
+   "value": "16.14",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 586,
+   "value": "9.12",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 586,
+   "value": "16.14",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 586,
+   "value": "16.03",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 588,
+   "value": "95",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 588,
+   "value": "221.84",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 590,
+   "value": "49.08",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 590,
+   "value": "100.01",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 590,
+   "value": "0.0001",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 595,
+   "value": "396.67",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 595,
+   "value": "396.67",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 603,
+   "value": "252.88",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 603,
+   "value": "259.90",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 603,
+   "value": "154.12",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 603,
+   "value": "195.76",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 604,
+   "value": "138.45",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 604,
+   "value": "177.12",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 604,
+   "value": "10",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 604,
+   "value": "10",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 605,
+   "value": "10",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 605,
+   "value": "91.64",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 605,
+   "value": "3.14",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 606,
+   "value": "9",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 606,
+   "value": "10",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 606,
+   "value": "95.88",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 606,
+   "value": "1.37",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 607,
+   "value": "82.42",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 607,
+   "value": "2.42",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 621,
+   "value": "175.83",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 621,
+   "value": "175.83",
+   "label": "fig:f3",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 646,
+   "value": "372.82",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 646,
+   "value": "15.69",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 646,
+   "value": "308.25",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 646,
+   "value": "1.68",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 649,
+   "value": "8.54",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 649,
+   "value": "25.91",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 649,
+   "value": "10.68",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 654,
+   "value": "95",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 654,
+   "value": "0.0529",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 662,
+   "value": "191.96",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 662,
+   "value": "183.42",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 662,
+   "value": "300",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 662,
+   "value": "300",
+   "label": "sec:lmp",
+   "section": "LMP-Regime Benchmark",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "10",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "83",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "85",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "168",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "49",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "51",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "49.8",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 681,
+   "value": "50",
+   "label": "sec:lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 687,
+   "value": "191.96",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 687,
+   "value": "13.83",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 687,
+   "value": "183.42",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 687,
+   "value": "11.12",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 687,
+   "value": "8.54",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 687,
+   "value": "0.309",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 687,
+   "value": "0.309",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 688,
+   "value": "275.48",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 688,
+   "value": "14.20",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 688,
+   "value": "249.58",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 688,
+   "value": "12.00",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 688,
+   "value": "25.91",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 688,
+   "value": "0.703",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 688,
+   "value": "0.703",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 689,
+   "value": "175.83",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 689,
+   "value": "13.04",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 689,
+   "value": "165.15",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 689,
+   "value": "12.32",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 689,
+   "value": "10.68",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 689,
+   "value": "0.326",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 689,
+   "value": "0.326",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 690,
+   "value": "372.82",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 690,
+   "value": "15.69",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 690,
+   "value": "308.25",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 690,
+   "value": "1.68",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 690,
+   "value": "64.57",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 690,
+   "value": "0.997",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 690,
+   "value": "0.629",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 691,
+   "value": "396.67",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 691,
+   "value": "17.37",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 691,
+   "value": "221.39",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 691,
+   "value": "9.27",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 691,
+   "value": "175.28",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 691,
+   "value": "0.714",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 691,
+   "value": "0.251",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 701,
+   "value": "0",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 701,
+   "value": "1",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 701,
+   "value": "0.6",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 701,
+   "value": "6",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 701,
+   "value": "50",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 702,
+   "value": "83",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 702,
+   "value": "85",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 702,
+   "value": "49",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 702,
+   "value": "51",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 702,
+   "value": "50",
+   "label": "tab:d-lmp",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 716,
+   "value": "53.15",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 716,
+   "value": "181.63",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 716,
+   "value": "86.39",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 716,
+   "value": "250",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 717,
+   "value": "80.77",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 717,
+   "value": "72.37",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 717,
+   "value": "117.93",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 717,
+   "value": "80.77",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 717,
+   "value": "80.08",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 721,
+   "value": "4.36",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 721,
+   "value": "8.62",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 726,
+   "value": "1.30",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 734,
+   "value": "95",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 734,
+   "value": "39",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 735,
+   "value": "1.90",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 735,
+   "value": "0.16",
+   "label": "sec:p2p",
+   "section": "P2P Regime: Bilateral Clearing Moves Aggregates an",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 826,
+   "value": "95",
+   "label": "sec:scenarioe",
+   "section": "Scenario E: Failure Injection",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 853,
+   "value": "0.00",
+   "label": "sec:ablation",
+   "section": "Ablation: Verified vs. Unverified Agents",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 853,
+   "value": "16",
+   "label": "sec:ablation",
+   "section": "Ablation: Verified vs. Unverified Agents",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 853,
+   "value": "33",
+   "label": "sec:ablation",
+   "section": "Ablation: Verified vs. Unverified Agents",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 853,
+   "value": "20.8",
+   "label": "sec:ablation",
+   "section": "Ablation: Verified vs. Unverified Agents",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 868,
+   "value": "24",
+   "label": "sec:m2a",
+   "section": "Real-LLM Screen: M2a (Proposal-Layer Verification,",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 868,
+   "value": "0,",
+   "label": "sec:m2a",
+   "section": "Real-LLM Screen: M2a (Proposal-Layer Verification,",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 868,
+   "value": "240",
+   "label": "sec:m2a",
+   "section": "Real-LLM Screen: M2a (Proposal-Layer Verification,",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 898,
+   "value": "1.0000",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 898,
+   "value": "0.9583",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 898,
+   "value": "1.0000",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 898,
+   "value": "1.0000",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 898,
+   "value": "1.0000",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 898,
+   "value": "1.0000",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 899,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 899,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 899,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 899,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 899,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 899,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 900,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 900,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 900,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 900,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 900,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 900,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 901,
+   "value": "0.0000",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 901,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 901,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 901,
+   "value": "0.0000",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 901,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 901,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 902,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 902,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 902,
+   "value": "1",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 902,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 902,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 902,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 903,
+   "value": "24",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 903,
+   "value": "24,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 903,
+   "value": "24",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 903,
+   "value": "24",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 903,
+   "value": "24,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 903,
+   "value": "24",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 904,
+   "value": "0",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "29",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "662",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "29",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "562,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "30",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "457",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "29",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "647",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "29",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "564,",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "30",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 905,
+   "value": "461",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 906,
+   "value": "7.70",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 906,
+   "value": "2.64",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 906,
+   "value": "19.93",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 906,
+   "value": "8.15",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 906,
+   "value": "2.81",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 906,
+   "value": "15.85",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 913,
+   "value": "110.62",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 913,
+   "value": "203.95",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 913,
+   "value": "147.73",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 914,
+   "value": "13.34",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 914,
+   "value": "33.47",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 914,
+   "value": "31.45",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 914,
+   "value": "49",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 914,
+   "value": "107.58",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 915,
+   "value": "203.92",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 915,
+   "value": "90.58",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 915,
+   "value": "12.85",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 915,
+   "value": "33.47",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 915,
+   "value": "30.15",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 915,
+   "value": "50",
+   "label": "tab:m2a-exec",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 955,
+   "value": "10",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 955,
+   "value": "13",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 955,
+   "value": "240",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 955,
+   "value": "312",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 969,
+   "value": "165.15",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 969,
+   "value": "120.28",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 969,
+   "value": "172.66",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 971,
+   "value": "417.85",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 971,
+   "value": "325.93",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 971,
+   "value": "421.17",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 971,
+   "value": "417.33",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 972,
+   "value": "317.21",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 972,
+   "value": "418.66",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 972,
+   "value": "92.73",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 972,
+   "value": "183.03",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 972,
+   "value": "117.96",
+   "label": "sec:m2b",
+   "section": "Hostile-Proposer Study: M2b (Proposal-Layer Verifi",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 991,
+   "value": "4.2",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 991,
+   "value": "6.2",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 991,
+   "value": "4.2",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 997,
+   "value": "20,",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 997,
+   "value": "25",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1009,
+   "value": "0.0",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1009,
+   "value": "750",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1021,
+   "value": "95",
+   "label": "tab:service",
+   "section": "caption",
+   "basis": "energy-kWh",
+   "tabular": false
+  },
+  {
+   "line": 1067,
+   "value": "0,",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1067,
+   "value": "240",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1076,
+   "value": "360.9358420940555",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1076,
+   "value": "54.98236560821533",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1076,
+   "value": "1.0",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1080,
+   "value": "95",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1086,
+   "value": "21.93",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1086,
+   "value": "95",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1086,
+   "value": "15.69",
+   "label": "sec:repro",
+   "section": "Reproducibility",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1131,
+   "value": "0.0",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1132,
+   "value": "2026",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 1132,
+   "value": "11",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 1132,
+   "value": "12",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "2.1",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "0",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "24",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "0",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "5",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "5",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "20",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "24",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "65.60",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "65.63",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "65.63",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "85.23",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "30",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "4.2",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "30",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "1.0002",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "0.2372",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1135,
+   "value": "4.7868",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "429,",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "43",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "663",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "8",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "20",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "24",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "21",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "1",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "2",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "123",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "60",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1137,
+   "value": "429",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1150,
+   "value": "1.0",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "service-EV",
+   "tabular": false
+  },
+  {
+   "line": 1150,
+   "value": "95",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "service-EV",
+   "tabular": false
+  },
+  {
+   "line": 1150,
+   "value": "150",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "service-EV",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "62",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "42",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "7",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "2023",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "1.58",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "10",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "5",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "4.21",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1151,
+   "value": "3.8",
+   "label": "sec:limitations",
+   "section": "Limitations",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1165,
+   "value": "1.000",
+   "label": "sec:case",
+   "section": "Case Study: Verified Repair Under a Corrupted Prop",
+   "basis": "service-EV",
+   "tabular": false
+  },
+  {
+   "line": 1168,
+   "value": "418.00",
+   "label": "sec:case",
+   "section": "Case Study: Verified Repair Under a Corrupted Prop",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1171,
+   "value": "219.84",
+   "label": "sec:case",
+   "section": "Case Study: Verified Repair Under a Corrupted Prop",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1173,
+   "value": "0.06",
+   "label": "sec:case",
+   "section": "Case Study: Verified Repair Under a Corrupted Prop",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1191,
+   "value": "4.36",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1191,
+   "value": "12.90",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1191,
+   "value": "13.60",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1191,
+   "value": "1.30",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1192,
+   "value": "1.90",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "ledger/community",
+   "tabular": false
+  },
+  {
+   "line": 1193,
+   "value": "0.16",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1193,
+   "value": "0.59",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1193,
+   "value": "2.89",
+   "label": "sec:conclusion",
+   "section": "Conclusion",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1248,
+   "value": "189.61",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1248,
+   "value": "133.75",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1248,
+   "value": "186.24",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1248,
+   "value": "189.61",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1248,
+   "value": "189.61",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1249,
+   "value": "183.03",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1249,
+   "value": "117.96",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1249,
+   "value": "219.84",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1249,
+   "value": "15",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1251,
+   "value": "0.00",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1252,
+   "value": "52.38",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1253,
+   "value": "92.73",
+   "label": "app:m2b",
+   "section": "Hostile-Proposer Study: Definitions and Detail (M2",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1281,
+   "value": "189.61",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1281,
+   "value": "133.75",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1281,
+   "value": "186.24",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1281,
+   "value": "189.61",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1281,
+   "value": "189.61",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1281,
+   "value": "183.03",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1282,
+   "value": "117.96",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1282,
+   "value": "219.84",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1282,
+   "value": "15",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1285,
+   "value": "0.00",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1286,
+   "value": "52.38",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1287,
+   "value": "92.73",
+   "label": "app:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1289,
+   "value": "2.5",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1289,
+   "value": "3.5",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1289,
+   "value": "3.3",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1289,
+   "value": "3.4",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1293,
+   "value": "15",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1293,
+   "value": "15",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1293,
+   "value": "15",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1293,
+   "value": "15",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "240",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "312",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "10",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "13",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "240",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "312",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "10",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1294,
+   "value": "13",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1295,
+   "value": "0",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1295,
+   "value": "0",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1296,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1296,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1296,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1296,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1297,
+   "value": "0.5",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1297,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1297,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1297,
+   "value": "1.000",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1297,
+   "value": "15",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1298,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "service-EV",
+   "tabular": true
+  },
+  {
+   "line": 1298,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "service-EV",
+   "tabular": true
+  },
+  {
+   "line": 1298,
+   "value": "0",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "service-EV",
+   "tabular": true
+  },
+  {
+   "line": 1298,
+   "value": "24",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "service-EV",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "165.15",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "120.28",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "172.66",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "417.85",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "325.93",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "421.17",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "183.03",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "117.96",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1299,
+   "value": "219.84",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1300,
+   "value": "417.28",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1300,
+   "value": "331.33",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1300,
+   "value": "418.71",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1300,
+   "value": "417.33",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1300,
+   "value": "317.21",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1300,
+   "value": "418.66",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": true
+  },
+  {
+   "line": 1326,
+   "value": "165.15",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1326,
+   "value": "120.28",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1326,
+   "value": "172.66",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1327,
+   "value": "417.28",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1327,
+   "value": "331.33",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1327,
+   "value": "418.71",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1327,
+   "value": "0.00",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1330,
+   "value": "421.17",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1330,
+   "value": "417.33",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1330,
+   "value": "317.21",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1330,
+   "value": "418.66",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1330,
+   "value": "92.73",
+   "label": "tab:m2b",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "60",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "5",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "3",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "2",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "2",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "24",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "48",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "24",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "24",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "0.5",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "24",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "24",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1361,
+   "value": "1.0000",
+   "label": "app:detail",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1366,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1366,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1366,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1366,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1367,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1367,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1367,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1367,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1368,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1368,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1368,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1368,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1369,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1369,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1369,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1369,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1369,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1370,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1370,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1370,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1370,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1370,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1371,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1371,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1371,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1371,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1371,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1372,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1372,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1372,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1372,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1373,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1373,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1373,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1373,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1374,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1374,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1374,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1374,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1375,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1375,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1375,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1375,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1375,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1376,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1376,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1376,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1376,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1376,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1377,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1377,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1377,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1377,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1377,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1378,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1378,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1378,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1378,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1379,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1379,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1379,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1379,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1380,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1380,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1380,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1380,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1381,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1381,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1381,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1381,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1381,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1382,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1382,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1382,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1382,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1382,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1383,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1383,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1383,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1383,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1383,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1384,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1384,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1384,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1384,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1385,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1385,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1385,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1385,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1386,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1386,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1386,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1386,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1387,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1387,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1387,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1387,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1387,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1388,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1388,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1388,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1388,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1388,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1389,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1389,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1389,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1389,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1389,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1390,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1390,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1390,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1390,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1391,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1391,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1391,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1391,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1392,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1392,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1392,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1392,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1393,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1393,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1393,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1393,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1393,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1394,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1394,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1394,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1394,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1394,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1395,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1395,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1395,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1395,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1395,
+   "value": "0.5",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1396,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1396,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1396,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1396,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1397,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1397,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1397,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1397,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1398,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1398,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1398,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1398,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1399,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1399,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1399,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1399,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1399,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1400,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1400,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1400,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1400,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1400,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1401,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1401,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1401,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1401,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1401,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1402,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1402,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1402,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1402,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1403,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1403,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1403,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1403,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1404,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1404,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1404,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1404,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1405,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1405,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1405,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1405,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1405,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1406,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1406,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1406,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1406,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1406,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1407,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1407,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1407,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1407,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1407,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1408,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1408,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1408,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1408,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1409,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1409,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1409,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1409,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1410,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1410,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1410,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1410,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1411,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1411,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1411,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1411,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1411,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1412,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1412,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1412,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1412,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1412,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1413,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1413,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1413,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1413,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1413,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1414,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1414,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1414,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1414,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1415,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1415,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1415,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1415,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1416,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1416,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1416,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1416,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1417,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1417,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1417,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1417,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1417,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1418,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1418,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1418,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1418,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1418,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1419,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1419,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1419,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1419,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1419,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1420,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1420,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1420,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1420,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1421,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1421,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1421,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1421,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1422,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1422,
+   "value": "24",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1422,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1422,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1423,
+   "value": "123",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1423,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1423,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1423,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1423,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1424,
+   "value": "42",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1424,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1424,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1424,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1424,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1425,
+   "value": "456",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1425,
+   "value": "48",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1425,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1425,
+   "value": "0",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1425,
+   "value": "1.0000",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": true
+  },
+  {
+   "line": 1436,
+   "value": "82.90",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1436,
+   "value": "229.27",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1437,
+   "value": "2.8",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "cost-USD",
+   "tabular": false
+  },
+  {
+   "line": 1445,
+   "value": "1",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  },
+  {
+   "line": 1446,
+   "value": "1",
+   "label": "app:cells",
+   "section": "caption",
+   "basis": "other",
+   "tabular": false
+  }
+ ]
+}

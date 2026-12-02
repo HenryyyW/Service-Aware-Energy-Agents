@@ -1,0 +1,92 @@
+{
+  "note": "Derived from the artifacts; no value is hand-typed.",
+  "cell": {
+    "scenario": "scenario_a",
+    "controller": "multi_agent",
+    "seed": 123,
+    "steps_compared": 24
+  },
+  "A_energy_integration": {
+    "screen_leg": "paper_artifacts_381/m2a (pre-repair)",
+    "screen_solar_resource_sum": 182.0932401334867,
+    "screen_recorded_pv_generation_kwh": 45.523311614990234,
+    "screen_integration_factor_hours": 0.2500000086857621,
+    "matrix_leg": "paper_artifacts_382/matrix/pool_tou (repaired)",
+    "matrix_solar_resource_sum": 182.0932401334867,
+    "matrix_recorded_pv_generation_kwh_whole_week": 1276.512939453125,
+    "matrix_integration_factor_hours_from_week": null,
+    "screen_recorded_grid_import_kwh": 60.037829644978046,
+    "screen_recorded_peak_demand_kw": 23.028905630111694,
+    "screen_recorded_total_cost": 165.17509744673967,
+    "corrected_day1_pv_generation_kwh": 182.0932401334867,
+    "screen_day1_pv_generation_kwh": 45.523311614990234,
+    "screen_day1_over_corrected_day1": 0.2500000086857621
+  },
+  "B_trajectory": {
+    "question": "does the screen trajectory differ from the repaired matrix trajectory?",
+    "steps_compared": 24,
+    "differing_steps": {
+      "observations": 15,
+      "applied_actions": 23,
+      "requested_actions": 23
+    },
+    "observation_diff_examples": [
+      {
+        "timestep": 1,
+        "keys": [
+          "building_0_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_0_ev_0_energy_kwh",
+          "building_0_ev_0_soc",
+          "building_0_net_electricity_consumption",
+          "building_1_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_1_ev_0_energy_kwh"
+        ]
+      },
+      {
+        "timestep": 2,
+        "keys": [
+          "building_0_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_0_ev_0_energy_kwh",
+          "building_0_ev_0_soc",
+          "building_0_net_electricity_consumption",
+          "building_1_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_1_ev_0_energy_kwh"
+        ]
+      },
+      {
+        "timestep": 3,
+        "keys": [
+          "building_0_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_0_ev_0_energy_kwh",
+          "building_0_ev_0_soc",
+          "building_0_net_electricity_consumption",
+          "building_1_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_1_ev_0_energy_kwh"
+        ]
+      },
+      {
+        "timestep": 4,
+        "keys": [
+          "building_0_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_0_ev_0_energy_kwh",
+          "building_0_ev_0_soc",
+          "building_0_net_electricity_consumption",
+          "building_1_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_1_ev_0_energy_kwh"
+        ]
+      },
+      {
+        "timestep": 5,
+        "keys": [
+          "building_0_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_0_ev_0_energy_kwh",
+          "building_0_ev_0_soc",
+          "building_0_net_electricity_consumption",
+          "building_1_connected_electric_vehicle_at_charger_required_soc_departure",
+          "building_1_ev_0_energy_kwh"
+        ]
+      }
+    ],
+    "reading": "identical observations and actions over the first 24 steps => the screen predates only the Stage-1 accounting repair; any difference => it also predates the Stage-2 agent-clock repair"
+  }
+}
