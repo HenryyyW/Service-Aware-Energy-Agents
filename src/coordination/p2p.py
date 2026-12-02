@@ -144,6 +144,11 @@ class P2PMatchingEngine:
 
         Returns a P2PMatchingResult with executed trades and updated order books.
         """
+        # An offer is a per-timestep offer: unfilled and partially filled
+        # offers expire at the batch boundary and cannot match in a later step.
+        self.buy_orders = [o for o in self.buy_orders if o.timestamp == timestamp]
+        self.sell_orders = [o for o in self.sell_orders if o.timestamp == timestamp]
+
         # Sort orders by price-time priority
         if self.price_time_priority:
             self.buy_orders.sort(
