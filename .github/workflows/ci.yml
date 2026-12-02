@@ -75,10 +75,18 @@ jobs:
     name: Python tests (citylearn 3.0.2 legacy profile)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Authenticated GitHub API access for CityLearn's dataset downloader
-    # (60 anonymous requests/hour per IP vs 5,000 authenticated).
+    # NOTE: citylearn 3.0.2's GitHub-API downloader does NOT authenticate
+    # (its get_requests_session() builds a bare requests.Session with no
+    # Authorization header), so a job-level GITHUB_TOKEN alone cannot stop
+    # the 60/hour/IP anonymous rate-limit 403s that turned PR #92 red
+    # (93 identical failures). This job therefore uses the same
+    # cache + prefetch + offline pattern as the Seed Reproducibility job:
+    # the datasets are vendored into ~/.cache/citylearn BEFORE the tests
+    # run, and CITYLEARN_OFFLINE=1 turns any leftover download attempt
+    # into a hard, loud failure instead of a rate-limit flake.
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      CITYLEARN_OFFLINE: "1"
     steps:
       - uses: actions/checkout@v4
 
@@ -87,6 +95,14 @@ jobs:
           python-version: "3.11.17"
           cache: pip
           cache-dependency-path: pyproject.toml
+
+      - name: Cache CityLearn datasets
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/citylearn
+          key: citylearn-datasets-v1-3.11.17
+          restore-keys: |
+            citylearn-datasets-v1-
 
       - name: Install package (legacy profile, ephemeral pin swap)
         run: |
@@ -100,6 +116,14 @@ jobs:
           sed -i 's/citylearn==3.8.1/citylearn==3.0.2/' pyproject.toml
           grep -q 'citylearn==3.0.2' pyproject.toml
           pip install -e ".[api]"
+
+      # Warm the vendored cache so the tests never hit the rate-limited
+      # CityLearn GitHub API (same wiring as the Seed Reproducibility job).
+      - name: Prefetch CityLearn datasets
+        run: |
+          python scripts/prefetch_citylearn.py \
+            --dataset citylearn_challenge_2022_phase_all_plus_evs \
+            --dataset citylearn_challenge_2020_climate_zone_1
 
       - name: Run test suite
         run: python -m pytest -q tests --junitxml=reports/pytest-legacy.xml
