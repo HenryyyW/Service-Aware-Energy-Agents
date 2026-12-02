@@ -74,6 +74,26 @@ METRIC_LABELS = {
     "carbon_emissions_kg": "Carbon emissions (kg)",
 }
 
+# Per-arm COST is reported as a distribution (PM ruling of 2026-12-01):
+# median [min, max] with n -- never a mean with a confidence interval, and
+# never a ranking.  The other KPIs (peak demand, EV completion) keep the
+# mean +/- 95% CI half-width treatment, which the paper's tables use for
+# them.  A cost figure that drew a mean +/- CI bar would contradict the
+# paper's own cost-basis paragraph, so the generator follows the ruling.
+D1_DISTRIBUTION_METRICS = ("total_cost",)
+
+
+def distribution_center(record: Dict[str, Any], metric: str) -> float:
+    """The plotted centre for a metric: median for cost, mean otherwise."""
+    values = record.get(f"{metric}__values") or []
+    if metric in D1_DISTRIBUTION_METRICS and values:
+        ordered = sorted(float(value) for value in values)
+        middle = len(ordered) // 2
+        if len(ordered) % 2:
+            return ordered[middle]
+        return 0.5 * (ordered[middle - 1] + ordered[middle])
+    return float((record.get(metric) or {}).get("mean", 0.0))
+
 
 def _pyplot():
     """Import pyplot with a headless backend (no display needed in CI)."""
@@ -171,34 +191,59 @@ def save_figure(figure, out_dir: Path, stem: str) -> List[Path]:
 
 
 def plot_metric_bars(summary, metric: str, out_dir: Path) -> List[Path]:
-    """F1: grouped bars per scenario with 95% CI whiskers."""
+    """F1: grouped bars per scenario with 95% CI whiskers.
+
+    For a D1 distribution metric (cost) the bar is the median and the
+    whiskers span [min, max]; every other metric keeps mean +/- 95% CI.
+    """
     plt = _pyplot()
     scenarios = scenarios_in(summary)
     controllers = controllers_in(summary)
+    distribution = metric in D1_DISTRIBUTION_METRICS
 
     width = 0.8 / max(len(controllers), 1)
     positions = list(range(len(scenarios)))
     figure, axes = plt.subplots(figsize=(7.2, 3.6))
     for offset, controller in enumerate(controllers):
         style = style_for(controller)
-        means, errors = [], []
+        centers, errors, lower, upper = [], [], [], []
+        counts = []
         for scenario in scenarios:
             stats = next(
                 (
-                    item[metric]
+                    item
                     for item in summary
                     if item["scenario"] == scenario and item["controller"] == controller
                 ),
                 None,
             )
-            means.append(stats["mean"] if stats else 0.0)
-            errors.append(stats["ci95"] if stats else 0.0)
+            if stats is None:
+                centers.append(0.0)
+                errors.append(0.0)
+                lower.append(0.0)
+                upper.append(0.0)
+                continue
+            counts.append(int(stats.get("n", 0)))
+            if distribution:
+                values = [float(value) for value in stats.get(f"{metric}__values") or []]
+                center = distribution_center(stats, metric)
+                low = min(values) if values else center
+                high = max(values) if values else center
+                centers.append(center)
+                lower.append(center - low)
+                upper.append(high - center)
+                errors.append(0.0)
+            else:
+                centers.append(float(stats[metric]["mean"]))
+                errors.append(float(stats[metric]["ci95"]))
+                lower.append(0.0)
+                upper.append(0.0)
         xs = [position - 0.4 + width / 2 + offset * width for position in positions]
         axes.bar(
             xs,
-            means,
+            centers,
             width=width,
-            yerr=errors,
+            yerr=[lower, upper] if distribution else errors,
             capsize=2,
             color=style["color"],
             label=style["label"],
@@ -208,7 +253,18 @@ def plot_metric_bars(summary, metric: str, out_dir: Path) -> List[Path]:
     axes.set_xticks(positions)
     axes.set_xticklabels([f"Scenario {scenario_label(s)}" for s in scenarios])
     axes.set_ylabel(metric_label(metric))
-    axes.set_title(f"{metric_label(metric)} by scenario (mean, 95% CI)")
+    if distribution:
+        counts = {
+            int(item.get("n", 0))
+            for item in summary
+            if item.get(metric, {}).get("count", 0)
+        }
+        n_text = f", n={sorted(counts)[0]}" if len(counts) == 1 else ""
+        axes.set_title(
+            f"{metric_label(metric)} by scenario (median [min, max]{n_text})"
+        )
+    else:
+        axes.set_title(f"{metric_label(metric)} by scenario (mean, 95% CI)")
     if metric == "total_cost":
         axes.annotate(
             COST_BASIS_NOTE,
@@ -289,7 +345,11 @@ def plot_seed_strips(summary, metric: str, out_dir: Path) -> List[Path]:
 def pareto_points(
     summary, cost_metric="total_cost", service_metric="ev_completion_rate"
 ):
-    """Points for F3: mean cost, mean service, mean peak demand per record."""
+    """Points for F3: cost, service and peak demand per record.
+
+    The cost coordinate is the median (PM ruling of 2026-12-01: per-arm cost
+    is a distribution, median [min, max]); service and peak keep their mean.
+    """
     points = []
     for record in summary:
         cost = record.get(cost_metric) or {}
@@ -301,7 +361,7 @@ def pareto_points(
             {
                 "scenario": record["scenario"],
                 "controller": record["controller"],
-                "cost": cost["mean"],
+                "cost": distribution_center(record, cost_metric),
                 "service": service["mean"],
                 "peak": peak.get("mean", 0.0),
             }
@@ -364,7 +424,7 @@ def plot_pareto(summary, out_dir: Path) -> List[Path]:
             s=36,
         )
 
-    axis.set_xlabel("Total cost (USD, mean)")
+    axis.set_xlabel("Total cost (USD, median)")
     axis.set_ylabel("EV completion rate (mean)")
     axis.set_title("Cost vs EV service (marker area = peak demand)")
     axis.annotate(
