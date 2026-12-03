@@ -518,7 +518,9 @@ archived in the repository as well;""",
     [@m2a.contamination_accounting:attempts_quarantined_parse_failure]
     attempt(s) fell back because the hosted proposer returned a response that
     is not a usable action array --- its own nondeterminism, not the transport
-    and not the completion budget. The quarantined attempts are shipped as
+    and not the completion budget. Of the quarantined attempts,
+    [@m2a.contamination_accounting:attempts_quarantined_after_transport]
+    fell back after the transport was introduced. The quarantined attempts are shipped as
     evidence and contribute no number, and their cost is reported as
     operational cost rather than as part of the arm's cost distribution. The
     381-era episode (43 M2a cells, 663 backend errors, shipped under

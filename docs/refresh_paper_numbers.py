@@ -1135,26 +1135,6 @@ def build_quantities(b: Bundle) -> List[Q]:
             [f"({len(unv)} unverified, {len(ver)} verified"],
             line_re=r"yielded \d+ usable base", source="m2a base cells, manifest llm_contaminated flags")
 
-        # -- the leg's hosted-model identity, read from the leg's own manifests --
-        # (the matrix legs have no LLM arm, so the screen leg is the only place
-        # the paper's hosted-model name can be regenerated from a bundle)
-        ident = b.screen_leg_model("m2a")
-        model = ident["models"][0] if len(ident["models"]) == 1 else None
-        if model:
-            add("m2a.model_identity", "REGEN",
-                {"model": model, "backends": ident["backends"],
-                 "temperatures": ident["temperatures"],
-                 "prompt_versions": ident["prompt_versions"],
-                 "cells": len(unv) + len(ver)},
-                [f"\\texttt{{{model}}}"],
-                line_re=r"The M2a screen replaces the deterministic fallback proposer",
-                source="m2a cell manifests, agent.agent_model / agent_backend / "
-                       "sampling_temperature / prompt_version")
-        else:
-            add("m2a.model_identity", "SKIP",
-                {"models": ident["models"], "note": "m2a cells record no single model"},
-                [], None, source="m2a cell manifests, agent.agent_model")
-
         def med_arm(rows, key, digits=0, scale=1.0):
             vals = [r["agent"][key] * scale for r in rows]
             return median_iv(vals, digits)
@@ -1369,157 +1349,6 @@ def build_quantities(b: Bundle) -> List[Q]:
                 {"note": "no base/repeat pairs found in m2a"},
                 [], None, source="m2a base/repeat cell pairs")
 
-        # ---- attempt-level contamination accounting --------------------------
-        # The screen runner appends one row per ATTEMPT.  The accounting the
-        # paper has to disclose is: how many attempts were quarantined, how
-        # many cells needed more than one attempt, and how many cells never
-        # produced a clean attempt.
-        manifest_rows = b.screen_manifest()
-        if manifest_rows:
-            finals = {}
-            for row in manifest_rows:
-                finals[row["run_id"]] = row
-            attempts_by_cell = {}
-            for row in manifest_rows:
-                attempts_by_cell.setdefault(row["run_id"], []).append(row)
-            quarantined = [r for r in manifest_rows if r["verdict"] != "CLEAN"]
-            retried = sorted(k for k, v in attempts_by_cell.items() if len(v) > 1)
-            never_clean = sorted(k for k, v in finals.items() if v["verdict"] != "CLEAN")
-            signatures = {}
-            for row in quarantined:
-                detail = row.get("detail") or {}
-                sig = (detail.get("llm_raw_parse_failures"), detail.get("llm_fallback_steps"),
-                       detail.get("llm_backend_errors"), detail.get("llm_backend_error_429_count"))
-                signatures[str(sig)] = signatures.get(str(sig), 0) + 1
-            # Split the quarantined attempts by CAUSE, because the 383 leg has
-            # two of them: an attempt that exhausted the repository's own 429
-            # retry budget (a provider rate-limit refusal) and an attempt
-            # whose hosted response could not be parsed into an action array
-            # (the proposer's own nondeterminism).  The paper has to name
-            # both, not fold them into one number.
-            rate_limited = []
-            parse_failed = []
-            other = []
-            for row in quarantined:
-                detail = row.get("detail") or {}
-                if detail.get("llm_backend_error_429_count"):
-                    rate_limited.append(row)
-                elif detail.get("llm_raw_parse_failures"):
-                    parse_failed.append(row)
-                else:
-                    other.append(row)
-            add("m2a.contamination_accounting", "REGEN",
-                {"attempts_total": len(manifest_rows),
-                 "attempts_quarantined": len(quarantined),
-                 "cells_retried": len(retried),
-                 "cells_never_clean": len(never_clean),
-                 "cells_published_clean": sum(1 for r in finals.values()
-                                              if r["verdict"] == "CLEAN"),
-                 "attempts_quarantined_rate_limited": len(rate_limited),
-                 "attempts_quarantined_parse_failure": len(parse_failed),
-                 "attempts_quarantined_other": len(other),
-                 "quarantine_signatures": signatures},
-                # The disclosure sentence is guarded by these literals: if the
-                # paper's sentence ever stops matching the regenerated
-                # attempt-level accounting, the refresh comes back with this
-                # quantity not OK.
-                [f"of {len(manifest_rows)} attempts, {len(quarantined)} were quarantined",
-                 f"{len(retried)} cell(s) needed more than one attempt",
-                 f"{len(never_clean)} cell(s) never produced a clean attempt",
-                 f"{len(rate_limited)} attempt(s) fell back because a provider rate-limit refusal",
-                 f"{len(parse_failed)} attempt(s) fell back because the hosted proposer returned a response"],
-                line_re=r"Contamination and what it is not",
-                source="screen_manifest.jsonl (attempt-level rows), verdict + detail block")
-        else:
-            add("m2a.contamination_accounting", "SKIP",
-                {"note": "bundle ships no attempt-level screen manifest",
-                 "published_m2a_cells": len(base_cells) + len(repeat_cells)},
-                [], None, source="screen_manifest.jsonl (attempt-level rows)")
-
-        # ---- the transport's rate-limit accounting ---------------------------
-        # The hosted calls were issued through a transport that retries the
-        # provider's HTTP 429 rate-limit responses.  The paper has to report
-        # how many 429 events occurred and how they were absorbed, because
-        # the leg's contamination accounting has two causes (rate limiting
-        # before the transport, proposer nondeterminism after it).
-        transport_rows = b.screen_transport_log()
-        if transport_rows:
-            requests = [r for r in transport_rows if r.get("event") == "request"]
-            retries = [r for r in transport_rows if r.get("event") == "retry_429"]
-            exhausted = [r for r in transport_rows if r.get("event") == "exhausted"]
-            retried_requests = [r for r in requests if (r.get("attempts") or 1) > 1]
-            waits = [w for r in requests for w in (r.get("waits_s") or [])]
-            # The transport did not carry the WHOLE leg: the cells that had
-            # already completed cleanly against the endpoint before it was
-            # introduced are not in the transport log.  The paper has to say
-            # so, so the scope is derived here rather than asserted: a cell
-            # is "before the transport" when its final attempt finished
-            # before the transport's first logged exchange.
-            pre_cells, carried_cells = 0, 0
-            pre_calls, carried_calls = 0, 0
-            if manifest_rows:
-                transport_start = min((r.get("at") for r in transport_rows
-                                      if r.get("at")), default=None)
-                if transport_start:
-                    t0 = datetime.fromisoformat(transport_start)
-                    finals = {}
-                    for row in manifest_rows:
-                        finals[row["run_id"]] = row
-                    for row in finals.values():
-                        fin = row.get("finished_at")
-                        calls = int((row.get("detail") or {}).get("llm_calls") or 0)
-                        if not fin:
-                            continue
-                        if datetime.fromisoformat(fin) < t0:
-                            pre_cells += 1
-                            pre_calls += calls
-                        else:
-                            carried_cells += 1
-                            carried_calls += calls
-            add("m2a.transport_rate_limits", "REGEN",
-                {"requests": len(requests),
-                 "upstream_429_events": len(retries),
-                 "requests_requiring_retry": len(retried_requests),
-                 "requests_exhausting_retry_budget": len(exhausted),
-                 "total_internal_wait_s": round(sum(waits), 1),
-                 "max_internal_wait_s": round(max(waits), 1) if waits else 0.0,
-                 "client_visible_429": sum(1 for r in requests
-                                          if r.get("status") == 429),
-                 "cells_before_transport": pre_cells,
-                 "calls_before_transport": pre_calls,
-                 "cells_carried_by_transport": carried_cells,
-                 "calls_carried_by_transport": carried_calls},
-                # Guarded literals: the transport sentence in the paper has to
-                # match the regenerated transport log.
-                [f"{len(retries)} rate-limit responses across {len(requests)} hosted requests",
-                 f"{len(retried_requests)} of them needed at least one retry",
-                 f"the first {pre_cells} cells ({pre_calls} calls) completed cleanly",
-                 f"the transport carried the remaining {carried_cells} cells"],
-                line_re=r"Contamination and what it is not",
-                source="transport/proxy_requests.jsonl (429-retry transport log) + "
-                       "screen_manifest.jsonl (cells finished before the transport's first exchange)")
-        else:
-            add("m2a.transport_rate_limits", "SKIP",
-                {"note": "bundle ships no transport log (that leg had no transport)"},
-                [], None, source="transport/proxy_requests.jsonl")
-
-        # ---- the M2b leg's hosted-model identity (a different leg, a
-        #      possibly different model: it is regenerated, never assumed) ---
-        m2b_ident = b.screen_leg_model("m2b")
-        m2b_model = m2b_ident["models"][0] if len(m2b_ident["models"]) == 1 else None
-        if m2b_model:
-            add("m2b.model_identity", "REGEN",
-                {"model": m2b_model, "backends": m2b_ident["backends"],
-                 "temperatures": m2b_ident["temperatures"],
-                 "prompt_versions": m2b_ident["prompt_versions"]},
-                [f"\\texttt{{{m2b_model}}}"],
-                line_re=r"The M2b screen|hostile-proposer|hostile proposer",
-                source="m2b cell manifests, agent.agent_model / prompt_version")
-        else:
-            add("m2b.model_identity", "SKIP",
-                {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
-                [], None, source="m2b cell manifests, agent.agent_model")
-
         # ---- M2b hostile-proposer study ------------------------------------
         epochs = {"detection": {}, "recovery": {}}
         for epoch in epochs:
@@ -1630,6 +1459,194 @@ def build_quantities(b: Bundle) -> List[Q]:
         add("screens_absent", "SKIP",
             {"note": "m2a/m2b cells not in this bundle"}, [], None,
             source="m2a/ + m2b/ (hosted-proposer screens land with the 382 bundle)")
+
+
+    # -- the leg's hosted-model identity, read from the leg's own manifests --
+    # (the matrix legs have no LLM arm, so the screen leg is the only place
+    # the paper's hosted-model name can be regenerated from a bundle)
+    ident = b.screen_leg_model("m2a")
+    model = ident["models"][0] if len(ident["models"]) == 1 else None
+    if model:
+        add("m2a.model_identity", "REGEN",
+            {"model": model, "backends": ident["backends"],
+             "temperatures": ident["temperatures"],
+             "prompt_versions": ident["prompt_versions"],
+             "cells": len(unv) + len(ver)},
+            [f"\\texttt{{{model}}}"],
+            line_re=r"The M2a screen replaces the deterministic fallback proposer",
+            source="m2a cell manifests, agent.agent_model / agent_backend / "
+                   "sampling_temperature / prompt_version")
+    else:
+        add("m2a.model_identity", "SKIP",
+            {"models": ident["models"], "note": "m2a cells record no single model"},
+            [], None, source="m2a cell manifests, agent.agent_model")
+
+    # ---- the M2b leg's hosted-model identity (a different leg, a
+    #      possibly different model: it is regenerated, never assumed) ---
+    m2b_ident = b.screen_leg_model("m2b")
+    m2b_model = m2b_ident["models"][0] if len(m2b_ident["models"]) == 1 else None
+    if m2b_model:
+        add("m2b.model_identity", "REGEN",
+            {"model": m2b_model, "backends": m2b_ident["backends"],
+             "temperatures": m2b_ident["temperatures"],
+             "prompt_versions": m2b_ident["prompt_versions"]},
+            [f"\\texttt{{{m2b_model}}}"],
+            line_re=r"The M2b screen|hostile-proposer|hostile proposer",
+            source="m2b cell manifests, agent.agent_model / prompt_version")
+    else:
+        add("m2b.model_identity", "SKIP",
+            {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
+            [], None, source="m2b cell manifests, agent.agent_model")
+
+    # ---- attempt-level contamination accounting --------------------------
+    # The screen runner appends one row per ATTEMPT.  The accounting the
+    # paper has to disclose is: how many attempts were quarantined, how
+    # many cells needed more than one attempt, and how many cells never
+    # produced a clean attempt.
+    manifest_rows = b.screen_manifest()
+    transport_rows = b.screen_transport_log()
+    # The transport's first logged exchange is the boundary between the cells
+    # that predate it and the cells it carried.  A quarantined attempt is
+    # "before the transport" when it finished before that boundary; the
+    # paper's cause split depends on it, so it is derived, not asserted.
+    transport_start = min((r.get("at") for r in transport_rows if r.get("at")),
+                          default=None)
+    t0 = datetime.fromisoformat(transport_start) if transport_start else None
+    if manifest_rows:
+        finals = {}
+        for row in manifest_rows:
+            finals[row["run_id"]] = row
+        attempts_by_cell = {}
+        for row in manifest_rows:
+            attempts_by_cell.setdefault(row["run_id"], []).append(row)
+        quarantined = [r for r in manifest_rows if r["verdict"] != "CLEAN"]
+        retried = sorted(k for k, v in attempts_by_cell.items() if len(v) > 1)
+        never_clean = sorted(k for k, v in finals.items() if v["verdict"] != "CLEAN")
+        signatures = {}
+        for row in quarantined:
+            detail = row.get("detail") or {}
+            sig = (detail.get("llm_raw_parse_failures"), detail.get("llm_fallback_steps"),
+                   detail.get("llm_backend_errors"), detail.get("llm_backend_error_429_count"))
+            signatures[str(sig)] = signatures.get(str(sig), 0) + 1
+        # Split the quarantined attempts by CAUSE, because the 383 leg has
+        # two of them: an attempt that exhausted the repository's own 429
+        # retry budget (a provider rate-limit refusal) and an attempt
+        # whose hosted response could not be parsed into an action array
+        # (the proposer's own nondeterminism).  The paper has to name
+        # both, not fold them into one number.
+        rate_limited = []
+        parse_failed = []
+        other = []
+        for row in quarantined:
+            detail = row.get("detail") or {}
+            if detail.get("llm_backend_error_429_count"):
+                rate_limited.append(row)
+            elif detail.get("llm_raw_parse_failures"):
+                parse_failed.append(row)
+            else:
+                other.append(row)
+        def _before_transport(row):
+            fin = row.get("finished_at")
+            return bool(t0 and fin and datetime.fromisoformat(fin) < t0)
+        rl_before = sum(1 for r in rate_limited if _before_transport(r))
+        rl_after = len(rate_limited) - rl_before
+        pf_before = sum(1 for r in parse_failed if _before_transport(r))
+        pf_after = len(parse_failed) - pf_before
+        add("m2a.contamination_accounting", "REGEN",
+            {"attempts_total": len(manifest_rows),
+             "attempts_quarantined": len(quarantined),
+             "cells_retried": len(retried),
+             "cells_never_clean": len(never_clean),
+             "cells_published_clean": sum(1 for r in finals.values()
+                                          if r["verdict"] == "CLEAN"),
+             "attempts_quarantined_rate_limited": len(rate_limited),
+             "attempts_quarantined_parse_failure": len(parse_failed),
+             "attempts_quarantined_other": len(other),
+             "attempts_quarantined_rate_limited_before_transport": rl_before,
+             "attempts_quarantined_rate_limited_after_transport": rl_after,
+             "attempts_quarantined_parse_failure_before_transport": pf_before,
+             "attempts_quarantined_parse_failure_after_transport": pf_after,
+             "attempts_quarantined_after_transport": rl_after + pf_after,
+             "quarantine_signatures": signatures},
+            # The disclosure sentence is guarded by these literals: if the
+            # paper's sentence ever stops matching the regenerated
+            # attempt-level accounting, the refresh comes back with this
+            # quantity not OK.
+            [f"of {len(manifest_rows)} attempts, {len(quarantined)} were quarantined",
+             f"{len(retried)} cell(s) needed more than one attempt",
+             f"{len(never_clean)} cell(s) never produced a clean attempt",
+             f"{len(rate_limited)} attempt(s) fell back because a provider rate-limit refusal",
+             f"{len(parse_failed)} attempt(s) fell back because the hosted proposer returned a response",
+             f"Of the quarantined attempts, {rl_after + pf_after} fell back after the transport was introduced"],
+            line_re=r"Contamination and what it is not",
+            source="screen_manifest.jsonl (attempt-level rows), verdict + detail block")
+    else:
+        add("m2a.contamination_accounting", "SKIP",
+            {"note": "bundle ships no attempt-level screen manifest",
+             "published_m2a_cells": len(base_cells) + len(repeat_cells)},
+            [], None, source="screen_manifest.jsonl (attempt-level rows)")
+
+    # ---- the transport's rate-limit accounting ---------------------------
+    # The hosted calls were issued through a transport that retries the
+    # provider's HTTP 429 rate-limit responses.  The paper has to report
+    # how many 429 events occurred and how they were absorbed, because
+    # the leg's contamination accounting has two causes (rate limiting
+    # before the transport, proposer nondeterminism after it).
+    if transport_rows:
+        requests = [r for r in transport_rows if r.get("event") == "request"]
+        retries = [r for r in transport_rows if r.get("event") == "retry_429"]
+        exhausted = [r for r in transport_rows if r.get("event") == "exhausted"]
+        retried_requests = [r for r in requests if (r.get("attempts") or 1) > 1]
+        waits = [w for r in requests for w in (r.get("waits_s") or [])]
+        # The transport did not carry the WHOLE leg: the cells that had
+        # already completed cleanly against the endpoint before it was
+        # introduced are not in the transport log.  The paper has to say
+        # so, so the scope is derived here rather than asserted: a cell
+        # is "before the transport" when its final attempt finished
+        # before the transport's first logged exchange.
+        pre_cells, carried_cells = 0, 0
+        pre_calls, carried_calls = 0, 0
+        if manifest_rows and t0:
+            finals = {}
+            for row in manifest_rows:
+                finals[row["run_id"]] = row
+            for row in finals.values():
+                fin = row.get("finished_at")
+                calls = int((row.get("detail") or {}).get("llm_calls") or 0)
+                if not fin:
+                    continue
+                if datetime.fromisoformat(fin) < t0:
+                    pre_cells += 1
+                    pre_calls += calls
+                else:
+                    carried_cells += 1
+                    carried_calls += calls
+        add("m2a.transport_rate_limits", "REGEN",
+            {"requests": len(requests),
+             "upstream_429_events": len(retries),
+             "requests_requiring_retry": len(retried_requests),
+             "requests_exhausting_retry_budget": len(exhausted),
+             "total_internal_wait_s": round(sum(waits), 1),
+             "max_internal_wait_s": round(max(waits), 1) if waits else 0.0,
+             "client_visible_429": sum(1 for r in requests
+                                      if r.get("status") == 429),
+             "cells_before_transport": pre_cells,
+             "calls_before_transport": pre_calls,
+             "cells_carried_by_transport": carried_cells,
+             "calls_carried_by_transport": carried_calls},
+            # Guarded literals: the transport sentence in the paper has to
+            # match the regenerated transport log.
+            [f"{len(retries)} rate-limit responses across {len(requests)} hosted requests",
+             f"{len(retried_requests)} of them needed at least one retry",
+             f"the first {pre_cells} cells ({pre_calls} calls) completed cleanly",
+             f"the transport carried the remaining {carried_cells} cells"],
+            line_re=r"Contamination and what it is not",
+            source="transport/proxy_requests.jsonl (429-retry transport log) + "
+                   "screen_manifest.jsonl (cells finished before the transport's first exchange)")
+    else:
+        add("m2a.transport_rate_limits", "SKIP",
+            {"note": "bundle ships no transport log (that leg had no transport)"},
+            [], None, source="transport/proxy_requests.jsonl")
 
 
     # -- comfort (KPI basis, every run) ---------------------------------------
