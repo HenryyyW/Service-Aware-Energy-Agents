@@ -441,11 +441,13 @@ archived in the repository as well;""",
     are therefore specific to their own model--prompt--horizon combination and
     are not cross-model claims. The lightning proposer is \\emph{not} a
     deterministic function of its prompt even at temperature 0 with a fixed
-    seed: one identical prompt, issued 16 times at the M2a completion budget,
-    returned \\textbf{4 distinct action payloads} (16/16 HTTP 200,
-    \\texttt{finish\\_reason=stop}, all parse-clean), and the reasoning trace
-    length varied by an order of magnitude across those calls. The same cell
-    re-run is therefore a different draw: the paired repeat design covers
+    seed: one identical prompt, issued [@m2a.prompt_determinism_probe:calls] times at the M2a completion budget,
+    returned \\textbf{[@m2a.prompt_determinism_probe:distinct_action_payloads] distinct action payloads}
+    ([@m2a.prompt_determinism_probe:http_200_summary] HTTP 200,
+    \\texttt{finish\\_reason=stop}, all parse-clean), and every call's reasoning
+    trace had a different length
+    ([@m2a.prompt_determinism_probe:reasoning_chars_min]--[@m2a.prompt_determinism_probe:reasoning_chars_max] characters).
+    The same cell re-run is therefore a different draw: the paired repeat design covers
     [@m2a.repeat_pairs:n] base/repeat pairs with a cost ratio of median
     [@m2a.repeat_pairs:cost_ratio_median] [[@m2a.repeat_pairs:cost_ratio_min],
     [@m2a.repeat_pairs:cost_ratio_max]], so every LLM-arm cost is reported as

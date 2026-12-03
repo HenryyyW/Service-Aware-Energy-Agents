@@ -424,6 +424,29 @@ class Bundle:
                     continue
         return rows
 
+    def same_prompt_replay(self) -> Dict[str, Any]:
+        """The same-prompt replay evidence, if the bundle ships it.
+
+        The 383 bundle carries ``probe/same_prompt_nondeterminism.json``: one
+        identical prompt issued N times at the leg's completion budget, with
+        every call's HTTP status, finish reason, parse outcome, reasoning
+        length, completion-token count and action-payload digest.  It is the
+        evidence for the paper's claim that the hosted proposer is not a
+        deterministic function of its prompt, so the claim's numbers have to
+        come from it rather than from prose.  Bundles without it (the 381
+        leg) report the quantity as SKIP.
+        """
+        path = self.root / "probe" / "same_prompt_nondeterminism.json"
+        if not path.is_file():
+            return {}
+        return json.loads(path.read_text())
+
+    def bundle_manifest(self) -> Dict[str, Any]:
+        path = self.root / "BUNDLE_MANIFEST.json"
+        if not path.is_file():
+            return {}
+        return json.loads(path.read_text())
+
     def screen_leg_model(self, screen: str) -> Dict[str, Any]:
         """The hosted-model identity recorded by the screen leg's own manifests."""
         models, backends, temps, prompts = set(), set(), set(), set()
@@ -1813,6 +1836,59 @@ def build_quantities(b: Bundle) -> List[Q]:
         add("m2a.transport_rate_limits", "SKIP",
             {"note": "bundle ships no transport log (that leg had no transport)"},
             [], None, source="transport/proxy_requests.jsonl")
+
+    # ---- the same-prompt replay (the proposer's own nondeterminism) --------
+    # The paper claims the hosted proposer is not a deterministic function of
+    # its prompt.  That claim is backed by the replay evidence the bundle
+    # ships: one identical prompt issued N times at the leg's completion
+    # budget.  Every number of the sentence comes from that file, so the
+    # claim cannot drift away from its evidence.
+    replay = b.same_prompt_replay()
+    by_budget = (replay or {}).get("by_budget") or {}
+    if by_budget:
+        # The replay covers several completion budgets; the paper's sentence
+        # is about the budget the M2a leg actually ran with.
+        leg_budget = str((((b.bundle_manifest().get("legs") or {}).get("m2a") or {})
+                          .get("max_tokens")) or "")
+        budget = leg_budget if leg_budget in by_budget else sorted(
+            by_budget, key=lambda k: int(k))[0]
+        rb = by_budget[budget]
+        calls = int(rb.get("calls") or 0)
+        distinct = int(rb.get("distinct_action_payloads") or 0)
+        http_ok = int((rb.get("http") or {}).get("200") or 0)
+        parse_clean = int((rb.get("parse") or {}).get("clean") or 0)
+        stop = int((rb.get("finish_reason") or {}).get("stop") or 0)
+        reasoning = rb.get("reasoning_chars") or {}
+        tokens = rb.get("completion_tokens") or {}
+        add("m2a.prompt_determinism_probe", "REGEN",
+            {"budget": budget,
+             "calls": calls,
+             "distinct_action_payloads": distinct,
+             "http_200": http_ok,
+             "http_200_summary": f"{http_ok}/{calls}",
+             "parse_clean": parse_clean,
+             "parse_clean_summary": f"{parse_clean}/{calls}",
+             "finish_stop": stop,
+             "finish_stop_summary": f"{stop}/{calls}",
+             "reasoning_chars_min": reasoning.get("min"),
+             "reasoning_chars_median": reasoning.get("median"),
+             "reasoning_chars_max": reasoning.get("max"),
+             "reasoning_chars_distinct": reasoning.get("distinct"),
+             "completion_tokens_min": tokens.get("min"),
+             "completion_tokens_max": tokens.get("max"),
+             "completion_tokens_distinct": tokens.get("distinct"),
+             "model": replay.get("model")},
+            [f"issued {calls} times",
+             f"{distinct} distinct action payloads",
+             f"{http_ok}/{calls} HTTP 200"],
+            line_re=r"deterministic function of its prompt|identical prompt, issued",
+            window=40,
+            source="probe/same_prompt_nondeterminism.json (one identical prompt "
+                   "issued N times at the M2a completion budget)")
+    else:
+        add("m2a.prompt_determinism_probe", "SKIP",
+            {"note": "bundle ships no same-prompt replay evidence"},
+            [], None, source="probe/same_prompt_nondeterminism.json")
 
 
     # -- comfort (KPI basis, every run) ---------------------------------------
