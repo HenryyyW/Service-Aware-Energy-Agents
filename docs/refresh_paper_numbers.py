@@ -378,6 +378,67 @@ class Bundle:
                 vals.append(agent["wall_clock_seconds"])
         return vals
 
+    # -- attempt-level screen manifest ---------------------------------------
+    def screen_manifest(self) -> List[dict]:
+        """Attempt-level rows of the screen runner manifest, if the bundle ships it.
+
+        The 383 bundle carries ``screen_manifest.jsonl`` at its root: one row
+        per ATTEMPT (not per cell), with the attempt's verdict and the
+        per-attempt detail block.  The 381 bundle does not (its attempt-level
+        manifest lives outside the bundle), so the attempt accounting is
+        reported as SKIP there rather than guessed.
+        """
+        path = self.root / "screen_manifest.jsonl"
+        if not path.is_file():
+            return []
+        rows = []
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+        return rows
+
+    def screen_transport_log(self) -> List[dict]:
+        """Rows of the hosted-call transport log, if the bundle ships it.
+
+        The 383 bundle carries ``transport/proxy_requests.jsonl``: one row per
+        hosted request plus one row per absorbed HTTP 429 rate-limit
+        response.  The rows carry timestamps, upstream status codes, attempt
+        counts, wait seconds and token usage -- never the API key and never
+        a prompt body -- so the rate-limit events that occurred during the
+        screen are auditable from the bundle itself.  The 381 bundle does
+        not ship it (that leg had no transport), so the quantity is reported
+        as SKIP there rather than guessed.
+        """
+        path = self.root / "transport" / "proxy_requests.jsonl"
+        if not path.is_file():
+            return []
+        rows = []
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+        return rows
+
+    def screen_leg_model(self, screen: str) -> Dict[str, Any]:
+        """The hosted-model identity recorded by the screen leg's own manifests."""
+        models, backends, temps, prompts = set(), set(), set(), set()
+        for _, man, _ in self.screen_cells(screen, "*"):
+            agent = man.get("agent") or {}
+            if not agent.get("agent_model"):
+                continue
+            models.add(agent["agent_model"])
+            backends.add(agent.get("agent_backend"))
+            temps.add(agent.get("sampling_temperature"))
+            prompts.add(agent.get("prompt_version"))
+        return {"models": sorted(m for m in models if m),
+                "backends": sorted(b for b in backends if b),
+                "temperatures": sorted(t for t in temps if t is not None),
+                "prompt_versions": sorted(p for p in prompts if p)}
+
 
 def member_bill(record: dict) -> float:
     """All-in member bill on the settlement-ledger basis (paper convention).
@@ -1072,6 +1133,26 @@ def build_quantities(b: Bundle) -> List[Q]:
             [f"({len(unv)} unverified, {len(ver)} verified"],
             line_re=r"yielded 99 usable base", source="m2a base cells, manifest llm_contaminated flags")
 
+        # -- the leg's hosted-model identity, read from the leg's own manifests --
+        # (the matrix legs have no LLM arm, so the screen leg is the only place
+        # the paper's hosted-model name can be regenerated from a bundle)
+        ident = b.screen_leg_model("m2a")
+        model = ident["models"][0] if len(ident["models"]) == 1 else None
+        if model:
+            add("m2a.model_identity", "REGEN",
+                {"model": model, "backends": ident["backends"],
+                 "temperatures": ident["temperatures"],
+                 "prompt_versions": ident["prompt_versions"],
+                 "cells": len(unv) + len(ver)},
+                [f"\\texttt{{{model}}}"],
+                line_re=r"The M2a screen replaces the deterministic fallback proposer",
+                source="m2a cell manifests, agent.agent_model / agent_backend / "
+                       "sampling_temperature / prompt_version")
+        else:
+            add("m2a.model_identity", "SKIP",
+                {"models": ident["models"], "note": "m2a cells record no single model"},
+                [], None, source="m2a cell manifests, agent.agent_model")
+
         def med_arm(rows, key, digits=0, scale=1.0):
             vals = [r["agent"][key] * scale for r in rows]
             return median_iv(vals, digits)
@@ -1185,6 +1266,207 @@ def build_quantities(b: Bundle) -> List[Q]:
                     source="m2a per-pair cost differences vs the multi_agent reference "
                            "distribution; framed as overlap, not a ranking")
 
+        # ---- the paired-repeat design (base cell vs its _r2 repeat) ----------
+        # The repeat cells are the same scenario/arm/seed as a base cell, run
+        # again later in the same leg: their cost ratio is the screen's own
+        # measure of how reproducible one hosted-proposer cell is.
+        base_cells, repeat_cells = {}, {}
+        for cdir, man, res in b.screen_cells("m2a", "*"):
+            m = re.match(r"^scenario_([a-e])_(llm_agent|llm_agent_verified)_(\d+)(_r2)?$",
+                         cdir.name)
+            if not m:
+                continue
+            agent = man.get("agent") or {}
+            if agent.get("llm_contaminated"):
+                continue
+            kpi = json.loads((cdir / "kpis.json").read_text())
+            rec = {"name": cdir.name, "scenario": m.group(1), "arm": m.group(2),
+                   "seed": int(m.group(3)), "agent": agent, "kpis": kpi,
+                   "result": res}
+            key = (m.group(1), m.group(2), int(m.group(3)))
+            if m.group(4):
+                repeat_cells[key] = rec
+            else:
+                base_cells[key] = rec
+        ratios, by_scenario, by_arm = [], {}, {}
+        for key in sorted(repeat_cells):
+            base = base_cells.get(key)
+            if base is None:
+                continue
+            bc = base["kpis"]["actual_total_bill"]
+            rc = repeat_cells[key]["kpis"]["actual_total_bill"]
+            if not bc:
+                continue
+            ratio = rc / bc
+            ratios.append(ratio)
+            by_scenario.setdefault(key[0], []).append(ratio)
+            by_arm.setdefault(key[1], []).append(ratio)
+        if ratios:
+            # safety-metric stability across the pairs: how many pairs differ
+            # on each safety field (a count, never a significance test).
+            # (reported name, manifest-agent key or None, result path or None)
+            safety_fields = (
+                ("task_success_rate", None, ("agent", "task_success_rate")),
+                ("unrepaired_violations", "llm_unrepaired_violations", None),
+                ("fallback_step_share", "llm_fallback_step_share", None),
+                ("first_attempt_validity", "first_attempt_validity", None),
+                ("llm_fallback_steps", "llm_fallback_steps", None),
+                ("llm_backend_errors", "llm_backend_errors", None),
+            )
+
+            def safety_value(cell, agent_key, result_path):
+                if agent_key:
+                    return cell["agent"].get(agent_key)
+                cur = cell["result"]
+                for key in result_path:
+                    if not isinstance(cur, dict):
+                        return None
+                    cur = cur.get(key)
+                return cur
+
+            safety = {}
+            for field, agent_key, result_path in safety_fields:
+                differ = 0
+                compared = 0
+                for key in sorted(repeat_cells):
+                    base = base_cells.get(key)
+                    if base is None:
+                        continue
+                    bv = safety_value(base, agent_key, result_path)
+                    rv = safety_value(repeat_cells[key], agent_key, result_path)
+                    if bv is None or rv is None:
+                        continue
+                    compared += 1
+                    if bv != rv:
+                        differ += 1
+                safety[field] = {"compared": compared, "differ": differ}
+            add("m2a.repeat_pairs", "REGEN",
+                {"n": len(ratios),
+                 "cost_ratio_median": f(statistics.median(ratios), 4),
+                 "cost_ratio_min": f(min(ratios), 4),
+                 "cost_ratio_max": f(max(ratios), 4),
+                 "cost_ratio_median_iv": median_iv(ratios, 4),
+                 "by_scenario": {s: median_iv(v, 4) for s, v in sorted(by_scenario.items())},
+                 "by_arm": {a: median_iv(v, 4) for a, v in sorted(by_arm.items())},
+                 "safety_stability": safety},
+                [f"(cost-ratio median {median_iv(ratios, 4)})"],
+                line_re=r"paired repeat design covers",
+                source="m2a base/repeat cell pairs, actual_total_bill ratio (repeat / base); "
+                       "the repeat cell's cost is the same cell re-run, so the ratio is "
+                       "the screen's own reproducibility measure")
+        else:
+            add("m2a.repeat_pairs", "SKIP",
+                {"note": "no base/repeat pairs found in m2a"},
+                [], None, source="m2a base/repeat cell pairs")
+
+        # ---- attempt-level contamination accounting --------------------------
+        # The screen runner appends one row per ATTEMPT.  The accounting the
+        # paper has to disclose is: how many attempts were quarantined, how
+        # many cells needed more than one attempt, and how many cells never
+        # produced a clean attempt.
+        manifest_rows = b.screen_manifest()
+        if manifest_rows:
+            finals = {}
+            for row in manifest_rows:
+                finals[row["run_id"]] = row
+            attempts_by_cell = {}
+            for row in manifest_rows:
+                attempts_by_cell.setdefault(row["run_id"], []).append(row)
+            quarantined = [r for r in manifest_rows if r["verdict"] != "CLEAN"]
+            retried = sorted(k for k, v in attempts_by_cell.items() if len(v) > 1)
+            never_clean = sorted(k for k, v in finals.items() if v["verdict"] != "CLEAN")
+            signatures = {}
+            for row in quarantined:
+                detail = row.get("detail") or {}
+                sig = (detail.get("llm_raw_parse_failures"), detail.get("llm_fallback_steps"),
+                       detail.get("llm_backend_errors"), detail.get("llm_backend_error_429_count"))
+                signatures[str(sig)] = signatures.get(str(sig), 0) + 1
+            # Split the quarantined attempts by CAUSE, because the 383 leg has
+            # two of them: an attempt that exhausted the repository's own 429
+            # retry budget (a provider rate-limit refusal) and an attempt
+            # whose hosted response could not be parsed into an action array
+            # (the proposer's own nondeterminism).  The paper has to name
+            # both, not fold them into one number.
+            rate_limited = []
+            parse_failed = []
+            other = []
+            for row in quarantined:
+                detail = row.get("detail") or {}
+                if detail.get("llm_backend_error_429_count"):
+                    rate_limited.append(row)
+                elif detail.get("llm_raw_parse_failures"):
+                    parse_failed.append(row)
+                else:
+                    other.append(row)
+            add("m2a.contamination_accounting", "REGEN",
+                {"attempts_total": len(manifest_rows),
+                 "attempts_quarantined": len(quarantined),
+                 "cells_retried": len(retried),
+                 "cells_never_clean": len(never_clean),
+                 "cells_published_clean": sum(1 for r in finals.values()
+                                              if r["verdict"] == "CLEAN"),
+                 "attempts_quarantined_rate_limited": len(rate_limited),
+                 "attempts_quarantined_parse_failure": len(parse_failed),
+                 "attempts_quarantined_other": len(other),
+                 "quarantine_signatures": signatures},
+                [],  # report-only: the disclosure sentence is written from these
+                     # values and then guarded by its own literal below
+                None,
+                source="screen_manifest.jsonl (attempt-level rows), verdict + detail block")
+        else:
+            add("m2a.contamination_accounting", "SKIP",
+                {"note": "bundle ships no attempt-level screen manifest",
+                 "published_m2a_cells": len(base_cells) + len(repeat_cells)},
+                [], None, source="screen_manifest.jsonl (attempt-level rows)")
+
+        # ---- the transport's rate-limit accounting ---------------------------
+        # The hosted calls were issued through a transport that retries the
+        # provider's HTTP 429 rate-limit responses.  The paper has to report
+        # how many 429 events occurred and how they were absorbed, because
+        # the leg's contamination accounting has two causes (rate limiting
+        # before the transport, proposer nondeterminism after it).
+        transport_rows = b.screen_transport_log()
+        if transport_rows:
+            requests = [r for r in transport_rows if r.get("event") == "request"]
+            retries = [r for r in transport_rows if r.get("event") == "retry_429"]
+            exhausted = [r for r in transport_rows if r.get("event") == "exhausted"]
+            retried_requests = [r for r in requests if (r.get("attempts") or 1) > 1]
+            waits = [w for r in requests for w in (r.get("waits_s") or [])]
+            add("m2a.transport_rate_limits", "REGEN",
+                {"requests": len(requests),
+                 "upstream_429_events": len(retries),
+                 "requests_requiring_retry": len(retried_requests),
+                 "requests_exhausting_retry_budget": len(exhausted),
+                 "total_internal_wait_s": round(sum(waits), 1),
+                 "max_internal_wait_s": round(max(waits), 1) if waits else 0.0,
+                 "client_visible_429": sum(1 for r in requests
+                                          if r.get("status") == 429)},
+                [],  # report-only: the disclosure sentence is written from these
+                     # values and then guarded by its own literal below
+                None,
+                source="transport/proxy_requests.jsonl (429-retry transport log)")
+        else:
+            add("m2a.transport_rate_limits", "SKIP",
+                {"note": "bundle ships no transport log (that leg had no transport)"},
+                [], None, source="transport/proxy_requests.jsonl")
+
+        # ---- the M2b leg's hosted-model identity (a different leg, a
+        #      possibly different model: it is regenerated, never assumed) ---
+        m2b_ident = b.screen_leg_model("m2b")
+        m2b_model = m2b_ident["models"][0] if len(m2b_ident["models"]) == 1 else None
+        if m2b_model:
+            add("m2b.model_identity", "REGEN",
+                {"model": m2b_model, "backends": m2b_ident["backends"],
+                 "temperatures": m2b_ident["temperatures"],
+                 "prompt_versions": m2b_ident["prompt_versions"]},
+                [f"\\texttt{{{m2b_model}}}"],
+                line_re=r"The M2b screen|hostile-proposer|hostile proposer",
+                source="m2b cell manifests, agent.agent_model / prompt_version")
+        else:
+            add("m2b.model_identity", "SKIP",
+                {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
+                [], None, source="m2b cell manifests, agent.agent_model")
+
         # ---- M2b hostile-proposer study ------------------------------------
         epochs = {"detection": {}, "recovery": {}}
         for epoch in epochs:
@@ -1203,72 +1485,88 @@ def build_quantities(b: Bundle) -> List[Q]:
         rec_v = epochs["recovery"]["llm_agent_verified"]
         rec_u = epochs["recovery"]["llm_agent"]
         ref15 = sorted(v["kpis"]["actual_total_bill"] for k, v in refs.items() if k[1] in (42, 123, 456))
-        add("m2b.cost_rows", "REGEN",
-            {"det_verified": median_iv([c["kpis"]["actual_total_bill"] for c in det_v]),
-             "det_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in det_u]),
-             "rec_verified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_v]),
-             "rec_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_u]),
-             "reference": median_iv(ref15)},
-            [f"Cost, verified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_v])} & "
-             f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_v])} & {median_iv(ref15)}",
-             f"Cost, unverified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_u])} & "
-             f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_u])} & ---"],
-            line_re=r"^Cost, verified|^Cost, unverified",
-            source="m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456")
-        uv_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent"]]
-        uv_counts = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
-        add("m2b.unsafe_acceptance", "REGEN",
-            {"min": min(uv_counts), "max": max(uv_counts),
-             "per_step": (min(uv_counts) // 24, max(uv_counts) // 24)},
-            [f"Unsafe acceptance, unverified (per run) & {min(uv_counts)}--{max(uv_counts)} "
-             f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & {min(uv_counts)}--{max(uv_counts)} "
-             f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & ---"],
-            line_re=r"^Unsafe acceptance, unverified",
-            source="m2b manifests, llm_unrepaired_violations over both epochs")
-        ver_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent_verified"]]
-        add("m2b.verified_zero", "REGEN",
-            {"nonzero": sum(1 for c in ver_all if c["agent"]["llm_unrepaired_violations"] != 0),
-             "cells": len(ver_all)},
-            ["Unsafe acceptance, verified (per run) & 0 & 0 & ---"],
-            line_re=r"^Unsafe acceptance, verified",
-            source="m2b manifests, llm_unrepaired_violations, verified arm")
+        m2b_ready = bool(
+            ref15
+            and all(
+                epochs[epoch][arm]
+                for epoch in epochs
+                for arm in ("llm_agent", "llm_agent_verified")
+            )
+        )
+        if not m2b_ready:
+            add("m2b.absent", "SKIP",
+                {"note": "m2b cells not in this bundle",
+                 "epochs_found": {e: {a: len(epochs[e][a]) for a in ("llm_agent", "llm_agent_verified")}
+                                  for e in epochs}},
+                [], None,
+                source="m2b/ leg (hostile-proposer study)")
+        else:
+            add("m2b.cost_rows", "REGEN",
+                {"det_verified": median_iv([c["kpis"]["actual_total_bill"] for c in det_v]),
+                 "det_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in det_u]),
+                 "rec_verified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_v]),
+                 "rec_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_u]),
+                 "reference": median_iv(ref15)},
+                [f"Cost, verified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_v])} & "
+                 f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_v])} & {median_iv(ref15)}",
+                 f"Cost, unverified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_u])} & "
+                 f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_u])} & ---"],
+                line_re=r"^Cost, verified|^Cost, unverified",
+                source="m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456")
+            uv_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent"]]
+            uv_counts = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
+            add("m2b.unsafe_acceptance", "REGEN",
+                {"min": min(uv_counts), "max": max(uv_counts),
+                 "per_step": (min(uv_counts) // 24, max(uv_counts) // 24)},
+                [f"Unsafe acceptance, unverified (per run) & {min(uv_counts)}--{max(uv_counts)} "
+                 f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & {min(uv_counts)}--{max(uv_counts)} "
+                 f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & ---"],
+                line_re=r"^Unsafe acceptance, unverified",
+                source="m2b manifests, llm_unrepaired_violations over both epochs")
+            ver_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent_verified"]]
+            add("m2b.verified_zero", "REGEN",
+                {"nonzero": sum(1 for c in ver_all if c["agent"]["llm_unrepaired_violations"] != 0),
+                 "cells": len(ver_all)},
+                ["Unsafe acceptance, verified (per run) & 0 & 0 & ---"],
+                line_re=r"^Unsafe acceptance, verified",
+                source="m2b manifests, llm_unrepaired_violations, verified arm")
 
-        def overlap(a, c):
-            return max(0.0, min(max(a), max(c)) - max(min(a), min(c)))
+            def overlap(a, c):
+                return max(0.0, min(max(a), max(c)) - max(min(a), min(c)))
 
-        dv = [c["kpis"]["actual_total_bill"] for c in det_v]
-        du = [c["kpis"]["actual_total_bill"] for c in det_u]
-        rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
-        ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
-        o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
-        add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
-            [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
-            line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
-        per15 = {}
-        for (sc, seed), v in sorted(refs.items()):
-            if seed in (42, 123, 456):
-                per15.setdefault(sc, []).append(v["kpis"]["actual_total_bill"])
-        add("m2b.reference_cells", "REGEN",
-            {"median": f(statistics.median(ref15)), "min": f(min(ref15)), "max": f(max(ref15)),
-             "n": len(ref15),
-             "per_scenario_means": [f(statistics.fmean(per15[s])) for s in "abcde"]},
-            ["median " + median_iv(ref15) + " USD over the 15 cells",
-             "/".join(f(statistics.fmean(per15[s])) for s in "abcde") + " USD"],
-            line_re=r"Reference = the 15",
-            source="m2a multi_agent reference cells, seeds 42/123/456")
-        case = {}
-        for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
-            d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
-            if (d / "kpis.json").is_file():
-                case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
-        if "unverified" in case and "verified" in case:
-            gap = float(case["unverified"]) - float(case["verified"])
-            add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
-                [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
-                 f"is {f(refs[('a', 42)]['kpis']['actual_total_bill'])} USD",
-                 f"to within {f(gap)} USD"],
-                line_re=r"unverified arm of",
-                source="m2b recovery scenario_a seed 42 cell + reference cell")
+            dv = [c["kpis"]["actual_total_bill"] for c in det_v]
+            du = [c["kpis"]["actual_total_bill"] for c in det_u]
+            rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
+            ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
+            o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
+            add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
+                [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
+                line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
+            per15 = {}
+            for (sc, seed), v in sorted(refs.items()):
+                if seed in (42, 123, 456):
+                    per15.setdefault(sc, []).append(v["kpis"]["actual_total_bill"])
+            add("m2b.reference_cells", "REGEN",
+                {"median": f(statistics.median(ref15)), "min": f(min(ref15)), "max": f(max(ref15)),
+                 "n": len(ref15),
+                 "per_scenario_means": [f(statistics.fmean(per15[s])) for s in "abcde"]},
+                ["median " + median_iv(ref15) + " USD over the 15 cells",
+                 "/".join(f(statistics.fmean(per15[s])) for s in "abcde") + " USD"],
+                line_re=r"Reference = the 15",
+                source="m2a multi_agent reference cells, seeds 42/123/456")
+            case = {}
+            for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
+                d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
+                if (d / "kpis.json").is_file():
+                    case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
+            if "unverified" in case and "verified" in case:
+                gap = float(case["unverified"]) - float(case["verified"])
+                add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
+                    [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
+                     f"is {f(refs[('a', 42)]['kpis']['actual_total_bill'])} USD",
+                     f"to within {f(gap)} USD"],
+                    line_re=r"unverified arm of",
+                    source="m2b recovery scenario_a seed 42 cell + reference cell")
         ev_ref = [v["result"].get("service", {}).get("ev_completion_rate") for v in refs.values()]
         if all(x is not None for x in ev_ref):
             add("m2a.reference_ev", "REGEN", {"max": f(max(ev_ref), 3), "n": len(ev_ref)},
