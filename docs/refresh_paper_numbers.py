@@ -85,6 +85,7 @@ import statistics
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from fnmatch import fnmatch
 from pathlib import Path
@@ -1129,9 +1130,10 @@ def build_quantities(b: Bundle) -> List[Q]:
     screens_ready = bool(unv and ver and refs)
 
     if screens_ready:
-        add("m2a.usable_base", "REGEN", {"unverified": len(unv), "verified": len(ver)},
+        add("m2a.usable_base", "REGEN",
+            {"unverified": len(unv), "verified": len(ver), "total": len(unv) + len(ver)},
             [f"({len(unv)} unverified, {len(ver)} verified"],
-            line_re=r"yielded 99 usable base", source="m2a base cells, manifest llm_contaminated flags")
+            line_re=r"yielded \d+ usable base", source="m2a base cells, manifest llm_contaminated flags")
 
         # -- the leg's hosted-model identity, read from the leg's own manifests --
         # (the matrix legs have no LLM arm, so the screen leg is the only place
@@ -1188,12 +1190,15 @@ def build_quantities(b: Bundle) -> List[Q]:
             {"unverified": f"{med_arm(unv, 'llm_raw_parse_failures')} / {med_arm(unv, 'llm_fenced_outputs')}",
              "verified": f"{med_arm(ver, 'llm_raw_parse_failures')} / {med_arm(ver, 'llm_fenced_outputs')}"},
             [lit], line_re=r"^Parse failures", source="m2a manifests, per-arm median [min, max]")
-        tok_lit = (f"Prompt tokens (per run) & {brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in unv]))} "
-                   f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in unv))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in unv))}] & "
-                   f"{brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in ver]))} "
-                   f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in ver))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in ver))}]")
+        def brace_iv(values):
+            """Median [min, max] with TeX-protected thousands separators."""
+            return (f"{brace(statistics.median(values))} "
+                    f"[{brace(min(values))}, {brace(max(values))}]")
+        tok_lit = (f"Prompt tokens (per run) & {brace_iv([r['agent']['llm_prompt_tokens'] for r in unv])} & "
+                   f"{brace_iv([r['agent']['llm_prompt_tokens'] for r in ver])}")
         add("m2a.table.prompt_tokens", "REGEN",
-            {"unverified": med_arm(unv, "llm_prompt_tokens"), "verified": med_arm(ver, "llm_prompt_tokens")},
+            {"unverified": brace_iv([r['agent']['llm_prompt_tokens'] for r in unv]),
+             "verified": brace_iv([r['agent']['llm_prompt_tokens'] for r in ver])},
             [tok_lit], line_re=r"^Prompt tokens", source="m2a manifests, llm_prompt_tokens, median [min, max]")
         lat_lit = (f"Latency p50 (s) & {med_arm(unv, 'llm_latency_p50_ms', 2, 0.001)} & "
                    f"{med_arm(ver, 'llm_latency_p50_ms', 2, 0.001)}")
@@ -1212,9 +1217,14 @@ def build_quantities(b: Bundle) -> List[Q]:
                     continue
                 dc.append(r["kpis"]["actual_total_bill"] - refs[key]["kpis"]["actual_total_bill"])
                 dp.append(r["result"]["energy"]["peak_demand_kw"] - refs[key]["result"]["energy"]["peak_demand_kw"])
-            add(f"m2a.paired.{arm}", "REGEN", {"n": len(dc), "cost": median_iv(dc), "peak": median_iv(dp)},
-                [f"{lab} ${f(statistics.median(dc))}$ USD [${s(min(dc))}$, ${s(max(dc))}$]",
-                 f"${f(statistics.median(dp))}$ kW [${s(min(dp))}$, ${s(max(dp))}$]"],
+            # The computed values are the literal strings themselves, so the
+            # paper's sentence and the refresh's literal check can never
+            # drift apart (the same expression builds both).
+            cost_lit = f"${f(statistics.median(dc))}$ USD [${s(min(dc))}$, ${s(max(dc))}$]"
+            peak_lit = f"${f(statistics.median(dp))}$ kW [${s(min(dp))}$, ${s(max(dp))}$]"
+            add(f"m2a.paired.{arm}", "REGEN",
+                {"n": len(dc), "cost": cost_lit, "peak": peak_lit},
+                [f"{lab} {cost_lit}", peak_lit],
                 line_re=r"the cost and peak differences are intervals",
                 source="m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]")
         gate_uv = statistics.fmean([r["agent"]["llm_unrepaired_violations"] for r in unv])
@@ -1409,9 +1419,16 @@ def build_quantities(b: Bundle) -> List[Q]:
                  "attempts_quarantined_parse_failure": len(parse_failed),
                  "attempts_quarantined_other": len(other),
                  "quarantine_signatures": signatures},
-                [],  # report-only: the disclosure sentence is written from these
-                     # values and then guarded by its own literal below
-                None,
+                # The disclosure sentence is guarded by these literals: if the
+                # paper's sentence ever stops matching the regenerated
+                # attempt-level accounting, the refresh comes back with this
+                # quantity not OK.
+                [f"of {len(manifest_rows)} attempts, {len(quarantined)} were quarantined",
+                 f"{len(retried)} cell(s) needed more than one attempt",
+                 f"{len(never_clean)} cell(s) never produced a clean attempt",
+                 f"{len(rate_limited)} attempt(s) fell back because a provider rate-limit refusal",
+                 f"{len(parse_failed)} attempt(s) fell back because the hosted proposer returned a response"],
+                line_re=r"Contamination and what it is not",
                 source="screen_manifest.jsonl (attempt-level rows), verdict + detail block")
         else:
             add("m2a.contamination_accounting", "SKIP",
@@ -1432,6 +1449,33 @@ def build_quantities(b: Bundle) -> List[Q]:
             exhausted = [r for r in transport_rows if r.get("event") == "exhausted"]
             retried_requests = [r for r in requests if (r.get("attempts") or 1) > 1]
             waits = [w for r in requests for w in (r.get("waits_s") or [])]
+            # The transport did not carry the WHOLE leg: the cells that had
+            # already completed cleanly against the endpoint before it was
+            # introduced are not in the transport log.  The paper has to say
+            # so, so the scope is derived here rather than asserted: a cell
+            # is "before the transport" when its final attempt finished
+            # before the transport's first logged exchange.
+            pre_cells, carried_cells = 0, 0
+            pre_calls, carried_calls = 0, 0
+            if manifest_rows:
+                transport_start = min((r.get("at") for r in transport_rows
+                                      if r.get("at")), default=None)
+                if transport_start:
+                    t0 = datetime.fromisoformat(transport_start)
+                    finals = {}
+                    for row in manifest_rows:
+                        finals[row["run_id"]] = row
+                    for row in finals.values():
+                        fin = row.get("finished_at")
+                        calls = int((row.get("detail") or {}).get("llm_calls") or 0)
+                        if not fin:
+                            continue
+                        if datetime.fromisoformat(fin) < t0:
+                            pre_cells += 1
+                            pre_calls += calls
+                        else:
+                            carried_cells += 1
+                            carried_calls += calls
             add("m2a.transport_rate_limits", "REGEN",
                 {"requests": len(requests),
                  "upstream_429_events": len(retries),
@@ -1440,11 +1484,20 @@ def build_quantities(b: Bundle) -> List[Q]:
                  "total_internal_wait_s": round(sum(waits), 1),
                  "max_internal_wait_s": round(max(waits), 1) if waits else 0.0,
                  "client_visible_429": sum(1 for r in requests
-                                          if r.get("status") == 429)},
-                [],  # report-only: the disclosure sentence is written from these
-                     # values and then guarded by its own literal below
-                None,
-                source="transport/proxy_requests.jsonl (429-retry transport log)")
+                                          if r.get("status") == 429),
+                 "cells_before_transport": pre_cells,
+                 "calls_before_transport": pre_calls,
+                 "cells_carried_by_transport": carried_cells,
+                 "calls_carried_by_transport": carried_calls},
+                # Guarded literals: the transport sentence in the paper has to
+                # match the regenerated transport log.
+                [f"{len(retries)} rate-limit responses across {len(requests)} hosted requests",
+                 f"{len(retried_requests)} of them needed at least one retry",
+                 f"the first {pre_cells} cells ({pre_calls} calls) completed cleanly",
+                 f"the transport carried the remaining {carried_cells} cells"],
+                line_re=r"Contamination and what it is not",
+                source="transport/proxy_requests.jsonl (429-retry transport log) + "
+                       "screen_manifest.jsonl (cells finished before the transport's first exchange)")
         else:
             add("m2a.transport_rate_limits", "SKIP",
                 {"note": "bundle ships no transport log (that leg had no transport)"},
