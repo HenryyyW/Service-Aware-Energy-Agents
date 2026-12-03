@@ -128,9 +128,9 @@ REPLACEMENTS: List[Tuple[str, str, str]] = [
         """reference cells; 179 cells clean, one quarantined after two rate-limited
 attempts), and a 60-cell hostile-proposer study""",
         """reference cells; [@m2a.contamination_accounting:cells_published_clean] cells clean,
-[@m2a.contamination_accounting:attempts_quarantined] quarantined attempt(s) re-run --- provider rate
-limiting and the hosted proposer's own nondeterminism, the former absorbed by a
-retrying transport), and a 60-cell hostile-proposer study on a second hosted model""",
+[@m2a.contamination_accounting:attempts_quarantined] quarantined attempt(s) re-run ---
+[@m2a.contamination_accounting:abstract_cause_clause]), and a 60-cell hostile-proposer study
+on a second hosted model""",
     ),
     # ---- abstract: the safety-metrics null clause (A1, D2/D6 numbers) ----
     (
@@ -511,14 +511,7 @@ archived in the repository as well;""",
     attempt, while
     [@m2a.contamination_accounting:cells_never_clean] cell(s) never produced a
     clean attempt. Every published cell has zero fallback steps and zero parse
-    failures. The quarantined attempts split into two causes:
-    [@m2a.contamination_accounting:attempts_quarantined_rate_limited] attempt(s)
-    fell back because a provider rate-limit refusal exhausted the retry budget
-    before the transport was introduced, and
-    [@m2a.contamination_accounting:attempts_quarantined_parse_failure]
-    attempt(s) fell back because the hosted proposer returned a response that
-    is not a usable action array --- its own nondeterminism, not the transport
-    and not the completion budget. Of the quarantined attempts,
+    failures. [@m2a.contamination_accounting:cause_sentence]. Of the quarantined attempts,
     [@m2a.contamination_accounting:attempts_quarantined_after_transport]
     fell back after the transport was introduced. The quarantined attempts are shipped as
     evidence and contribute no number, and their cost is reported as

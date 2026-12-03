@@ -1655,6 +1655,58 @@ def build_quantities(b: Bundle) -> List[Q]:
         rl_after = len(rate_limited) - rl_before
         pf_before = sum(1 for r in parse_failed if _before_transport(r))
         pf_after = len(parse_failed) - pf_before
+        # The cause clauses are BUILT here, not asserted in the tex: the
+        # paper's sentence has to follow the data, including the split
+        # before/after the transport was introduced.  A rate-limited attempt
+        # that happened *after* the transport existed must not be described
+        # as having exhausted the retry budget "before the transport", and a
+        # leg with only one recorded cause must not be described as having
+        # two.
+        if not rate_limited:
+            rl_clause = ("no attempt fell back because a provider rate-limit "
+                         "refusal exhausted the retry budget")
+        elif rl_after == 0:
+            rl_clause = (f"{len(rate_limited)} attempt(s) fell back because a "
+                         "provider rate-limit refusal exhausted the retry budget "
+                         "before the transport was introduced")
+        else:
+            rl_clause = (f"{len(rate_limited)} attempt(s) fell back because a "
+                         "provider rate-limit refusal exhausted the retry budget "
+                         f"({rl_before} before the transport was introduced, "
+                         f"{rl_after} after it)")
+        if not parse_failed:
+            pf_clause = ("no attempt fell back because the hosted proposer "
+                         "returned a response that is not a usable action array")
+        else:
+            pf_clause = (f"{len(parse_failed)} attempt(s) fell back because the "
+                         "hosted proposer returned a response that is not a usable "
+                         "action array --- its own nondeterminism, not the transport "
+                         "and not the completion budget")
+        if rate_limited and parse_failed:
+            cause_sentence = ("The quarantined attempts split into two causes: "
+                              f"{rl_clause}, and {pf_clause}")
+        elif rate_limited:
+            cause_sentence = ("Every quarantined attempt fell back for one recorded "
+                              f"reason: {rl_clause}")
+        elif parse_failed:
+            cause_sentence = ("Every quarantined attempt fell back for one recorded "
+                              f"reason: {pf_clause}")
+        else:
+            cause_sentence = "No quarantined attempt was recorded"
+        # The abstract's one-clause summary of the same split.
+        abstract_parts = []
+        if rate_limited:
+            if rl_after == 0:
+                abstract_parts.append("provider rate limiting before the retrying "
+                                       "transport was introduced")
+            else:
+                abstract_parts.append(
+                    f"provider rate limiting ({rl_before} before the retrying "
+                    f"transport was introduced, {rl_after} after it)")
+        if parse_failed:
+            abstract_parts.append("the hosted proposer's own nondeterminism")
+        abstract_cause_clause = (" and ".join(abstract_parts)
+                                 if abstract_parts else "no recorded cause")
         add("m2a.contamination_accounting", "REGEN",
             {"attempts_total": len(manifest_rows),
              "attempts_quarantined": len(quarantined),
@@ -1670,16 +1722,22 @@ def build_quantities(b: Bundle) -> List[Q]:
              "attempts_quarantined_parse_failure_before_transport": pf_before,
              "attempts_quarantined_parse_failure_after_transport": pf_after,
              "attempts_quarantined_after_transport": rl_after + pf_after,
+             "rate_limited_clause": rl_clause,
+             "parse_failure_clause": pf_clause,
+             "cause_sentence": cause_sentence,
+             "abstract_cause_clause": abstract_cause_clause,
              "quarantine_signatures": signatures},
             # The disclosure sentence is guarded by these literals: if the
             # paper's sentence ever stops matching the regenerated
             # attempt-level accounting, the refresh comes back with this
-            # quantity not OK.
+            # quantity not OK.  The cause clauses are the guarded objects
+            # themselves, so the prose cannot drift from the data.
             [f"of {len(manifest_rows)} attempts, {len(quarantined)} were quarantined",
              f"{len(retried)} cell(s) needed more than one attempt",
              f"{len(never_clean)} cell(s) never produced a clean attempt",
-             f"{len(rate_limited)} attempt(s) fell back because a provider rate-limit refusal",
-             f"{len(parse_failed)} attempt(s) fell back because the hosted proposer returned a response",
+             rl_clause,
+             pf_clause,
+             cause_sentence,
              f"Of the quarantined attempts, {rl_after + pf_after} fell back after the transport was introduced"],
             line_re=r"Contamination and what it is not",
             window=60,
