@@ -16,10 +16,14 @@ Supersedes `m2b_aggregation_decision_legacy_3.0.2.md` (kept for history; see
   Two stale `CONTAMINATED` rows in the append-only runner manifest predate the
   fail-safe rule and are documented in `count_audit/table7_rebuilt.md`.
 - **Costs are medians [min, max] with n, never means.** A single hosted-proposer
-  run is not reproducible (same-version repeats of one M2a cell: 65.60/65.63/
-  65.63/85.23 USD, ~30% spread; the verified arm reached 4.2× once), so
-  run-level confidence intervals on LLM-arm costs are not defensible. The same
-  rule applies to the M2a screen and to the reference comparison.
+  run is not reproducible (the 381-era **laguna** M2a screen: same-version
+  repeats of one M2a cell cost 65.60/65.63/65.63/85.23 USD, ~30% spread; the
+  verified arm reached 4.2× once), so run-level confidence intervals on
+  LLM-arm costs are not defensible. The same rule applies to the M2a screen
+  and to the reference comparison. (The 383 M2a screen runs on a different
+  hosted model; its own repeat-cost ratio is reported in the paper's
+  `m2a.repeat_pairs` quantity and the reviewer's
+  `docs/screen_analysis_383/REPEATS.md`.)
 - **Cost differences are distribution overlap, never rankings.** Detection
   epoch: verified [120.28, 172.66] vs unverified [331.33, 418.71] — disjoint
   (overlap 0.00 USD). Recovery epoch: verified [325.93, 421.17] vs unverified
