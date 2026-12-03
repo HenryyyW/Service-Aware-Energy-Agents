@@ -475,6 +475,11 @@ class Q:
     line_re: Optional[str] = None         # scope regex; None = whole tex
     source: str = ""
     detail: str = ""
+    # How many lines around the scope the literal search spans.  A paragraph
+    # longer than the default window would otherwise hide its own literals
+    # (the contamination bullet is ~30 lines), so the quantities that guard
+    # long paragraphs widen it explicitly.
+    window: int = 18
 
     def short(self) -> str:
         v = self.value
@@ -553,9 +558,10 @@ def ctrl_tex(controller: str) -> str:
 def build_quantities(b: Bundle) -> List[Q]:
     qs: List[Q] = []
 
-    def add(key, disposition, value, literals, line_re=None, source="", detail=""):
+    def add(key, disposition, value, literals, line_re=None, source="", detail="",
+            window=18):
         qs.append(Q(key=key, disposition=disposition, value=value, literals=literals,
-                    line_re=line_re, source=source, detail=detail))
+                    line_re=line_re, source=source, detail=detail, window=window))
 
     # -- Table 3 (tab:deltas): 20 paired-delta rows, pool TOU ----------------
     for scenario in SCENARIOS:
@@ -1263,37 +1269,36 @@ def build_quantities(b: Bundle) -> List[Q]:
         # comparable, so the overlap is computed between like quantities).
         ref_bills = [v["kpis"]["actual_total_bill"] for v in refs.values()]
         arm_overlaps = {}
+        arm_phrases = {}
         for arm, rows in (("unverified", unv), ("verified", ver)):
             bills = [r["kpis"]["actual_total_bill"] for r in rows]
             if not bills or not ref_bills:
                 continue
             ov = interval_overlap(bills, ref_bills)
             arm_overlaps[arm] = ov
+            # The per-arm phrase is built here and reused verbatim in the
+            # combined sentence below, so the paper's sentence and the two
+            # per-arm guards can never disagree.
+            phrase = (f"the {arm} arm's cost distribution "
+                      f"{'overlaps' if ov > 0 else 'does not overlap'} the reference's "
+                      f"(overlap {f(ov)} USD)")
+            arm_phrases[arm] = phrase
             add(f"m2a.cost_overlap.{arm}", "REGEN",
                 {"arm_interval": median_iv(bills),
                  "reference_interval": median_iv(ref_bills),
                  "overlap_usd": f(ov),
-                 "overlap_statement": overlap_statement(ov)},
-                [overlap_statement(ov)],
+                 "overlap_statement": overlap_statement(ov),
+                 "arm_phrase": phrase},
+                [phrase],
                 line_re=r"the cost and peak differences are intervals",
+                window=40,
                 source="m2a arm cells vs m2a multi_agent reference cells, absolute bill distributions")
         if len(arm_overlaps) == 2:
             uov, vov = arm_overlaps["unverified"], arm_overlaps["verified"]
-            if uov > 0 and vov > 0:
-                ref_stmt = (f"both arms' cost distributions overlap the reference's "
-                            f"(overlap {f(uov)} USD unverified, {f(vov)} USD verified), "
-                            "so no ranking is supported against the reference")
-            elif uov <= 0 and vov <= 0:
-                ref_stmt = ("neither arm's cost distribution overlaps the reference's "
-                            "(overlap 0.00 USD in both arms), so the screen reports "
-                            "the distributions and no ranking")
-            else:
-                parts = []
-                for arm, v in (("unverified", uov), ("verified", vov)):
-                    parts.append(f"{arm} {'overlaps' if v > 0 else 'does not overlap'} "
-                                 f"the reference's (overlap {f(v)} USD)")
-                ref_stmt = (", ".join(parts) + "; the screen reports the distributions "
-                            "and no ranking")
+            # The combined sentence is the two per-arm phrases, so each
+            # per-arm guard is a substring of what the paper prints.
+            ref_stmt = (f"{arm_phrases['unverified']}; {arm_phrases['verified']}; "
+                        "the screen reports the distributions and no ranking")
             add("m2a.cost_overlap", "REGEN",
                 {"unverified_overlap_usd": f(uov),
                  "verified_overlap_usd": f(vov),
@@ -1434,7 +1439,11 @@ def build_quantities(b: Bundle) -> List[Q]:
                  "by_arm": {a: median_iv(v, 4) for a, v in sorted(by_arm.items())},
                  "safety_stability": safety},
                 [f"(cost-ratio median {median_iv(ratios, 4)})"],
-                line_re=r"paired repeat design covers",
+                # The rewritten tex wraps the sentence, so the scope regex has
+                # to match a line that is actually there ("base/repeat pairs"
+                # survives the wrap; "paired repeat design covers" does not).
+                line_re=r"base/repeat pairs|paired repeat design covers",
+                window=40,
                 source="m2a base/repeat cell pairs, actual_total_bill ratio (repeat / base); "
                        "the repeat cell's cost is the same cell re-run, so the ratio is "
                        "the screen's own reproducibility measure")
@@ -1673,6 +1682,7 @@ def build_quantities(b: Bundle) -> List[Q]:
              f"{len(parse_failed)} attempt(s) fell back because the hosted proposer returned a response",
              f"Of the quarantined attempts, {rl_after + pf_after} fell back after the transport was introduced"],
             line_re=r"Contamination and what it is not",
+            window=60,
             source="screen_manifest.jsonl (attempt-level rows), verdict + detail block")
     else:
         add("m2a.contamination_accounting", "SKIP",
@@ -1732,9 +1742,13 @@ def build_quantities(b: Bundle) -> List[Q]:
             # match the regenerated transport log.
             [f"{len(retries)} rate-limit responses across {len(requests)} hosted requests",
              f"{len(retried_requests)} of them needed at least one retry",
-             f"the first {pre_cells} cells ({pre_calls} calls) completed cleanly",
+             # No leading "the": the same clause starts a sentence in one
+             # paragraph and a clause in another, and the guard must not
+             # depend on the case of its first word.
+             f"{pre_cells} cells ({pre_calls} calls) completed cleanly",
              f"the transport carried the remaining {carried_cells} cells"],
             line_re=r"Contamination and what it is not",
+            window=60,
             source="transport/proxy_requests.jsonl (429-retry transport log) + "
                    "screen_manifest.jsonl (cells finished before the transport's first exchange)")
     else:
@@ -1891,8 +1905,9 @@ def check(qs: List[Q], tex: str) -> List[Verdict]:
         else:
             scope = list(range(len(lines)))
         window = set()
+        radius = getattr(q, "window", 18)
         for i in scope:
-            for j in range(max(0, i - 18), min(len(lines), i + 19)):
+            for j in range(max(0, i - radius), min(len(lines), i + radius + 1)):
                 window.add(j)
         window = sorted(window)
         text = norm(" ".join(lines[j] for j in window))
