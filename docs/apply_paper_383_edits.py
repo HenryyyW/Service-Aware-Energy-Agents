@@ -130,7 +130,7 @@ attempts), and a 60-cell hostile-proposer study""",
         """reference cells; [@m2a.contamination_accounting:cells_published_clean] cells clean,
 [@m2a.contamination_accounting:attempts_quarantined] quarantined attempt(s) re-run --- provider rate
 limiting and the hosted proposer's own nondeterminism, the former absorbed by a
-retrying transport), and a 60-cell hostile-proposer study""",
+retrying transport), and a 60-cell hostile-proposer study on a second hosted model""",
     ),
     # ---- abstract: the safety-metrics null clause (A1, D2/D6 numbers) ----
     (
@@ -301,9 +301,9 @@ screen supports no cost or peak ranking between arms or against the reference.""
 (scenario, seed), the cost and peak differences are intervals, not rankings
 (median [min, max]): unverified [@m2a.paired.unverified:cost] and
 [@m2a.paired.unverified:peak] ($n{=}[@m2a.paired.unverified:n]$); verified [@m2a.paired.verified:cost]
-and [@m2a.paired.verified:peak] ($n{=}[@m2a.paired.verified:n]$). Both
-arms' intervals are reported as distributions: the screen supports no cost or
-peak ranking between arms or against the reference.""",
+and [@m2a.paired.verified:peak] ($n{=}[@m2a.paired.verified:n]$). For the cost
+differences, [@m2a.paired.arm_overlap:zero_statement]; [@m2a.paired.arm_overlap:conclusion_statement].
+Against the reference, [@m2a.cost_overlap:statement].""",
     ),
     # ---- M2a gate paragraph (D6/D7) ---------------------------------------
     (

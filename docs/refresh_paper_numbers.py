@@ -1187,6 +1187,19 @@ def build_quantities(b: Bundle) -> List[Q]:
              "verified": med_arm(ver, "llm_latency_p50_ms", 2, 0.001)},
             [lat_lit], line_re=r"^Latency p50", source="m2a manifests, llm_latency_p50_ms/1000, median [min, max]")
 
+        # The paper's cost comparison is a DISTRIBUTION statement, never a
+        # ranking (decision D1).  The wording therefore has to follow the
+        # regenerated numbers: whether two distributions overlap is computed
+        # here, and the sentence itself is built from that computation, so
+        # the paper cannot claim an overlap that the data does not have.
+        def overlap_statement(ov: float) -> str:
+            return ("do not overlap (overlap 0.00 USD)" if ov <= 0
+                    else f"overlap by {f(ov)} USD")
+
+        def interval_overlap(a: List[float], b: List[float]) -> float:
+            return max(0.0, min(max(a), max(b)) - max(min(a), min(b)))
+
+        paired_diffs: Dict[str, List[float]] = {}
         for arm, rows, lab in (("unverified", unv, "unverified"), ("verified", ver, "verified")):
             dc, dp = [], []
             pat = "llm_agent" if arm == "unverified" else "llm_agent_verified"
@@ -1197,16 +1210,97 @@ def build_quantities(b: Bundle) -> List[Q]:
                     continue
                 dc.append(r["kpis"]["actual_total_bill"] - refs[key]["kpis"]["actual_total_bill"])
                 dp.append(r["result"]["energy"]["peak_demand_kw"] - refs[key]["result"]["energy"]["peak_demand_kw"])
+            if not dc:
+                continue
+            paired_diffs[arm] = dc
             # The computed values are the literal strings themselves, so the
             # paper's sentence and the refresh's literal check can never
             # drift apart (the same expression builds both).
             cost_lit = f"${f(statistics.median(dc))}$ USD [${s(min(dc))}$, ${s(max(dc))}$]"
             peak_lit = f"${f(statistics.median(dp))}$ kW [${s(min(dp))}$, ${s(max(dp))}$]"
             add(f"m2a.paired.{arm}", "REGEN",
-                {"n": len(dc), "cost": cost_lit, "peak": peak_lit},
+                {"n": len(dc), "cost": cost_lit, "peak": peak_lit,
+                 "interval_contains_zero": min(dc) <= 0 <= max(dc),
+                 "zero_statement": ("contain zero" if min(dc) <= 0 <= max(dc)
+                                    else "do not contain zero")},
                 [f"{lab} {cost_lit}", peak_lit],
                 line_re=r"the cost and peak differences are intervals",
                 source="m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]")
+        if len(paired_diffs) == 2:
+            a, bb = paired_diffs["unverified"], paired_diffs["verified"]
+            ov = interval_overlap(a, bb)
+            uz = min(a) <= 0 <= max(a)
+            vz = min(bb) <= 0 <= max(bb)
+            if uz and vz:
+                zero_stmt = "both arms' intervals contain zero"
+            elif uz:
+                zero_stmt = ("the unverified arm's interval contains zero while "
+                             "the verified arm's does not")
+            elif vz:
+                zero_stmt = ("the verified arm's interval contains zero while "
+                             "the unverified arm's does not")
+            else:
+                zero_stmt = "neither arm's interval contains zero"
+            if ov > 0:
+                concl = (f"the two arms' cost intervals overlap by {f(ov)} USD, so "
+                         "the screen supports no cost ranking between the arms")
+            else:
+                concl = ("the two arms' cost intervals do not overlap (overlap 0.00 USD); "
+                         "the arms' cost distributions are disjoint, which is a "
+                         "distribution statement and not a ranking between them")
+            add("m2a.paired.arm_overlap", "REGEN",
+                {"overlap_usd": f(ov),
+                 "overlap_statement": overlap_statement(ov),
+                 "conclusion_statement": concl,
+                 "zero_statement": zero_stmt,
+                 "unverified_interval_contains_zero": uz,
+                 "verified_interval_contains_zero": vz},
+                [overlap_statement(ov), zero_stmt, concl],
+                line_re=r"the cost and peak differences are intervals",
+                source="the two M2a arms' paired cost-difference intervals")
+        # LLM arm vs the deterministic reference, on the ABSOLUTE bill
+        # distributions (a difference interval and a cost interval are not
+        # comparable, so the overlap is computed between like quantities).
+        ref_bills = [v["kpis"]["actual_total_bill"] for v in refs.values()]
+        arm_overlaps = {}
+        for arm, rows in (("unverified", unv), ("verified", ver)):
+            bills = [r["kpis"]["actual_total_bill"] for r in rows]
+            if not bills or not ref_bills:
+                continue
+            ov = interval_overlap(bills, ref_bills)
+            arm_overlaps[arm] = ov
+            add(f"m2a.cost_overlap.{arm}", "REGEN",
+                {"arm_interval": median_iv(bills),
+                 "reference_interval": median_iv(ref_bills),
+                 "overlap_usd": f(ov),
+                 "overlap_statement": overlap_statement(ov)},
+                [overlap_statement(ov)],
+                line_re=r"the cost and peak differences are intervals",
+                source="m2a arm cells vs m2a multi_agent reference cells, absolute bill distributions")
+        if len(arm_overlaps) == 2:
+            uov, vov = arm_overlaps["unverified"], arm_overlaps["verified"]
+            if uov > 0 and vov > 0:
+                ref_stmt = (f"both arms' cost distributions overlap the reference's "
+                            f"(overlap {f(uov)} USD unverified, {f(vov)} USD verified), "
+                            "so no ranking is supported against the reference")
+            elif uov <= 0 and vov <= 0:
+                ref_stmt = ("neither arm's cost distribution overlaps the reference's "
+                            "(overlap 0.00 USD in both arms), so the screen reports "
+                            "the distributions and no ranking")
+            else:
+                parts = []
+                for arm, v in (("unverified", uov), ("verified", vov)):
+                    parts.append(f"{arm} {'overlaps' if v > 0 else 'does not overlap'} "
+                                 f"the reference's (overlap {f(v)} USD)")
+                ref_stmt = (", ".join(parts) + "; the screen reports the distributions "
+                            "and no ranking")
+            add("m2a.cost_overlap", "REGEN",
+                {"unverified_overlap_usd": f(uov),
+                 "verified_overlap_usd": f(vov),
+                 "statement": ref_stmt},
+                [ref_stmt],
+                line_re=r"the cost and peak differences are intervals",
+                source="m2a arm cells vs m2a multi_agent reference cells, absolute bill distributions")
         gate_uv = statistics.fmean([r["agent"]["llm_unrepaired_violations"] for r in unv])
         gate_fb = (statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in ver])
                    - statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in unv]))
