@@ -106,7 +106,9 @@ unmeasurable on the stock dataset (the indoor-temperature series is
 entirely NaN), so no comfort claim is made. On the agent layer, the
 real-LLM dispatch screen is a safety-metrics null (unrepaired violations
 in 0 of 50 unverified runs, 0 of 50 verified runs; repair iterations zero
-in both arms; gate: 10 pp), and the hostile-proposer study shows the
+in both arms; gate: 10 pp) and an EV-service null (the hosted arms meet no EV
+departure requirement in any of the 100 base cells, against
+$0.200$ met in 40 of the 50 reference cells), and the hostile-proposer study shows the
 verified arm accepting zero out-of-bounds proposals in every kept cell
 against 10--13 per step unverified (240--312 per 24-step run), with the
 recovery epoch's corrective re-prompt recovering 24 of 24 corrupted
@@ -943,7 +945,7 @@ parse, and a quarantined attempt is re-run and contributes no number), and
 every LLM-arm manifest records \texttt{agent\_backend=api}. Because the simulation adapter
 clamps every action to device limits in both arms, this screen measures
 verification at the proposal layer, not simulator-level physical safety.
-The 24-step window is short, and the EV service inside it is not: the
+The 24-step window is short, and the EV service inside it is not empty: the
 \agent{multi\_agent} reference cells complete $0.200$ of the EV departure
 requirements in 40 of the 50 reference cells
 (and $0.000$ in the other 10), while the hosted-proposer arms

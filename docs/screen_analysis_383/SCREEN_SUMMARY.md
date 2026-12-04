@@ -1,6 +1,6 @@
 # Screen summary - paper_artifacts_383 / m2a leg
 
-Generated at **2026-12-04T01:40:46.468923+00:00** from `/home/user/OpenBot/Shared/paper_artifacts_383`.
+Generated at **2026-12-04T02:02:01.004484+00:00** from `/home/user/OpenBot/Shared/paper_artifacts_383`.
 
 Reporting rule: **median + min/max + n**.  No means, no confidence intervals for a per-arm quantity (decision D1).  Safety findings are counts, never significance tests.
 
