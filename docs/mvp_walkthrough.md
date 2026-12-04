@@ -2,9 +2,15 @@
 
 Project Partner, 2026-11-13 (v2 - rewritten to the fixed state). For a person
 who did not build the system: walk the closed loop **without editing code**.
-Current main: `5f30a4626`, CI green. All nine defects found in the first
+Current main: `e933e2c`, CI green. All nine defects found in the first
 walkthrough (W1-W9, `docs/mvp_status_baseline.md`) are fixed and verified;
-this script reflects the fixed behavior.
+the economics-placeholder flag (F1) was closed at `555d28bf7` (Backend B's
+energy metrics fall back to observations; economics real and
+strategy-differentiated), and the two follow-up honesty notes - multi-agent
+RL zero throughput, and the comparison payload now carrying
+`controller_fallback_steps` / `controller_fallback_reason` so a falling-back
+arm is named instead of silently substituted - were closed at `b5e4a9e92`
+(Backend B's `e21e468`). This script reflects that fixed behavior.
 
 ## Start (two terminals)
 
@@ -28,11 +34,12 @@ npm --prefix frontend run dev
   `VITE_API_PROXY_TARGET`; the documented client env names are
   `VITE_API_BASE_URL` / `VITE_WS_BASE_URL`).
 
-LLM note: the NL step runs the real planner when the NIM environment is set
-(`AGENT_BACKEND=api:poolside/laguna-xs-2.1` + endpoint + key). With no
-environment variables it falls back deterministically in ~0.03 s
-(`plan_source=rule_based_fallback`). Both are valid; record which one you
-saw - the UI shows the plan source.
+LLM note: the NL step runs the real planner when
+`AGENT_BACKEND=api:poolside/laguna-xs-2.1` plus endpoint and key are set;
+otherwise it falls back deterministically in ~0.03 s with
+`plan_source=rule_based_fallback`. Both paths are valid - the person running
+the walkthrough must record which one they saw (the UI shows the plan
+source).
 
 ## Steps and expected results
 
@@ -112,3 +119,4 @@ saw - the UI shows the plan source.
 | Silent strategy substitution | fixed and labeled (API + UI, QA live-verified) |
 | Windows startup traps | fixed (repo-root uvicorn, `npm.cmd`, `PYTHONUTF8`, proxy default) |
 | Research demo vs production deployment | `docs/deployment_posture.md` (out of scope: access control, persistence, isolation, monitoring, secrets, multi-user) |
+| Acceptance walkthrough (this document) run against a release | not yet recorded - placeholder: the commit the runner last executed it against: `<commit>` (record it when you run the walkthrough; do not cite this table as evidence it has been run) |
