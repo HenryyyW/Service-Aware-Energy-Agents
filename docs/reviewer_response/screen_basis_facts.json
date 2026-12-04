@@ -1,36 +1,57 @@
 {
-  "note": "Derived from the artifacts' own manifests; no value is hand-typed.",
+  "note": "Derived from the artifacts' own manifests and trajectory clocks; no value is hand-typed. `simulated_window_hours` is the time the simulator actually advanced (read from `timestamp_minutes`); `energy_accounting_factor_hours` is the step length the energy/cost layer multiplied kW by. The two differ for the pre-repair screen legs, whose energy-priced bills are therefore understated 4-fold while their demand charge is not.",
   "reviewed_commit_382_bundle": "7c2d4a0bd498c8d3d18a4dd90e9e842b02afd517",
+  "screen_leg_sources": {
+    "m2a": "383",
+    "m2b": "381",
+    "m2a_contaminated_429": "381",
+    "m2b_contaminated_429": "381"
+  },
   "screen_legs": {
     "m2a": {
       "leg": "m2a",
-      "cells": 179,
+      "bundle": "383",
+      "cells": 180,
       "timestep_minutes_values": {
-        "15": 179
+        "15": 180
       },
       "effective_timestep_minutes_values": {
-        "null": 179
+        "60": 180
       },
-      "cells_with_effective_timestep": 0,
+      "cells_with_effective_timestep": 180,
       "history_steps_values": {
-        "24": 179
+        "24": 180
       },
       "git_commits": {
-        "9f413f3e6d6e72e1a0889ac6add9602deb172949": 179
+        "7c2d4a0bd498c8d3d18a4dd90e9e842b02afd517": 180
       },
       "git_dirty_values": {
-        "false": 179
+        "false": 180
       },
       "citylearn_versions": {
-        "3.8.1": 179
+        "3.8.1": 180
       },
       "simulated_window_hours": {
-        "min": 6.0,
-        "max": 6.0
+        "min": 24.0,
+        "max": 24.0,
+        "values": {
+          "24.0": 180
+        }
+      },
+      "simulated_window_source": {
+        "trajectory_timestamp_minutes": 180
+      },
+      "energy_accounting_factor_hours": {
+        "min": 1.0,
+        "max": 1.0,
+        "values": {
+          "1.0": 180
+        }
       }
     },
     "m2b": {
       "leg": "m2b",
+      "bundle": "381",
       "cells": 60,
       "timestep_minutes_values": {
         "15": 60
@@ -54,12 +75,26 @@
         "3.8.1": 60
       },
       "simulated_window_hours": {
-        "min": 6.0,
-        "max": 6.0
+        "min": 24.0,
+        "max": 24.0,
+        "values": {
+          "24.0": 60
+        }
+      },
+      "simulated_window_source": {
+        "trajectory_timestamp_minutes": 60
+      },
+      "energy_accounting_factor_hours": {
+        "min": 0.25,
+        "max": 0.25,
+        "values": {
+          "0.25": 60
+        }
       }
     },
     "m2a_contaminated_429": {
       "leg": "m2a_contaminated_429",
+      "bundle": "381",
       "cells": 43,
       "timestep_minutes_values": {
         "15": 43
@@ -81,12 +116,26 @@
         "3.8.1": 43
       },
       "simulated_window_hours": {
-        "min": 6.0,
-        "max": 6.0
+        "min": 24.0,
+        "max": 24.0,
+        "values": {
+          "24.0": 43
+        }
+      },
+      "simulated_window_source": {
+        "trajectory_timestamp_minutes": 43
+      },
+      "energy_accounting_factor_hours": {
+        "min": 0.25,
+        "max": 0.25,
+        "values": {
+          "0.25": 43
+        }
       }
     },
     "m2b_contaminated_429": {
       "leg": "m2b_contaminated_429",
+      "bundle": "381",
       "cells": 0,
       "timestep_minutes_values": {},
       "effective_timestep_minutes_values": {},
@@ -97,7 +146,14 @@
       "citylearn_versions": {},
       "simulated_window_hours": {
         "min": null,
-        "max": null
+        "max": null,
+        "values": {}
+      },
+      "simulated_window_source": {},
+      "energy_accounting_factor_hours": {
+        "min": null,
+        "max": null,
+        "values": {}
       }
     }
   },
@@ -128,6 +184,40 @@
       "history_steps": {
         "168": 250
       }
+    }
+  },
+  "ev_service_m2a": {
+    "available": true,
+    "bundle": "383",
+    "note": "The EV service of the M2a leg, read from each cell's own result.json (service.ev_completion_rate is the fraction of the EV departure requirements met) and from the requested actions in its trajectory (how often the arm asked for EV charging at all).",
+    "hosted_arms": {
+      "cells": 100,
+      "ev_completion_rate_values": {
+        "0.0": 100
+      },
+      "cells_with_any_ev_service": 0,
+      "ev_avg_soc_at_departure": {
+        "min": 0.11973347887396812,
+        "max": 0.44585301280021666
+      },
+      "ev_nonzero_requests_total": 343,
+      "ev_action_rows_total": 13433,
+      "ev_nonzero_request_share": "2.6%"
+    },
+    "deterministic_reference": {
+      "cells": 50,
+      "ev_completion_rate_values": {
+        "0.2": 40,
+        "0.0": 10
+      },
+      "cells_with_any_ev_service": 40,
+      "ev_avg_soc_at_departure": {
+        "min": 0.4341623825686319,
+        "max": 0.7800234317779541
+      },
+      "ev_nonzero_requests_total": 2413,
+      "ev_action_rows_total": 2413,
+      "ev_nonzero_request_share": "100.0%"
     }
   }
 }
