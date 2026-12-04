@@ -1631,7 +1631,26 @@ def build_quantities(b: Bundle) -> List[Q]:
                   for r in unv + ver]
         ev_ref = [v["result"].get("service", {}).get("ev_completion_rate")
                   for v in refs.values()]
-        if ev_ref and all(x is not None for x in ev_ref):
+        # The EV-service contrast only exists on the post-repair leg: the
+        # pre-repair screen leg completes no EV service at all (the reference
+        # cells' completion is 0.000 in every cell), so there is nothing to
+        # contrast and the quantities report SKIP there instead of a number
+        # that would look like a finding.
+        leg_post_repair = any(
+            (man.get("effective_timestep_minutes") is not None)
+            for _, man, _ in b.screen_cells("m2a", "*_multi_agent_*")
+        )
+        if ev_ref and all(x is not None for x in ev_ref) and not leg_post_repair:
+            for key in ("m2a.ev_service", "m2a.reference_ev", "m2a.ev_proposal"):
+                add(key, "SKIP",
+                    {"note": "the pre-repair screen leg completes no EV service in any "
+                             "cell (the reference cells' completion is 0.000 "
+                             "everywhere), so there is no EV-service contrast to "
+                             "quantify",
+                     "reference_cells": len(ev_ref)},
+                    [], None,
+                    source="m2a leg manifests (effective_timestep_minutes absent = pre-repair)")
+        elif ev_ref and all(x is not None for x in ev_ref):
             ref_max = max(ev_ref)
             ref_at_max = sum(1 for x in ev_ref if x == ref_max)
             ref_zero = sum(1 for x in ev_ref if x == 0)
@@ -1643,7 +1662,7 @@ def build_quantities(b: Bundle) -> List[Q]:
                  f"requirements in {ref_at_max} of the {len(ev_ref)} reference cells"],
                 line_re=r"nonzero EV charge in only",
                 source="m2a reference cells, service.ev_completion_rate")
-        if ev_arm and all(x is not None for x in ev_arm):
+        if ev_arm and all(x is not None for x in ev_arm) and leg_post_repair:
             arm_max = max(ev_arm)
             arm_nonzero = sum(1 for x in ev_arm if x)
             add("m2a.ev_service", "REGEN",
