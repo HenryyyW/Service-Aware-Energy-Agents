@@ -26,12 +26,19 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 from pathlib import Path
 
 B382 = Path("/home/user/OpenBot/Shared/paper_artifacts_382/matrix")
 B381 = Path("/home/user/OpenBot/Shared/paper_artifacts_381")
+# The output path can be redirected with SAEA_SCREEN_REPAIR_STATUS_OUT so the
+# committed copy in the repository is regenerated from this script rather than
+# edited by hand.
 OUT = Path(
-    "/home/user/OpenBot/Shared/stage4_verify/refresh_382/screen_repair_status.json"
+    os.environ.get(
+        "SAEA_SCREEN_REPAIR_STATUS_OUT",
+        "/home/user/OpenBot/Shared/stage4_verify/refresh_382/screen_repair_status.json",
+    )
 )
 
 SCENARIO = "scenario_a"
@@ -122,7 +129,16 @@ rec_screen = recorded(screen_cell)
 rec_matrix = recorded(matrix_cell)
 
 out = {
-    "note": "Derived from the artifacts; no value is hand-typed.",
+    "note": (
+        "Derived from the artifacts; no value is hand-typed. SCOPE: this is the "
+        "M2b evidence. The screen leg it measures (the 381 screen) is "
+        "pre-repair, and the M2b hostile-proposer leg was run on that same "
+        "pre-repair basis and is still reported that way. The M2a screen leg "
+        "was re-run after both repairs (the 383 lightning leg), so the M2a "
+        "half of the paper's caveat is carried by the 383 evidence instead: "
+        "see screen_basis_facts.json (--leg-source m2a=383) and "
+        "screen_basis_vs_matrix_383.json."
+    ),
     "cell": {
         "scenario": SCENARIO,
         "controller": CONTROLLER,
@@ -130,7 +146,10 @@ out = {
         "steps_compared": STEPS,
     },
     "A_energy_integration": {
-        "screen_leg": "paper_artifacts_381/m2a (pre-repair)",
+        "screen_leg": (
+            "paper_artifacts_381/m2a (pre-repair; the M2b leg's basis -- the "
+            "383 M2a leg superseded it and is post-repair)"
+        ),
         "screen_solar_resource_sum": solar_screen,
         "screen_recorded_pv_generation_kwh": rec_screen["pv_generation_kwh"],
         "screen_integration_factor_hours": (

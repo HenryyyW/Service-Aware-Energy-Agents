@@ -32,6 +32,13 @@ EOF
 
 ## Counts table
 
+> **Status note (383 rewrite, 2026-12-03).** F4's screen count applies to the
+> superseded 381-era laguna screen (149/150). The paper's M2a screen is now
+> the 180-cell lightning leg (100 base LLM-arm + 30 repeat + 50 `multi_agent`
+> reference cells) re-run under plan r3, so the paper states that design
+> instead. Every other row (F5, F6, F7, F-LABEL, F-DUP) is unaffected: those
+> legs are the matrix and M2b legs, which the 383 rewrite leaves byte-identical.
+
 | # | Paper claim (current text) | Source | Manifest-backed value | Verdict / correct phrasing |
 |---|---|---|---|---|
 | F4 | "150-cell screen (5 scenarios x 2 LLM arms x 10 seeds)" (§2.3/§3) | `experiments/m2a_rerun_laguna` | 149 manifests on disk: `llm_agent` 50 + `llm_agent_verified` 49 + `multi_agent` 50. `5x2x10 = 100` LLM cells, **not 150**; 150 = 100 LLM + 50 reference | **Arithmetic wrong as phrased.** Correct: "a 150-cell screen planned as 100 LLM-arm cells (5 scenarios x 2 arms x 10 seeds) + 50 `multi_agent` reference cells; 149 landed (99 usable LLM-arm + 50 reference), with `scenario_d_llm_agent_verified_1234` quarantined (FAV 0.958, 1/24 backend-error-degraded steps)". Also fix the label: the 50 reference cells are `multi_agent` deterministic-scaffold runs, not a separate reference controller |

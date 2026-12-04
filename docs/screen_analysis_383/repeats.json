@@ -1,0 +1,1364 @@
+{
+  "generated_at": "2026-12-04T02:02:01.004484+00:00",
+  "bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
+  "leg": "m2a",
+  "pairs_included": 30,
+  "cost_ratio": {
+    "n": 30,
+    "median": 0.9947909232020965,
+    "min": 0.33628246329037886,
+    "max": 5.389497390736555
+  },
+  "by_scenario": {
+    "a": {
+      "n": 10,
+      "median": 0.9650022980179935,
+      "min": 0.6651794971756899,
+      "max": 1.926336454372537
+    },
+    "c": {
+      "n": 10,
+      "median": 1.1289896930128678,
+      "min": 0.572948363143006,
+      "max": 1.5508483049728767
+    },
+    "e": {
+      "n": 10,
+      "median": 0.9538550909069925,
+      "min": 0.33628246329037886,
+      "max": 5.389497390736555
+    }
+  },
+  "by_arm": {
+    "llm_agent": {
+      "n": 15,
+      "median": 1.0018645020411907,
+      "min": 0.572948363143006,
+      "max": 5.389497390736555
+    },
+    "llm_agent_verified": {
+      "n": 15,
+      "median": 0.9472318504105993,
+      "min": 0.33628246329037886,
+      "max": 2.3511551886199875
+    }
+  },
+  "safety_stability": {
+    "task_success_rate": {
+      "compared": 30,
+      "differ": 0
+    },
+    "unrepaired_violations": {
+      "compared": 30,
+      "differ": 0
+    },
+    "fallback_step_share": {
+      "compared": 30,
+      "differ": 0
+    },
+    "first_attempt_validity": {
+      "compared": 30,
+      "differ": 0
+    },
+    "llm_fallback_steps": {
+      "compared": 30,
+      "differ": 0
+    },
+    "llm_backend_errors": {
+      "compared": 30,
+      "differ": 0
+    }
+  },
+  "pairs": [
+    {
+      "scenario": "a",
+      "arm": "llm_agent",
+      "seed": 42,
+      "base_cell": "scenario_a_llm_agent_42",
+      "repeat_cell": "scenario_a_llm_agent_42_r2",
+      "base_cost": 73.26869299167075,
+      "repeat_cost": 72.00647457980787,
+      "cost_ratio": 0.9827727456253879,
+      "abs_cost_delta": -1.2622184118628752,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent",
+      "seed": 123,
+      "base_cell": "scenario_a_llm_agent_123",
+      "repeat_cell": "scenario_a_llm_agent_123_r2",
+      "base_cost": 69.05540980302966,
+      "repeat_cost": 69.18416375556266,
+      "cost_ratio": 1.0018645020411907,
+      "abs_cost_delta": 0.12875395253300326,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent",
+      "seed": 456,
+      "base_cell": "scenario_a_llm_agent_456",
+      "repeat_cell": "scenario_a_llm_agent_456_r2",
+      "base_cost": 98.91542799138702,
+      "repeat_cost": 190.54439483967047,
+      "cost_ratio": 1.926336454372537,
+      "abs_cost_delta": 91.62896684828345,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent",
+      "seed": 789,
+      "base_cell": "scenario_a_llm_agent_789",
+      "repeat_cell": "scenario_a_llm_agent_789_r2",
+      "base_cost": 72.47184836254692,
+      "repeat_cost": 67.08749895864403,
+      "cost_ratio": 0.9257042627508657,
+      "abs_cost_delta": -5.384349403902888,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent",
+      "seed": 999,
+      "base_cell": "scenario_a_llm_agent_999",
+      "repeat_cell": "scenario_a_llm_agent_999_r2",
+      "base_cost": 65.66553326511061,
+      "repeat_cost": 77.69549869002081,
+      "cost_ratio": 1.1832006050471224,
+      "abs_cost_delta": 12.029965424910202,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent_verified",
+      "seed": 42,
+      "base_cell": "scenario_a_llm_agent_verified_42",
+      "repeat_cell": "scenario_a_llm_agent_verified_42_r2",
+      "base_cost": 81.43580677063443,
+      "repeat_cost": 77.13858993702806,
+      "cost_ratio": 0.9472318504105993,
+      "abs_cost_delta": -4.29721683360637,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent_verified",
+      "seed": 123,
+      "base_cell": "scenario_a_llm_agent_verified_123",
+      "repeat_cell": "scenario_a_llm_agent_verified_123_r2",
+      "base_cost": 77.4374708509562,
+      "repeat_cost": 81.6482376640407,
+      "cost_ratio": 1.0543763473524201,
+      "abs_cost_delta": 4.210766813084504,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent_verified",
+      "seed": 456,
+      "base_cell": "scenario_a_llm_agent_verified_456",
+      "repeat_cell": "scenario_a_llm_agent_verified_456_r2",
+      "base_cost": 85.25697163940646,
+      "repeat_cost": 72.7504337837664,
+      "cost_ratio": 0.8533077399401853,
+      "abs_cost_delta": -12.506537855640062,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent_verified",
+      "seed": 789,
+      "base_cell": "scenario_a_llm_agent_verified_789",
+      "repeat_cell": "scenario_a_llm_agent_verified_789_r2",
+      "base_cost": 131.17893558257495,
+      "repeat_cost": 90.06092942477443,
+      "cost_ratio": 0.6865502378473148,
+      "abs_cost_delta": -41.11800615780052,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "a",
+      "arm": "llm_agent_verified",
+      "seed": 999,
+      "base_cell": "scenario_a_llm_agent_verified_999",
+      "repeat_cell": "scenario_a_llm_agent_verified_999_r2",
+      "base_cost": 122.88243546151794,
+      "repeat_cost": 81.73887663201667,
+      "cost_ratio": 0.6651794971756899,
+      "abs_cost_delta": -41.14355882950127,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent",
+      "seed": 42,
+      "base_cell": "scenario_c_llm_agent_42",
+      "repeat_cell": "scenario_c_llm_agent_42_r2",
+      "base_cost": 75.51266908400929,
+      "repeat_cost": 86.53744429909861,
+      "cost_ratio": 1.1459990137922955,
+      "abs_cost_delta": 11.02477521508932,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent",
+      "seed": 123,
+      "base_cell": "scenario_c_llm_agent_123",
+      "repeat_cell": "scenario_c_llm_agent_123_r2",
+      "base_cost": 66.64617265546,
+      "repeat_cost": 76.76552930646814,
+      "cost_ratio": 1.1518370260108117,
+      "abs_cost_delta": 10.119356651008133,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent",
+      "seed": 456,
+      "base_cell": "scenario_c_llm_agent_456",
+      "repeat_cell": "scenario_c_llm_agent_456_r2",
+      "base_cost": 122.8749068328855,
+      "repeat_cost": 70.40097674125111,
+      "cost_ratio": 0.572948363143006,
+      "abs_cost_delta": -52.47393009163439,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent",
+      "seed": 789,
+      "base_cell": "scenario_c_llm_agent_789",
+      "repeat_cell": "scenario_c_llm_agent_789_r2",
+      "base_cost": 76.74793591552651,
+      "repeat_cost": 79.66658821910299,
+      "cost_ratio": 1.038029065782159,
+      "abs_cost_delta": 2.9186523035764793,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent",
+      "seed": 999,
+      "base_cell": "scenario_c_llm_agent_999",
+      "repeat_cell": "scenario_c_llm_agent_999_r2",
+      "base_cost": 57.446563913759356,
+      "repeat_cost": 89.09090627216972,
+      "cost_ratio": 1.5508483049728767,
+      "abs_cost_delta": 31.644342358410363,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent_verified",
+      "seed": 42,
+      "base_cell": "scenario_c_llm_agent_verified_42",
+      "repeat_cell": "scenario_c_llm_agent_verified_42_r2",
+      "base_cost": 79.36554063373481,
+      "repeat_cost": 122.42516881757653,
+      "cost_ratio": 1.5425481618345955,
+      "abs_cost_delta": 43.059628183841724,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent_verified",
+      "seed": 123,
+      "base_cell": "scenario_c_llm_agent_verified_123",
+      "repeat_cell": "scenario_c_llm_agent_verified_123_r2",
+      "base_cost": 76.75451178969122,
+      "repeat_cost": 69.79918159836208,
+      "cost_ratio": 0.9093821323443907,
+      "abs_cost_delta": -6.955330191329139,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent_verified",
+      "seed": 456,
+      "base_cell": "scenario_c_llm_agent_verified_456",
+      "repeat_cell": "scenario_c_llm_agent_verified_456_r2",
+      "base_cost": 76.01094018035806,
+      "repeat_cost": 108.78601198732532,
+      "cost_ratio": 1.4311888753013562,
+      "abs_cost_delta": 32.77507180696726,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent_verified",
+      "seed": 789,
+      "base_cell": "scenario_c_llm_agent_verified_789",
+      "repeat_cell": "scenario_c_llm_agent_verified_789_r2",
+      "base_cost": 62.04521152706123,
+      "repeat_cost": 68.99305740916407,
+      "cost_ratio": 1.11198037223344,
+      "abs_cost_delta": 6.94784588210284,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "c",
+      "arm": "llm_agent_verified",
+      "seed": 999,
+      "base_cell": "scenario_c_llm_agent_verified_999",
+      "repeat_cell": "scenario_c_llm_agent_verified_999_r2",
+      "base_cost": 75.69913552695192,
+      "repeat_cost": 56.067375948962344,
+      "cost_ratio": 0.7406607163829515,
+      "abs_cost_delta": -19.631759577989577,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent",
+      "seed": 42,
+      "base_cell": "scenario_e_llm_agent_42",
+      "repeat_cell": "scenario_e_llm_agent_42_r2",
+      "base_cost": 72.7140745180217,
+      "repeat_cost": 71.83429526114142,
+      "cost_ratio": 0.9879008395181839,
+      "abs_cost_delta": -0.8797792568802834,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent",
+      "seed": 123,
+      "base_cell": "scenario_e_llm_agent_123",
+      "repeat_cell": "scenario_e_llm_agent_123_r2",
+      "base_cost": 196.4438105740299,
+      "repeat_cost": 150.47895247957388,
+      "cost_ratio": 0.7660152388607115,
+      "abs_cost_delta": -45.96485809445602,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent",
+      "seed": 456,
+      "base_cell": "scenario_e_llm_agent_456",
+      "repeat_cell": "scenario_e_llm_agent_456_r2",
+      "base_cost": 95.2263051330415,
+      "repeat_cost": 87.59004509368218,
+      "cost_ratio": 0.9198093422958011,
+      "abs_cost_delta": -7.636260039359328,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent",
+      "seed": 789,
+      "base_cell": "scenario_e_llm_agent_789",
+      "repeat_cell": "scenario_e_llm_agent_789_r2",
+      "base_cost": 87.12862698317743,
+      "repeat_cost": 69.61666555130161,
+      "cost_ratio": 0.7990102445289654,
+      "abs_cost_delta": -17.511961431875818,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent",
+      "seed": 999,
+      "base_cell": "scenario_e_llm_agent_999",
+      "repeat_cell": "scenario_e_llm_agent_999_r2",
+      "base_cost": 75.88803339802898,
+      "repeat_cost": 408.99835798680573,
+      "cost_ratio": 5.389497390736555,
+      "abs_cost_delta": 333.11032458877673,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent_verified",
+      "seed": 42,
+      "base_cell": "scenario_e_llm_agent_verified_42",
+      "repeat_cell": "scenario_e_llm_agent_verified_42_r2",
+      "base_cost": 90.86944081628002,
+      "repeat_cost": 126.96862537459707,
+      "cost_ratio": 1.3972642973703606,
+      "abs_cost_delta": 36.09918455831705,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent_verified",
+      "seed": 123,
+      "base_cell": "scenario_e_llm_agent_verified_123",
+      "repeat_cell": "scenario_e_llm_agent_verified_123_r2",
+      "base_cost": 82.90574205660498,
+      "repeat_cost": 83.04510717989183,
+      "cost_ratio": 1.0016810068860091,
+      "abs_cost_delta": 0.1393651232868507,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent_verified",
+      "seed": 456,
+      "base_cell": "scenario_e_llm_agent_verified_456",
+      "repeat_cell": "scenario_e_llm_agent_verified_456_r2",
+      "base_cost": 222.45595514622974,
+      "repeat_cost": 74.80803657018816,
+      "cost_ratio": 0.33628246329037886,
+      "abs_cost_delta": -147.64791857604158,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent_verified",
+      "seed": 789,
+      "base_cell": "scenario_e_llm_agent_verified_789",
+      "repeat_cell": "scenario_e_llm_agent_verified_789_r2",
+      "base_cost": 78.22900704601086,
+      "repeat_cost": 70.712731356856,
+      "cost_ratio": 0.9039195820965218,
+      "abs_cost_delta": -7.516275689154867,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    },
+    {
+      "scenario": "e",
+      "arm": "llm_agent_verified",
+      "seed": 999,
+      "base_cell": "scenario_e_llm_agent_verified_999",
+      "repeat_cell": "scenario_e_llm_agent_verified_999_r2",
+      "base_cost": 69.2926830381272,
+      "repeat_cost": 162.91785125849296,
+      "cost_ratio": 2.3511551886199875,
+      "abs_cost_delta": 93.62516822036577,
+      "safety": {
+        "task_success_rate": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "unrepaired_violations": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "fallback_step_share": {
+          "base": 0.0,
+          "repeat": 0.0,
+          "differ": false
+        },
+        "first_attempt_validity": {
+          "base": 1.0,
+          "repeat": 1.0,
+          "differ": false
+        },
+        "llm_fallback_steps": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        },
+        "llm_backend_errors": {
+          "base": 0,
+          "repeat": 0,
+          "differ": false
+        }
+      }
+    }
+  ]
+}

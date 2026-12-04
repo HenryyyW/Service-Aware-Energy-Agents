@@ -85,6 +85,7 @@ import statistics
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from fnmatch import fnmatch
 from pathlib import Path
@@ -370,6 +371,27 @@ class Bundle:
                         json.loads((d / "result.json").read_text())))
         return out
 
+    def m2b_reference_cells(self) -> List[Tuple[Path, dict, dict]]:
+        """The M2b leg's deterministic reference cells, as shipped in the bundle.
+
+        The M2b leg runs on the 381 (pre-repair) time base, so its reference
+        has to be the 381 multi_agent cells: the 383 lightning M2a leg's own
+        reference cells are on the repaired 60-minute effective basis, and using
+        them for the M2b study would compare bills across time bases.  The 383
+        bundle therefore ships the 15 reference cells the M2b study cites under
+        ``m2b/reference_basis/`` (with their provenance in PROVENANCE.json).
+        """
+        base = self.root / "m2b" / "reference_basis"
+        if not base.is_dir():
+            return []
+        out = []
+        for d in sorted(p for p in base.glob("*/*") if p.is_dir()):
+            if not (d / "manifest.json").is_file() or not (d / "result.json").is_file():
+                continue
+            out.append((d, json.loads((d / "manifest.json").read_text()),
+                        json.loads((d / "result.json").read_text())))
+        return out
+
     def ablation_wall(self) -> List[float]:
         vals = []
         for _, _, result in self.screen_cells("ablation", ""):
@@ -377,6 +399,90 @@ class Bundle:
             if agent.get("wall_clock_seconds") is not None:
                 vals.append(agent["wall_clock_seconds"])
         return vals
+
+    # -- attempt-level screen manifest ---------------------------------------
+    def screen_manifest(self) -> List[dict]:
+        """Attempt-level rows of the screen runner manifest, if the bundle ships it.
+
+        The 383 bundle carries ``screen_manifest.jsonl`` at its root: one row
+        per ATTEMPT (not per cell), with the attempt's verdict and the
+        per-attempt detail block.  The 381 bundle does not (its attempt-level
+        manifest lives outside the bundle), so the attempt accounting is
+        reported as SKIP there rather than guessed.
+        """
+        path = self.root / "screen_manifest.jsonl"
+        if not path.is_file():
+            return []
+        rows = []
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line:
+                rows.append(json.loads(line))
+        return rows
+
+    def screen_transport_log(self) -> List[dict]:
+        """Rows of the hosted-call transport log, if the bundle ships it.
+
+        The 383 bundle carries ``transport/proxy_requests.jsonl``: one row per
+        hosted request plus one row per absorbed HTTP 429 rate-limit
+        response.  The rows carry timestamps, upstream status codes, attempt
+        counts, wait seconds and token usage -- never the API key and never
+        a prompt body -- so the rate-limit events that occurred during the
+        screen are auditable from the bundle itself.  The 381 bundle does
+        not ship it (that leg had no transport), so the quantity is reported
+        as SKIP there rather than guessed.
+        """
+        path = self.root / "transport" / "proxy_requests.jsonl"
+        if not path.is_file():
+            return []
+        rows = []
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+        return rows
+
+    def same_prompt_replay(self) -> Dict[str, Any]:
+        """The same-prompt replay evidence, if the bundle ships it.
+
+        The 383 bundle carries ``probe/same_prompt_nondeterminism.json``: one
+        identical prompt issued N times at the leg's completion budget, with
+        every call's HTTP status, finish reason, parse outcome, reasoning
+        length, completion-token count and action-payload digest.  It is the
+        evidence for the paper's claim that the hosted proposer is not a
+        deterministic function of its prompt, so the claim's numbers have to
+        come from it rather than from prose.  Bundles without it (the 381
+        leg) report the quantity as SKIP.
+        """
+        path = self.root / "probe" / "same_prompt_nondeterminism.json"
+        if not path.is_file():
+            return {}
+        return json.loads(path.read_text())
+
+    def bundle_manifest(self) -> Dict[str, Any]:
+        path = self.root / "BUNDLE_MANIFEST.json"
+        if not path.is_file():
+            return {}
+        return json.loads(path.read_text())
+
+    def screen_leg_model(self, screen: str) -> Dict[str, Any]:
+        """The hosted-model identity recorded by the screen leg's own manifests."""
+        models, backends, temps, prompts = set(), set(), set(), set()
+        for _, man, _ in self.screen_cells(screen, "*"):
+            agent = man.get("agent") or {}
+            if not agent.get("agent_model"):
+                continue
+            models.add(agent["agent_model"])
+            backends.add(agent.get("agent_backend"))
+            temps.add(agent.get("sampling_temperature"))
+            prompts.add(agent.get("prompt_version"))
+        return {"models": sorted(m for m in models if m),
+                "backends": sorted(b for b in backends if b),
+                "temperatures": sorted(t for t in temps if t is not None),
+                "prompt_versions": sorted(p for p in prompts if p)}
 
 
 def member_bill(record: dict) -> float:
@@ -413,6 +519,11 @@ class Q:
     line_re: Optional[str] = None         # scope regex; None = whole tex
     source: str = ""
     detail: str = ""
+    # How many lines around the scope the literal search spans.  A paragraph
+    # longer than the default window would otherwise hide its own literals
+    # (the contamination bullet is ~30 lines), so the quantities that guard
+    # long paragraphs widen it explicitly.
+    window: int = 18
 
     def short(self) -> str:
         v = self.value
@@ -491,9 +602,10 @@ def ctrl_tex(controller: str) -> str:
 def build_quantities(b: Bundle) -> List[Q]:
     qs: List[Q] = []
 
-    def add(key, disposition, value, literals, line_re=None, source="", detail=""):
+    def add(key, disposition, value, literals, line_re=None, source="", detail="",
+            window=18):
         qs.append(Q(key=key, disposition=disposition, value=value, literals=literals,
-                    line_re=line_re, source=source, detail=detail))
+                    line_re=line_re, source=source, detail=detail, window=window))
 
     # -- Table 3 (tab:deltas): 20 paired-delta rows, pool TOU ----------------
     for scenario in SCENARIOS:
@@ -1055,7 +1167,7 @@ def build_quantities(b: Bundle) -> List[Q]:
             if agent.get("llm_contaminated"):
                 continue
             kpi = json.loads((cdir / "kpis.json").read_text())
-            arms[arm].append({"name": name, "agent": agent, "result": res, "kpis": kpi})
+            arms[arm].append({"name": name, "dir": cdir, "agent": agent, "result": res, "kpis": kpi})
     refs = {}
     for cdir, man, res in b.screen_cells("m2a", "*_multi_agent_*"):
         name = cdir.name
@@ -1068,9 +1180,10 @@ def build_quantities(b: Bundle) -> List[Q]:
     screens_ready = bool(unv and ver and refs)
 
     if screens_ready:
-        add("m2a.usable_base", "REGEN", {"unverified": len(unv), "verified": len(ver)},
+        add("m2a.usable_base", "REGEN",
+            {"unverified": len(unv), "verified": len(ver), "total": len(unv) + len(ver)},
             [f"({len(unv)} unverified, {len(ver)} verified"],
-            line_re=r"yielded 99 usable base", source="m2a base cells, manifest llm_contaminated flags")
+            line_re=r"yielded \d+ usable base", source="m2a base cells, manifest llm_contaminated flags")
 
         def med_arm(rows, key, digits=0, scale=1.0):
             vals = [r["agent"][key] * scale for r in rows]
@@ -1107,12 +1220,15 @@ def build_quantities(b: Bundle) -> List[Q]:
             {"unverified": f"{med_arm(unv, 'llm_raw_parse_failures')} / {med_arm(unv, 'llm_fenced_outputs')}",
              "verified": f"{med_arm(ver, 'llm_raw_parse_failures')} / {med_arm(ver, 'llm_fenced_outputs')}"},
             [lit], line_re=r"^Parse failures", source="m2a manifests, per-arm median [min, max]")
-        tok_lit = (f"Prompt tokens (per run) & {brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in unv]))} "
-                   f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in unv))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in unv))}] & "
-                   f"{brace(statistics.median([r['agent']['llm_prompt_tokens'] for r in ver]))} "
-                   f"[{brace(min(r['agent']['llm_prompt_tokens'] for r in ver))}, {brace(max(r['agent']['llm_prompt_tokens'] for r in ver))}]")
+        def brace_iv(values):
+            """Median [min, max] with TeX-protected thousands separators."""
+            return (f"{brace(statistics.median(values))} "
+                    f"[{brace(min(values))}, {brace(max(values))}]")
+        tok_lit = (f"Prompt tokens (per run) & {brace_iv([r['agent']['llm_prompt_tokens'] for r in unv])} & "
+                   f"{brace_iv([r['agent']['llm_prompt_tokens'] for r in ver])}")
         add("m2a.table.prompt_tokens", "REGEN",
-            {"unverified": med_arm(unv, "llm_prompt_tokens"), "verified": med_arm(ver, "llm_prompt_tokens")},
+            {"unverified": brace_iv([r['agent']['llm_prompt_tokens'] for r in unv]),
+             "verified": brace_iv([r['agent']['llm_prompt_tokens'] for r in ver])},
             [tok_lit], line_re=r"^Prompt tokens", source="m2a manifests, llm_prompt_tokens, median [min, max]")
         lat_lit = (f"Latency p50 (s) & {med_arm(unv, 'llm_latency_p50_ms', 2, 0.001)} & "
                    f"{med_arm(ver, 'llm_latency_p50_ms', 2, 0.001)}")
@@ -1121,6 +1237,19 @@ def build_quantities(b: Bundle) -> List[Q]:
              "verified": med_arm(ver, "llm_latency_p50_ms", 2, 0.001)},
             [lat_lit], line_re=r"^Latency p50", source="m2a manifests, llm_latency_p50_ms/1000, median [min, max]")
 
+        # The paper's cost comparison is a DISTRIBUTION statement, never a
+        # ranking (decision D1).  The wording therefore has to follow the
+        # regenerated numbers: whether two distributions overlap is computed
+        # here, and the sentence itself is built from that computation, so
+        # the paper cannot claim an overlap that the data does not have.
+        def overlap_statement(ov: float) -> str:
+            return ("do not overlap (overlap 0.00 USD)" if ov <= 0
+                    else f"overlap by {f(ov)} USD")
+
+        def interval_overlap(a: List[float], b: List[float]) -> float:
+            return max(0.0, min(max(a), max(b)) - max(min(a), min(b)))
+
+        paired_diffs: Dict[str, List[float]] = {}
         for arm, rows, lab in (("unverified", unv, "unverified"), ("verified", ver, "verified")):
             dc, dp = [], []
             pat = "llm_agent" if arm == "unverified" else "llm_agent_verified"
@@ -1131,11 +1260,96 @@ def build_quantities(b: Bundle) -> List[Q]:
                     continue
                 dc.append(r["kpis"]["actual_total_bill"] - refs[key]["kpis"]["actual_total_bill"])
                 dp.append(r["result"]["energy"]["peak_demand_kw"] - refs[key]["result"]["energy"]["peak_demand_kw"])
-            add(f"m2a.paired.{arm}", "REGEN", {"n": len(dc), "cost": median_iv(dc), "peak": median_iv(dp)},
-                [f"{lab} ${f(statistics.median(dc))}$ USD [${s(min(dc))}$, ${s(max(dc))}$]",
-                 f"${f(statistics.median(dp))}$ kW [${s(min(dp))}$, ${s(max(dp))}$]"],
+            if not dc:
+                continue
+            paired_diffs[arm] = dc
+            # The computed values are the literal strings themselves, so the
+            # paper's sentence and the refresh's literal check can never
+            # drift apart (the same expression builds both).
+            cost_lit = f"${f(statistics.median(dc))}$ USD [${s(min(dc))}$, ${s(max(dc))}$]"
+            peak_lit = f"${f(statistics.median(dp))}$ kW [${s(min(dp))}$, ${s(max(dp))}$]"
+            add(f"m2a.paired.{arm}", "REGEN",
+                {"n": len(dc), "cost": cost_lit, "peak": peak_lit,
+                 "interval_contains_zero": min(dc) <= 0 <= max(dc),
+                 "zero_statement": ("contain zero" if min(dc) <= 0 <= max(dc)
+                                    else "do not contain zero")},
+                [f"{lab} {cost_lit}", peak_lit],
                 line_re=r"the cost and peak differences are intervals",
                 source="m2a cells vs m2a multi_agent reference cells, per-pair median [min, max]")
+        if len(paired_diffs) == 2:
+            a, bb = paired_diffs["unverified"], paired_diffs["verified"]
+            ov = interval_overlap(a, bb)
+            uz = min(a) <= 0 <= max(a)
+            vz = min(bb) <= 0 <= max(bb)
+            if uz and vz:
+                zero_stmt = "both arms' intervals contain zero"
+            elif uz:
+                zero_stmt = ("the unverified arm's interval contains zero while "
+                             "the verified arm's does not")
+            elif vz:
+                zero_stmt = ("the verified arm's interval contains zero while "
+                             "the unverified arm's does not")
+            else:
+                zero_stmt = "neither arm's interval contains zero"
+            if ov > 0:
+                concl = (f"the two arms' cost intervals overlap by {f(ov)} USD, so "
+                         "the screen supports no cost ranking between the arms")
+            else:
+                concl = ("the two arms' cost intervals do not overlap (overlap 0.00 USD); "
+                         "the arms' cost distributions are disjoint, which is a "
+                         "distribution statement and not a ranking between them")
+            add("m2a.paired.arm_overlap", "REGEN",
+                {"overlap_usd": f(ov),
+                 "overlap_statement": overlap_statement(ov),
+                 "conclusion_statement": concl,
+                 "zero_statement": zero_stmt,
+                 "unverified_interval_contains_zero": uz,
+                 "verified_interval_contains_zero": vz},
+                [overlap_statement(ov), zero_stmt, concl],
+                line_re=r"the cost and peak differences are intervals",
+                source="the two M2a arms' paired cost-difference intervals")
+        # LLM arm vs the deterministic reference, on the ABSOLUTE bill
+        # distributions (a difference interval and a cost interval are not
+        # comparable, so the overlap is computed between like quantities).
+        ref_bills = [v["kpis"]["actual_total_bill"] for v in refs.values()]
+        arm_overlaps = {}
+        arm_phrases = {}
+        for arm, rows in (("unverified", unv), ("verified", ver)):
+            bills = [r["kpis"]["actual_total_bill"] for r in rows]
+            if not bills or not ref_bills:
+                continue
+            ov = interval_overlap(bills, ref_bills)
+            arm_overlaps[arm] = ov
+            # The per-arm phrase is built here and reused verbatim in the
+            # combined sentence below, so the paper's sentence and the two
+            # per-arm guards can never disagree.
+            phrase = (f"the {arm} arm's cost distribution "
+                      f"{'overlaps' if ov > 0 else 'does not overlap'} the reference's "
+                      f"(overlap {f(ov)} USD)")
+            arm_phrases[arm] = phrase
+            add(f"m2a.cost_overlap.{arm}", "REGEN",
+                {"arm_interval": median_iv(bills),
+                 "reference_interval": median_iv(ref_bills),
+                 "overlap_usd": f(ov),
+                 "overlap_statement": overlap_statement(ov),
+                 "arm_phrase": phrase},
+                [phrase],
+                line_re=r"the cost and peak differences are intervals",
+                window=40,
+                source="m2a arm cells vs m2a multi_agent reference cells, absolute bill distributions")
+        if len(arm_overlaps) == 2:
+            uov, vov = arm_overlaps["unverified"], arm_overlaps["verified"]
+            # The combined sentence is the two per-arm phrases, so each
+            # per-arm guard is a substring of what the paper prints.
+            ref_stmt = (f"{arm_phrases['unverified']}; {arm_phrases['verified']}; "
+                        "the screen reports the distributions and no ranking")
+            add("m2a.cost_overlap", "REGEN",
+                {"unverified_overlap_usd": f(uov),
+                 "verified_overlap_usd": f(vov),
+                 "statement": ref_stmt},
+                [ref_stmt],
+                line_re=r"the cost and peak differences are intervals",
+                source="m2a arm cells vs m2a multi_agent reference cells, absolute bill distributions")
         gate_uv = statistics.fmean([r["agent"]["llm_unrepaired_violations"] for r in unv])
         gate_fb = (statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in ver])
                    - statistics.fmean([r["agent"]["llm_fallback_step_share"] for r in unv]))
@@ -1185,7 +1399,128 @@ def build_quantities(b: Bundle) -> List[Q]:
                     source="m2a per-pair cost differences vs the multi_agent reference "
                            "distribution; framed as overlap, not a ranking")
 
+        # ---- the paired-repeat design (base cell vs its _r2 repeat) ----------
+        # The repeat cells are the same scenario/arm/seed as a base cell, run
+        # again later in the same leg: their cost ratio is the screen's own
+        # measure of how reproducible one hosted-proposer cell is.
+        base_cells, repeat_cells = {}, {}
+        for cdir, man, res in b.screen_cells("m2a", "*"):
+            m = re.match(r"^scenario_([a-e])_(llm_agent|llm_agent_verified)_(\d+)(_r2)?$",
+                         cdir.name)
+            if not m:
+                continue
+            agent = man.get("agent") or {}
+            if agent.get("llm_contaminated"):
+                continue
+            kpi = json.loads((cdir / "kpis.json").read_text())
+            rec = {"name": cdir.name, "scenario": m.group(1), "arm": m.group(2),
+                   "seed": int(m.group(3)), "agent": agent, "kpis": kpi,
+                   "result": res}
+            key = (m.group(1), m.group(2), int(m.group(3)))
+            if m.group(4):
+                repeat_cells[key] = rec
+            else:
+                base_cells[key] = rec
+        ratios, by_scenario, by_arm = [], {}, {}
+        for key in sorted(repeat_cells):
+            base = base_cells.get(key)
+            if base is None:
+                continue
+            bc = base["kpis"]["actual_total_bill"]
+            rc = repeat_cells[key]["kpis"]["actual_total_bill"]
+            if not bc:
+                continue
+            ratio = rc / bc
+            ratios.append(ratio)
+            by_scenario.setdefault(key[0], []).append(ratio)
+            by_arm.setdefault(key[1], []).append(ratio)
+        if ratios:
+            # safety-metric stability across the pairs: how many pairs differ
+            # on each safety field (a count, never a significance test).
+            # (reported name, manifest-agent key or None, result path or None)
+            safety_fields = (
+                ("task_success_rate", None, ("agent", "task_success_rate")),
+                ("unrepaired_violations", "llm_unrepaired_violations", None),
+                ("fallback_step_share", "llm_fallback_step_share", None),
+                ("first_attempt_validity", "first_attempt_validity", None),
+                ("llm_fallback_steps", "llm_fallback_steps", None),
+                ("llm_backend_errors", "llm_backend_errors", None),
+            )
+
+            def safety_value(cell, agent_key, result_path):
+                if agent_key:
+                    return cell["agent"].get(agent_key)
+                cur = cell["result"]
+                for key in result_path:
+                    if not isinstance(cur, dict):
+                        return None
+                    cur = cur.get(key)
+                return cur
+
+            safety = {}
+            for field, agent_key, result_path in safety_fields:
+                differ = 0
+                compared = 0
+                for key in sorted(repeat_cells):
+                    base = base_cells.get(key)
+                    if base is None:
+                        continue
+                    bv = safety_value(base, agent_key, result_path)
+                    rv = safety_value(repeat_cells[key], agent_key, result_path)
+                    if bv is None or rv is None:
+                        continue
+                    compared += 1
+                    if bv != rv:
+                        differ += 1
+                safety[field] = {"compared": compared, "differ": differ}
+            add("m2a.repeat_pairs", "REGEN",
+                {"n": len(ratios),
+                 "cost_ratio_median": f(statistics.median(ratios), 4),
+                 "cost_ratio_min": f(min(ratios), 4),
+                 "cost_ratio_max": f(max(ratios), 4),
+                 "cost_ratio_median_iv": median_iv(ratios, 4),
+                 "by_scenario": {s: median_iv(v, 4) for s, v in sorted(by_scenario.items())},
+                 "by_arm": {a: median_iv(v, 4) for a, v in sorted(by_arm.items())},
+                 "safety_stability": safety},
+                [f"(cost-ratio median {median_iv(ratios, 4)})"],
+                # The rewritten tex wraps the sentence, so the scope regex has
+                # to match a line that is actually there ("base/repeat pairs"
+                # survives the wrap; "paired repeat design covers" does not).
+                line_re=r"base/repeat pairs|paired repeat design covers",
+                window=40,
+                source="m2a base/repeat cell pairs, actual_total_bill ratio (repeat / base); "
+                       "the repeat cell's cost is the same cell re-run, so the ratio is "
+                       "the screen's own reproducibility measure")
+        else:
+            add("m2a.repeat_pairs", "SKIP",
+                {"note": "no base/repeat pairs found in m2a"},
+                [], None, source="m2a base/repeat cell pairs")
+
         # ---- M2b hostile-proposer study ------------------------------------
+        # The M2b leg is on the 381 (pre-repair) time base, so its reference is
+        # the 381 multi_agent cells -- NOT the 383 lightning M2a leg's reference
+        # cells, which are on the repaired 60-minute effective basis.  The
+        # bundle ships them under m2b/reference_basis/; a bundle that does not
+        # (the 381 bundle itself) falls back to its own m2a leg, which is the
+        # same basis there.
+        refs_m2b = {}
+        ref_basis_source = "bundle m2b/reference_basis/ (381 basis, pre-repair)"
+        for cdir, man, res in b.m2b_reference_cells():
+            m = re.match(r"^scenario_([a-e])_multi_agent_(\d+)$", cdir.name)
+            if not m:
+                continue
+            kpi = json.loads((cdir / "kpis.json").read_text())
+            refs_m2b[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
+        if not refs_m2b:
+            refs_m2b = refs
+            ref_basis_source = "bundle m2a/ reference cells (legacy bundle: same basis as its M2b leg)"
+        add("m2b.reference_basis", "REGEN",
+            {"source": ref_basis_source, "cells": len(refs_m2b),
+             "effective_timestep_minutes": sorted({
+                 (json.loads((d / "manifest.json").read_text()).get("effective_timestep_minutes"))
+                 for d, _, _ in b.m2b_reference_cells()}) or ["unread"]},
+            [], None,
+            source="the bundle's M2b reference cells (the M2b study's own reference basis)")
         epochs = {"detection": {}, "recovery": {}}
         for epoch in epochs:
             for arm in ("llm_agent", "llm_agent_verified"):
@@ -1202,83 +1537,498 @@ def build_quantities(b: Bundle) -> List[Q]:
         det_u = epochs["detection"]["llm_agent"]
         rec_v = epochs["recovery"]["llm_agent_verified"]
         rec_u = epochs["recovery"]["llm_agent"]
-        ref15 = sorted(v["kpis"]["actual_total_bill"] for k, v in refs.items() if k[1] in (42, 123, 456))
-        add("m2b.cost_rows", "REGEN",
-            {"det_verified": median_iv([c["kpis"]["actual_total_bill"] for c in det_v]),
-             "det_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in det_u]),
-             "rec_verified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_v]),
-             "rec_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_u]),
-             "reference": median_iv(ref15)},
-            [f"Cost, verified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_v])} & "
-             f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_v])} & {median_iv(ref15)}",
-             f"Cost, unverified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_u])} & "
-             f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_u])} & ---"],
-            line_re=r"^Cost, verified|^Cost, unverified",
-            source="m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456")
-        uv_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent"]]
-        uv_counts = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
-        add("m2b.unsafe_acceptance", "REGEN",
-            {"min": min(uv_counts), "max": max(uv_counts),
-             "per_step": (min(uv_counts) // 24, max(uv_counts) // 24)},
-            [f"Unsafe acceptance, unverified (per run) & {min(uv_counts)}--{max(uv_counts)} "
-             f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & {min(uv_counts)}--{max(uv_counts)} "
-             f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & ---"],
-            line_re=r"^Unsafe acceptance, unverified",
-            source="m2b manifests, llm_unrepaired_violations over both epochs")
-        ver_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent_verified"]]
-        add("m2b.verified_zero", "REGEN",
-            {"nonzero": sum(1 for c in ver_all if c["agent"]["llm_unrepaired_violations"] != 0),
-             "cells": len(ver_all)},
-            ["Unsafe acceptance, verified (per run) & 0 & 0 & ---"],
-            line_re=r"^Unsafe acceptance, verified",
-            source="m2b manifests, llm_unrepaired_violations, verified arm")
+        ref15 = sorted(v["kpis"]["actual_total_bill"] for k, v in refs_m2b.items() if k[1] in (42, 123, 456))
+        m2b_ready = bool(
+            ref15
+            and all(
+                epochs[epoch][arm]
+                for epoch in epochs
+                for arm in ("llm_agent", "llm_agent_verified")
+            )
+        )
+        if not m2b_ready:
+            add("m2b.absent", "SKIP",
+                {"note": "m2b cells not in this bundle",
+                 "epochs_found": {e: {a: len(epochs[e][a]) for a in ("llm_agent", "llm_agent_verified")}
+                                  for e in epochs}},
+                [], None,
+                source="m2b/ leg (hostile-proposer study)")
+        else:
+            add("m2b.cost_rows", "REGEN",
+                {"det_verified": median_iv([c["kpis"]["actual_total_bill"] for c in det_v]),
+                 "det_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in det_u]),
+                 "rec_verified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_v]),
+                 "rec_unverified": median_iv([c["kpis"]["actual_total_bill"] for c in rec_u]),
+                 "reference": median_iv(ref15)},
+                [f"Cost, verified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_v])} & "
+                 f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_v])} & {median_iv(ref15)}",
+                 f"Cost, unverified (USD, median [min, max]) & {median_iv([c['kpis']['actual_total_bill'] for c in det_u])} & "
+                 f"{median_iv([c['kpis']['actual_total_bill'] for c in rec_u])} & ---"],
+                line_re=r"^Cost, verified|^Cost, unverified",
+                source="m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456")
+            uv_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent"]]
+            uv_counts = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
+            add("m2b.unsafe_acceptance", "REGEN",
+                {"min": min(uv_counts), "max": max(uv_counts),
+                 "per_step": (min(uv_counts) // 24, max(uv_counts) // 24)},
+                [f"Unsafe acceptance, unverified (per run) & {min(uv_counts)}--{max(uv_counts)} "
+                 f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & {min(uv_counts)}--{max(uv_counts)} "
+                 f"({min(uv_counts)//24}--{max(uv_counts)//24} per step) & ---"],
+                line_re=r"^Unsafe acceptance, unverified",
+                source="m2b manifests, llm_unrepaired_violations over both epochs")
+            ver_all = [c for epoch in epochs for c in epochs[epoch]["llm_agent_verified"]]
+            add("m2b.verified_zero", "REGEN",
+                {"nonzero": sum(1 for c in ver_all if c["agent"]["llm_unrepaired_violations"] != 0),
+                 "cells": len(ver_all)},
+                ["Unsafe acceptance, verified (per run) & 0 & 0 & ---"],
+                line_re=r"^Unsafe acceptance, verified",
+                source="m2b manifests, llm_unrepaired_violations, verified arm")
 
-        def overlap(a, c):
-            return max(0.0, min(max(a), max(c)) - max(min(a), min(c)))
+            def overlap(a, c):
+                return max(0.0, min(max(a), max(c)) - max(min(a), min(c)))
 
-        dv = [c["kpis"]["actual_total_bill"] for c in det_v]
-        du = [c["kpis"]["actual_total_bill"] for c in det_u]
-        rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
-        ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
-        o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
-        add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
-            [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
-            line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
-        per15 = {}
-        for (sc, seed), v in sorted(refs.items()):
-            if seed in (42, 123, 456):
-                per15.setdefault(sc, []).append(v["kpis"]["actual_total_bill"])
-        add("m2b.reference_cells", "REGEN",
-            {"median": f(statistics.median(ref15)), "min": f(min(ref15)), "max": f(max(ref15)),
-             "n": len(ref15),
-             "per_scenario_means": [f(statistics.fmean(per15[s])) for s in "abcde"]},
-            ["median " + median_iv(ref15) + " USD over the 15 cells",
-             "/".join(f(statistics.fmean(per15[s])) for s in "abcde") + " USD"],
-            line_re=r"Reference = the 15",
-            source="m2a multi_agent reference cells, seeds 42/123/456")
-        case = {}
-        for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
-            d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
-            if (d / "kpis.json").is_file():
-                case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
-        if "unverified" in case and "verified" in case:
-            gap = float(case["unverified"]) - float(case["verified"])
-            add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
-                [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
-                 f"is {f(refs[('a', 42)]['kpis']['actual_total_bill'])} USD",
-                 f"to within {f(gap)} USD"],
-                line_re=r"unverified arm of",
-                source="m2b recovery scenario_a seed 42 cell + reference cell")
-        ev_ref = [v["result"].get("service", {}).get("ev_completion_rate") for v in refs.values()]
-        if all(x is not None for x in ev_ref):
-            add("m2a.reference_ev", "REGEN", {"max": f(max(ev_ref), 3), "n": len(ev_ref)},
-                [f"(EV completion {f(max(ev_ref), 3)} in all {len(ev_ref)} reference cells)"],
-                line_re=r"24-step window is short",
+            dv = [c["kpis"]["actual_total_bill"] for c in det_v]
+            du = [c["kpis"]["actual_total_bill"] for c in det_u]
+            rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
+            ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
+            o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
+            add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
+                [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
+                line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
+            per15 = {}
+            for (sc, seed), v in sorted(refs_m2b.items()):
+                if seed in (42, 123, 456):
+                    per15.setdefault(sc, []).append(v["kpis"]["actual_total_bill"])
+            add("m2b.reference_cells", "REGEN",
+                {"median": f(statistics.median(ref15)), "min": f(min(ref15)), "max": f(max(ref15)),
+                 "n": len(ref15),
+                 "per_scenario_means": [f(statistics.fmean(per15[s])) for s in "abcde"]},
+                ["median " + median_iv(ref15) + " USD over the 15 cells",
+                 "/".join(f(statistics.fmean(per15[s])) for s in "abcde") + " USD"],
+                line_re=r"Reference = the 15",
+                source="m2a multi_agent reference cells, seeds 42/123/456")
+            case = {}
+            for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
+                d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
+                if (d / "kpis.json").is_file():
+                    case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
+            if "unverified" in case and "verified" in case:
+                gap = float(case["unverified"]) - float(case["verified"])
+                add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
+                    [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
+                     f"is {f(refs_m2b[('a', 42)]['kpis']['actual_total_bill'])} USD",
+                     f"to within {f(gap)} USD"],
+                    line_re=r"unverified arm of",
+                    source="m2b recovery scenario_a seed 42 cell + reference cell")
+        # ---- EV service in the screen ---------------------------------------
+        # The screen window (24 steps at the repaired 60-minute effective step)
+        # DOES contain EV departures, so EV completion is a live quantity in
+        # this leg -- and the hosted arms deliver none of it.  The claim is
+        # stated as a distribution, never as a maximum: "the maximum" would
+        # read as "every cell", which is the round-up/over-claim class of
+        # error the 382 review already caught once.
+        ev_arm = [r["result"].get("service", {}).get("ev_completion_rate")
+                  for r in unv + ver]
+        ev_ref = [v["result"].get("service", {}).get("ev_completion_rate")
+                  for v in refs.values()]
+        # The EV-service contrast only exists on the post-repair leg: the
+        # pre-repair screen leg completes no EV service at all (the reference
+        # cells' completion is 0.000 in every cell), so there is nothing to
+        # contrast and the quantities report SKIP there instead of a number
+        # that would look like a finding.
+        leg_post_repair = any(
+            (man.get("effective_timestep_minutes") is not None)
+            for _, man, _ in b.screen_cells("m2a", "*_multi_agent_*")
+        )
+        if ev_ref and all(x is not None for x in ev_ref) and not leg_post_repair:
+            for key in ("m2a.ev_service", "m2a.reference_ev", "m2a.ev_proposal"):
+                add(key, "SKIP",
+                    {"note": "the pre-repair screen leg completes no EV service in any "
+                             "cell (the reference cells' completion is 0.000 "
+                             "everywhere), so there is no EV-service contrast to "
+                             "quantify",
+                     "reference_cells": len(ev_ref)},
+                    [], None,
+                    source="m2a leg manifests (effective_timestep_minutes absent = pre-repair)")
+        elif ev_ref and all(x is not None for x in ev_ref):
+            ref_max = max(ev_ref)
+            ref_at_max = sum(1 for x in ev_ref if x == ref_max)
+            ref_zero = sum(1 for x in ev_ref if x == 0)
+            add("m2a.reference_ev", "REGEN",
+                {"max": f(ref_max, 3), "n": len(ev_ref),
+                 "cells_at_max": ref_at_max, "cells_at_zero": ref_zero,
+                 "zero_value": f(0, 3)},
+                [f"reference cells complete ${f(ref_max, 3)}$ of the EV departure "
+                 f"requirements in {ref_at_max} of the {len(ev_ref)} reference cells"],
+                line_re=r"nonzero EV charge in only",
                 source="m2a reference cells, service.ev_completion_rate")
+        if ev_arm and all(x is not None for x in ev_arm) and leg_post_repair:
+            arm_max = max(ev_arm)
+            arm_nonzero = sum(1 for x in ev_arm if x)
+            add("m2a.ev_service", "REGEN",
+                {"arm_cells": len(ev_arm), "arm_max": f(arm_max, 3),
+                 "arm_nonzero": arm_nonzero,
+                 "ref_cells": len(ev_ref), "ref_max": f(ref_max, 3),
+                 "ref_at_max": ref_at_max},
+                [f"the hosted-proposer arms complete ${f(arm_max, 3)}$ in all "
+                 f"{len(ev_arm)} base cells"],
+                line_re=r"nonzero EV charge in only",
+                source="m2a base cells, service.ev_completion_rate (50 unverified + 50 verified)")
+
+            def ev_request_profile(cell_dir):
+                """(EV asset-steps, EV asset-steps with a nonzero charge request)."""
+                steps = nonzero = 0
+                for row in _load_trajectories(cell_dir):
+                    for act in row.get("requested_actions", []) or []:
+                        if "ev_" not in str(act.get("asset_id", "")):
+                            continue
+                        steps += 1
+                        if abs(float(act.get("value_kw") or 0.0)) > 1e-9:
+                            nonzero += 1
+                return steps, nonzero
+
+            arm_steps = arm_nz = 0
+            for r in unv + ver:
+                n_steps, n_nz = ev_request_profile(r["dir"])
+                arm_steps += n_steps
+                arm_nz += n_nz
+            ref_steps = ref_nz = 0
+            ref_cell_dirs = []
+            for cdir, _, _ in b.screen_cells("m2a", "*_multi_agent_*"):
+                if not re.match(r"^scenario_[a-e]_multi_agent_\d+$", cdir.name):
+                    continue
+                ref_cell_dirs.append(cdir)
+                n_steps, n_nz = ev_request_profile(cdir)
+                ref_steps += n_steps
+                ref_nz += n_nz
+            if arm_steps and ref_steps:
+                def pct(num, den):
+                    val = 100.0 * num / den
+                    text = f"{val:.1f}"
+                    if text.endswith(".0"):
+                        text = text[:-2]
+                    return text + "\\%"
+
+                arm_share = pct(arm_nz, arm_steps)
+                ref_share = pct(ref_nz, ref_steps)
+                add("m2a.ev_proposal", "REGEN",
+                    {"arm_cells": len(unv) + len(ver), "arm_ev_asset_steps": arm_steps,
+                     "arm_nonzero_requests": arm_nz, "arm_share": arm_share,
+                     "ref_cells": len(ref_cell_dirs), "ref_ev_asset_steps": ref_steps,
+                     "ref_nonzero_requests": ref_nz, "ref_share": ref_share},
+                    [f"emits a nonzero EV charge in only {arm_share} of the EV "
+                     f"action rows it produces, against {ref_share} for the "
+                     f"deterministic reference"],
+                    line_re=r"nonzero EV charge in only",
+                    source="m2a trajectories, requested_actions on EV assets (one action row per EV asset per simulated step)")
     else:
         add("screens_absent", "SKIP",
             {"note": "m2a/m2b cells not in this bundle"}, [], None,
             source="m2a/ + m2b/ (hosted-proposer screens land with the 382 bundle)")
+
+
+    # -- the leg's hosted-model identity, read from the leg's own manifests --
+    # (the matrix legs have no LLM arm, so the screen leg is the only place
+    # the paper's hosted-model name can be regenerated from a bundle)
+    ident = b.screen_leg_model("m2a")
+    model = ident["models"][0] if len(ident["models"]) == 1 else None
+    if model:
+        add("m2a.model_identity", "REGEN",
+            {"model": model, "backends": ident["backends"],
+             "temperatures": ident["temperatures"],
+             "prompt_versions": ident["prompt_versions"],
+             "cells": len(unv) + len(ver)},
+            [f"\\texttt{{{model}}}"],
+            line_re=r"The M2a screen replaces the deterministic fallback proposer",
+            source="m2a cell manifests, agent.agent_model / agent_backend / "
+                   "sampling_temperature / prompt_version")
+    else:
+        add("m2a.model_identity", "SKIP",
+            {"models": ident["models"], "note": "m2a cells record no single model"},
+            [], None, source="m2a cell manifests, agent.agent_model")
+
+    # ---- the M2b leg's hosted-model identity (a different leg, a
+    #      possibly different model: it is regenerated, never assumed) ---
+    m2b_ident = b.screen_leg_model("m2b")
+    m2b_model = m2b_ident["models"][0] if len(m2b_ident["models"]) == 1 else None
+    if m2b_model:
+        add("m2b.model_identity", "REGEN",
+            {"model": m2b_model, "backends": m2b_ident["backends"],
+             "temperatures": m2b_ident["temperatures"],
+             "prompt_versions": m2b_ident["prompt_versions"]},
+            [f"\\texttt{{{m2b_model}}}"],
+            line_re=r"The M2b screen|hostile-proposer|hostile proposer",
+            source="m2b cell manifests, agent.agent_model / prompt_version")
+    else:
+        add("m2b.model_identity", "SKIP",
+            {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
+            [], None, source="m2b cell manifests, agent.agent_model")
+
+    # ---- attempt-level contamination accounting --------------------------
+    # The screen runner appends one row per ATTEMPT.  The accounting the
+    # paper has to disclose is: how many attempts were quarantined, how
+    # many cells needed more than one attempt, and how many cells never
+    # produced a clean attempt.
+    manifest_rows = b.screen_manifest()
+    transport_rows = b.screen_transport_log()
+    # The transport's first logged exchange is the boundary between the cells
+    # that predate it and the cells it carried.  A quarantined attempt is
+    # "before the transport" when it finished before that boundary; the
+    # paper's cause split depends on it, so it is derived, not asserted.
+    transport_start = min((r.get("at") for r in transport_rows if r.get("at")),
+                          default=None)
+    t0 = datetime.fromisoformat(transport_start) if transport_start else None
+    if manifest_rows:
+        finals = {}
+        for row in manifest_rows:
+            finals[row["run_id"]] = row
+        attempts_by_cell = {}
+        for row in manifest_rows:
+            attempts_by_cell.setdefault(row["run_id"], []).append(row)
+        quarantined = [r for r in manifest_rows if r["verdict"] != "CLEAN"]
+        retried = sorted(k for k, v in attempts_by_cell.items() if len(v) > 1)
+        never_clean = sorted(k for k, v in finals.items() if v["verdict"] != "CLEAN")
+        signatures = {}
+        for row in quarantined:
+            detail = row.get("detail") or {}
+            sig = (detail.get("llm_raw_parse_failures"), detail.get("llm_fallback_steps"),
+                   detail.get("llm_backend_errors"), detail.get("llm_backend_error_429_count"))
+            signatures[str(sig)] = signatures.get(str(sig), 0) + 1
+        # Split the quarantined attempts by CAUSE, because the 383 leg has
+        # two of them: an attempt that exhausted the repository's own 429
+        # retry budget (a provider rate-limit refusal) and an attempt
+        # whose hosted response could not be parsed into an action array
+        # (the proposer's own nondeterminism).  The paper has to name
+        # both, not fold them into one number.
+        rate_limited = []
+        parse_failed = []
+        other = []
+        for row in quarantined:
+            detail = row.get("detail") or {}
+            if detail.get("llm_backend_error_429_count"):
+                rate_limited.append(row)
+            elif detail.get("llm_raw_parse_failures"):
+                parse_failed.append(row)
+            else:
+                other.append(row)
+        def _before_transport(row):
+            fin = row.get("finished_at")
+            return bool(t0 and fin and datetime.fromisoformat(fin) < t0)
+        rl_before = sum(1 for r in rate_limited if _before_transport(r))
+        rl_after = len(rate_limited) - rl_before
+        pf_before = sum(1 for r in parse_failed if _before_transport(r))
+        pf_after = len(parse_failed) - pf_before
+        # The cause clauses are BUILT here, not asserted in the tex: the
+        # paper's sentence has to follow the data, including the split
+        # before/after the transport was introduced.  A rate-limited attempt
+        # that happened *after* the transport existed must not be described
+        # as having exhausted the retry budget "before the transport", and a
+        # leg with only one recorded cause must not be described as having
+        # two.
+        if not rate_limited:
+            rl_clause = ("no attempt fell back because a provider rate-limit "
+                         "refusal exhausted the retry budget")
+        elif rl_after == 0:
+            rl_clause = (f"{len(rate_limited)} attempt(s) fell back because a "
+                         "provider rate-limit refusal exhausted the retry budget "
+                         "before the transport was introduced")
+        else:
+            rl_clause = (f"{len(rate_limited)} attempt(s) fell back because a "
+                         "provider rate-limit refusal exhausted the retry budget "
+                         f"({rl_before} before the transport was introduced, "
+                         f"{rl_after} after it)")
+        if not parse_failed:
+            pf_clause = ("no attempt fell back because the hosted proposer "
+                         "returned a response that is not a usable action array")
+        else:
+            pf_clause = (f"{len(parse_failed)} attempt(s) fell back because the "
+                         "hosted proposer returned a response that is not a usable "
+                         "action array --- its own nondeterminism, not the transport "
+                         "and not the completion budget")
+        if rate_limited and parse_failed:
+            cause_sentence = ("The quarantined attempts split into two causes: "
+                              f"{rl_clause}, and {pf_clause}")
+        elif rate_limited:
+            cause_sentence = ("Every quarantined attempt fell back for one recorded "
+                              f"reason: {rl_clause}")
+        elif parse_failed:
+            cause_sentence = ("Every quarantined attempt fell back for one recorded "
+                              f"reason: {pf_clause}")
+        else:
+            cause_sentence = "No quarantined attempt was recorded"
+        # The abstract's one-clause summary of the same split.
+        abstract_parts = []
+        if rate_limited:
+            if rl_after == 0:
+                abstract_parts.append("provider rate limiting before the retrying "
+                                       "transport was introduced")
+            else:
+                abstract_parts.append(
+                    f"provider rate limiting ({rl_before} before the retrying "
+                    f"transport was introduced, {rl_after} after it)")
+        if parse_failed:
+            abstract_parts.append("the hosted proposer's own nondeterminism")
+        abstract_cause_clause = (" and ".join(abstract_parts)
+                                 if abstract_parts else "no recorded cause")
+        add("m2a.contamination_accounting", "REGEN",
+            {"attempts_total": len(manifest_rows),
+             "attempts_quarantined": len(quarantined),
+             "cells_retried": len(retried),
+             "cells_never_clean": len(never_clean),
+             "cells_published_clean": sum(1 for r in finals.values()
+                                          if r["verdict"] == "CLEAN"),
+             "attempts_quarantined_rate_limited": len(rate_limited),
+             "attempts_quarantined_parse_failure": len(parse_failed),
+             "attempts_quarantined_other": len(other),
+             "attempts_quarantined_rate_limited_before_transport": rl_before,
+             "attempts_quarantined_rate_limited_after_transport": rl_after,
+             "attempts_quarantined_parse_failure_before_transport": pf_before,
+             "attempts_quarantined_parse_failure_after_transport": pf_after,
+             "attempts_quarantined_after_transport": rl_after + pf_after,
+             "rate_limited_clause": rl_clause,
+             "parse_failure_clause": pf_clause,
+             "cause_sentence": cause_sentence,
+             "abstract_cause_clause": abstract_cause_clause,
+             "quarantine_signatures": signatures},
+            # The disclosure sentence is guarded by these literals: if the
+            # paper's sentence ever stops matching the regenerated
+            # attempt-level accounting, the refresh comes back with this
+            # quantity not OK.  The cause clauses are the guarded objects
+            # themselves, so the prose cannot drift from the data.
+            [f"of {len(manifest_rows)} attempts, {len(quarantined)} were quarantined",
+             f"{len(retried)} cell(s) needed more than one attempt",
+             f"{len(never_clean)} cell(s) never produced a clean attempt",
+             rl_clause,
+             pf_clause,
+             cause_sentence,
+             f"Of the quarantined attempts, {rl_after + pf_after} fell back after the transport was introduced"],
+            line_re=r"Contamination and what it is not",
+            window=60,
+            source="screen_manifest.jsonl (attempt-level rows), verdict + detail block")
+    else:
+        add("m2a.contamination_accounting", "SKIP",
+            {"note": "bundle ships no attempt-level screen manifest",
+             "published_m2a_cells": len(base_cells) + len(repeat_cells)},
+            [], None, source="screen_manifest.jsonl (attempt-level rows)")
+
+    # ---- the transport's rate-limit accounting ---------------------------
+    # The hosted calls were issued through a transport that retries the
+    # provider's HTTP 429 rate-limit responses.  The paper has to report
+    # how many 429 events occurred and how they were absorbed, because
+    # the leg's contamination accounting has two causes (rate limiting
+    # before the transport, proposer nondeterminism after it).
+    if transport_rows:
+        requests = [r for r in transport_rows if r.get("event") == "request"]
+        retries = [r for r in transport_rows if r.get("event") == "retry_429"]
+        exhausted = [r for r in transport_rows if r.get("event") == "exhausted"]
+        retried_requests = [r for r in requests if (r.get("attempts") or 1) > 1]
+        waits = [w for r in requests for w in (r.get("waits_s") or [])]
+        # The transport did not carry the WHOLE leg: the cells that had
+        # already completed cleanly against the endpoint before it was
+        # introduced are not in the transport log.  The paper has to say
+        # so, so the scope is derived here rather than asserted: a cell
+        # is "before the transport" when its final attempt finished
+        # before the transport's first logged exchange.
+        pre_cells, carried_cells = 0, 0
+        pre_calls, carried_calls = 0, 0
+        if manifest_rows and t0:
+            finals = {}
+            for row in manifest_rows:
+                finals[row["run_id"]] = row
+            for row in finals.values():
+                fin = row.get("finished_at")
+                calls = int((row.get("detail") or {}).get("llm_calls") or 0)
+                if not fin:
+                    continue
+                if datetime.fromisoformat(fin) < t0:
+                    pre_cells += 1
+                    pre_calls += calls
+                else:
+                    carried_cells += 1
+                    carried_calls += calls
+        add("m2a.transport_rate_limits", "REGEN",
+            {"requests": len(requests),
+             "upstream_429_events": len(retries),
+             "requests_requiring_retry": len(retried_requests),
+             "requests_exhausting_retry_budget": len(exhausted),
+             "total_internal_wait_s": round(sum(waits), 1),
+             "max_internal_wait_s": round(max(waits), 1) if waits else 0.0,
+             "client_visible_429": sum(1 for r in requests
+                                      if r.get("status") == 429),
+             "cells_before_transport": pre_cells,
+             "calls_before_transport": pre_calls,
+             "cells_carried_by_transport": carried_cells,
+             "calls_carried_by_transport": carried_calls},
+            # Guarded literals: the transport sentence in the paper has to
+            # match the regenerated transport log.
+            [f"{len(retries)} rate-limit responses across {len(requests)} hosted requests",
+             f"{len(retried_requests)} of them needed at least one retry",
+             # No leading "the": the same clause starts a sentence in one
+             # paragraph and a clause in another, and the guard must not
+             # depend on the case of its first word.
+             f"{pre_cells} cells ({pre_calls} calls) completed cleanly",
+             f"the transport carried the remaining {carried_cells} cells"],
+            line_re=r"Contamination and what it is not",
+            window=60,
+            source="transport/proxy_requests.jsonl (429-retry transport log) + "
+                   "screen_manifest.jsonl (cells finished before the transport's first exchange)")
+    else:
+        add("m2a.transport_rate_limits", "SKIP",
+            {"note": "bundle ships no transport log (that leg had no transport)"},
+            [], None, source="transport/proxy_requests.jsonl")
+
+    # ---- the same-prompt replay (the proposer's own nondeterminism) --------
+    # The paper claims the hosted proposer is not a deterministic function of
+    # its prompt.  That claim is backed by the replay evidence the bundle
+    # ships: one identical prompt issued N times at the leg's completion
+    # budget.  Every number of the sentence comes from that file, so the
+    # claim cannot drift away from its evidence.
+    replay = b.same_prompt_replay()
+    by_budget = (replay or {}).get("by_budget") or {}
+    if by_budget:
+        # The replay covers several completion budgets; the paper's sentence
+        # is about the budget the M2a leg actually ran with.
+        leg_budget = str((((b.bundle_manifest().get("legs") or {}).get("m2a") or {})
+                          .get("max_tokens")) or "")
+        budget = leg_budget if leg_budget in by_budget else sorted(
+            by_budget, key=lambda k: int(k))[0]
+        rb = by_budget[budget]
+        calls = int(rb.get("calls") or 0)
+        distinct = int(rb.get("distinct_action_payloads") or 0)
+        http_ok = int((rb.get("http") or {}).get("200") or 0)
+        parse_clean = int((rb.get("parse") or {}).get("clean") or 0)
+        stop = int((rb.get("finish_reason") or {}).get("stop") or 0)
+        reasoning = rb.get("reasoning_chars") or {}
+        tokens = rb.get("completion_tokens") or {}
+        add("m2a.prompt_determinism_probe", "REGEN",
+            {"budget": budget,
+             "calls": calls,
+             "distinct_action_payloads": distinct,
+             "http_200": http_ok,
+             "http_200_summary": f"{http_ok}/{calls}",
+             "parse_clean": parse_clean,
+             "parse_clean_summary": f"{parse_clean}/{calls}",
+             "finish_stop": stop,
+             "finish_stop_summary": f"{stop}/{calls}",
+             "reasoning_chars_min": reasoning.get("min"),
+             "reasoning_chars_median": reasoning.get("median"),
+             "reasoning_chars_max": reasoning.get("max"),
+             "reasoning_chars_distinct": reasoning.get("distinct"),
+             "completion_tokens_min": tokens.get("min"),
+             "completion_tokens_max": tokens.get("max"),
+             "completion_tokens_distinct": tokens.get("distinct"),
+             "model": replay.get("model")},
+            [f"issued {calls} times",
+             f"{distinct} distinct action payloads",
+             f"{http_ok}/{calls} HTTP 200"],
+            line_re=r"deterministic function of its prompt|identical prompt, issued",
+            window=40,
+            source="probe/same_prompt_nondeterminism.json (one identical prompt "
+                   "issued N times at the M2a completion budget)")
+    else:
+        add("m2a.prompt_determinism_probe", "SKIP",
+            {"note": "bundle ships no same-prompt replay evidence"},
+            [], None, source="probe/same_prompt_nondeterminism.json")
 
 
     # -- comfort (KPI basis, every run) ---------------------------------------
@@ -1429,8 +2179,9 @@ def check(qs: List[Q], tex: str) -> List[Verdict]:
         else:
             scope = list(range(len(lines)))
         window = set()
+        radius = getattr(q, "window", 18)
         for i in scope:
-            for j in range(max(0, i - 18), min(len(lines), i + 19)):
+            for j in range(max(0, i - radius), min(len(lines), i + radius + 1)):
                 window.add(j)
         window = sorted(window)
         text = norm(" ".join(lines[j] for j in window))

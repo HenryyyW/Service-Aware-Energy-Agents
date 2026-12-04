@@ -1,0 +1,47 @@
+{
+  "screen_bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
+  "matrix_bundle": "/home/user/OpenBot/Shared/paper_artifacts_382",
+  "leg": "m2a",
+  "cell": {
+    "scenario": "scenario_a",
+    "controller": "multi_agent",
+    "seed": 123,
+    "steps_compared": 24
+  },
+  "A_energy_integration": {
+    "screen_cell": "/home/user/OpenBot/Shared/paper_artifacts_383/m2a/scenario_a/scenario_a_multi_agent_123",
+    "screen_solar_resource_sum": 182.0932401334867,
+    "screen_recorded_pv_generation_kwh": 182.09324645996094,
+    "screen_integration_factor_hours": 1.0000000347430484,
+    "screen_recorded_grid_import_kwh": 274.2226108579397,
+    "screen_recorded_peak_demand_kw": 37.62125873565674,
+    "screen_recorded_total_cost": 219.1416021334357,
+    "matrix_cell": "/home/user/OpenBot/Shared/paper_artifacts_382/matrix/pool_tou/scenario_a/scenario_a_multi_agent_123",
+    "matrix_recorded_pv_generation_kwh_whole_week": 1276.512939453125,
+    "matrix_recorded_grid_import_kwh": 1154.5658647701798,
+    "matrix_recorded_peak_demand_kw": 37.62125873565674,
+    "matrix_recorded_total_cost": 305.55621669002255
+  },
+  "B_trajectory": {
+    "question": "does the screen cell's trajectory agree with the released matrix cell for the same scenario/controller/seed over the same first steps?",
+    "steps_compared": 24,
+    "differing_steps": {
+      "observations": 0,
+      "applied_actions": 0,
+      "requested_actions": 2
+    },
+    "observation_diff_examples": []
+  },
+  "manifest_basis": {
+    "timestep_minutes": 15,
+    "effective_timestep_minutes": 60,
+    "git_commit": "7c2d4a0bd498c8d3d18a4dd90e9e842b02afd517",
+    "git_dirty": false,
+    "history_steps": 24
+  },
+  "verdict": {
+    "integration_factor_hours": 1.0000000347430484,
+    "on_repaired_basis": true,
+    "trajectory_identical_to_matrix": false
+  }
+}

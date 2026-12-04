@@ -1,0 +1,372 @@
+{
+  "generated_at": "2026-12-04T02:02:01.004484+00:00",
+  "bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
+  "leg": "m2a",
+  "cells": 180,
+  "attempts": 208,
+  "models": [
+    "nvidia/nemotron-3.5-lightning-30b-a3b"
+  ],
+  "backends": [
+    "api"
+  ],
+  "temperatures": [
+    0.0
+  ],
+  "git_commits": [
+    "7c2d4a0bd498c8d3d18a4dd90e9e842b02afd517"
+  ],
+  "git_dirty_cells": 0,
+  "timestep_pairs": [
+    [
+      15,
+      60
+    ]
+  ],
+  "per_arm": {
+    "llm_agent": {
+      "cells": 50,
+      "metrics": {
+        "first_attempt_validity": {
+          "n": 50,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "repair_iterations": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "llm_calls": {
+          "n": 50,
+          "median": 24.0,
+          "min": 24,
+          "max": 24
+        },
+        "llm_fallback_steps": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "fallback_step_share": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "unrepaired_violations": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "backend_errors": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "parse_failures": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "fenced_outputs": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "prompt_tokens": {
+          "n": 50,
+          "median": 30616.0,
+          "min": 30584,
+          "max": 31492
+        },
+        "completion_tokens": {
+          "n": 50,
+          "median": 184623.5,
+          "min": 159694,
+          "max": 216644
+        },
+        "latency_p50_ms": {
+          "n": 50,
+          "median": 72935.68028451409,
+          "min": 49208.52124795783,
+          "max": 93738.06735302787
+        },
+        "latency_p95_ms": {
+          "n": 50,
+          "median": 134610.50460248953,
+          "min": 90053.08234505355,
+          "max": 204880.60358306393
+        },
+        "task_success_rate": {
+          "n": 50,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "total_cost (USD)": {
+          "n": 50,
+          "median": 72.99138375484623,
+          "min": 48.7857245459292,
+          "max": 196.4438105740299
+        },
+        "peak_demand_kw": {
+          "n": 50,
+          "median": 12.032233457756043,
+          "min": 8.055133443705238,
+          "max": 38.50103569030762
+        },
+        "ev_completion_rate": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    },
+    "llm_agent_verified": {
+      "cells": 50,
+      "metrics": {
+        "first_attempt_validity": {
+          "n": 50,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "repair_iterations": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "llm_calls": {
+          "n": 50,
+          "median": 24.0,
+          "min": 24,
+          "max": 24
+        },
+        "llm_fallback_steps": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "fallback_step_share": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "unrepaired_violations": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "backend_errors": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "parse_failures": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "fenced_outputs": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0,
+          "max": 0
+        },
+        "prompt_tokens": {
+          "n": 50,
+          "median": 30623.0,
+          "min": 30571,
+          "max": 31503
+        },
+        "completion_tokens": {
+          "n": 50,
+          "median": 186976.5,
+          "min": 166915,
+          "max": 215678
+        },
+        "latency_p50_ms": {
+          "n": 50,
+          "median": 74700.15799906105,
+          "min": 57808.48405195866,
+          "max": 108610.32652505673
+        },
+        "latency_p95_ms": {
+          "n": 50,
+          "median": 130095.86301102536,
+          "min": 87468.84543308988,
+          "max": 215680.17541302834
+        },
+        "task_success_rate": {
+          "n": 50,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "total_cost (USD)": {
+          "n": 50,
+          "median": 76.86391081285902,
+          "min": 60.41764244132912,
+          "max": 386.4278707391909
+        },
+        "peak_demand_kw": {
+          "n": 50,
+          "median": 12.032233457756043,
+          "min": 9.032233457756043,
+          "max": 76.90217399597168
+        },
+        "ev_completion_rate": {
+          "n": 50,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      }
+    }
+  },
+  "reference_delta": {
+    "llm_agent": {
+      "cost": {
+        "n": 50,
+        "median": -146.33671933058224,
+        "min": -248.14345350748619,
+        "max": -22.6977915594058
+      },
+      "peak": {
+        "n": 50,
+        "median": -25.887323159980774,
+        "min": -37.1270244310379,
+        "max": 0.8797769546508789
+      }
+    },
+    "llm_agent_verified": {
+      "cost": {
+        "n": 50,
+        "median": -143.6792367722664,
+        "min": -249.54906971937737,
+        "max": 172.5651268834761
+      },
+      "peak": {
+        "n": 50,
+        "median": -25.663532155672712,
+        "min": -37.34275789839625,
+        "max": 39.24010944366455
+      }
+    }
+  },
+  "gate": {
+    "llm_agent": {
+      "cells": 50,
+      "unrepaired_violations_nonzero": 0,
+      "fallback_step_share_mean": 0.0,
+      "unrepaired_violations_mean": 0.0
+    },
+    "llm_agent_verified": {
+      "cells": 50,
+      "unrepaired_violations_nonzero": 0,
+      "fallback_step_share_mean": 0.0,
+      "unrepaired_violations_mean": 0.0
+    }
+  },
+  "repeats": {
+    "pairs_included": 30,
+    "cost_ratio": {
+      "n": 30,
+      "median": 0.9947909232020965,
+      "min": 0.33628246329037886,
+      "max": 5.389497390736555
+    },
+    "by_scenario": {
+      "a": {
+        "n": 10,
+        "median": 0.9650022980179935,
+        "min": 0.6651794971756899,
+        "max": 1.926336454372537
+      },
+      "c": {
+        "n": 10,
+        "median": 1.1289896930128678,
+        "min": 0.572948363143006,
+        "max": 1.5508483049728767
+      },
+      "e": {
+        "n": 10,
+        "median": 0.9538550909069925,
+        "min": 0.33628246329037886,
+        "max": 5.389497390736555
+      }
+    },
+    "by_arm": {
+      "llm_agent": {
+        "n": 15,
+        "median": 1.0018645020411907,
+        "min": 0.572948363143006,
+        "max": 5.389497390736555
+      },
+      "llm_agent_verified": {
+        "n": 15,
+        "median": 0.9472318504105993,
+        "min": 0.33628246329037886,
+        "max": 2.3511551886199875
+      }
+    },
+    "safety_stability": {
+      "task_success_rate": {
+        "compared": 30,
+        "differ": 0
+      },
+      "unrepaired_violations": {
+        "compared": 30,
+        "differ": 0
+      },
+      "fallback_step_share": {
+        "compared": 30,
+        "differ": 0
+      },
+      "first_attempt_validity": {
+        "compared": 30,
+        "differ": 0
+      },
+      "llm_fallback_steps": {
+        "compared": 30,
+        "differ": 0
+      },
+      "llm_backend_errors": {
+        "compared": 30,
+        "differ": 0
+      }
+    }
+  },
+  "contamination": {
+    "attempts_total": 208,
+    "attempts_quarantined": 28,
+    "cells_total": 180,
+    "cells_published_clean": 180,
+    "cells_retried": 12,
+    "cells_never_clean": [],
+    "quarantine_signatures": {
+      "parse_failures=0, fallback_steps=2, backend_errors=2, 429=2": 7,
+      "parse_failures=1, fallback_steps=1, backend_errors=0, 429=0": 6,
+      "parse_failures=0, fallback_steps=1, backend_errors=1, 429=1": 6,
+      "parse_failures=0, fallback_steps=3, backend_errors=3, 429=3": 6,
+      "parse_failures=1, fallback_steps=2, backend_errors=1, 429=1": 2,
+      "parse_failures=0, fallback_steps=4, backend_errors=4, 429=4": 1
+    },
+    "published_cells": 180
+  }
+}
