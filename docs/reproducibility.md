@@ -104,3 +104,78 @@ python scripts/package_results.py `
 The archive contains each run's `result.json`, `manifest.json` and
 `trajectories.jsonl`, plus `SHA256SUMS` and a small `INDEX.json` with run
 metadata. The generated zip is ignored by git (`dist/`).
+
+## Release `paper-artifacts-383` (the paper's legs of record)
+
+The bundle the paper cites as its legs of record is published as a GitHub
+release rather than as a machine-local directory:
+
+- **Tag:** `paper-artifacts-383`
+- **URL:** <https://github.com/HenryyyW/Service-Aware-Energy-Agents/releases/tag/paper-artifacts-383>
+- **Assets:**
+  - `paper-artifacts-383.zip` — the full bundle: `matrix/{pool_tou,lmp,p2p}`
+    (250 runs per leg) plus the three `*_d_rerun` audit subsets, the `m2a`
+    lightning screen leg (180 published-clean cells), `m2a_contaminated/`
+    quarantine evidence, `m2b/` (60 hostile-proposer cells) with
+    `m2b/reference_basis/` (15 reference cells), `probe/`, `transport/`,
+    `screen_manifest.jsonl`, `BUNDLE_MANIFEST.json` and `DIGESTS.json`.
+    1.9 GiB uncompressed, 13,568 files, 1.1 GiB as a single zip — under
+    GitHub's 2 GiB per-asset limit, so no split parts.
+  - `paper-artifacts-383-gate-evidence-382.zip` — the 382 release-gate reports
+    (dispatch-regime, time-base, release completeness).
+  - `paper-artifacts-381-m2a-contaminated-429.zip` — the 381-era HTTP 429
+    quarantine evidence that motivated the transport layer (the same cells also
+    ship inside the main bundle as `m2a_contaminated/`).
+  - `paper-artifacts-381-m2b.zip` — the machine-local 381 layout of the M2b
+    hostile-proposer leg. The released `m2b/` leg is that same legacy leg; the
+    file-level comparison run at packaging time found the two layouts
+    byte-identical in every file both carry (the 381 layout stores trajectories
+    uncompressed where the released leg ships `trajectories.jsonl.gz`).
+  - `paper-artifacts-383-release-aggregate-382.zip` — the 382 release
+    completion record (`release_aggregate/`: `merge_status.json`,
+    `merge_summary.json`).
+  - `paper-artifacts-383-rl-policies-382.zip` — the ten 3.8.1-trained RL policy
+    files (`rl_policies_382/`, byte-identical to the 381 policies) plus the ten
+    381 training logs (`training_logs_381/train_base_*.log`,
+    `train_lmp_*.log`), which are the policies' training provenance.
+  - `INDEX.json` and `SHA256SUMS.txt` — the asset index and the SHA-256 of
+    every asset above.
+- **Provenance:** bundle manifest built 2026-12-04T02:01:49Z, reviewed commit
+  `7c2d4a0bd498c8d3d18a4dd90e9e842b02afd517`, CityLearn 3.8.1. The matrix legs
+  are copied unchanged from the 382 bundle; the M2b leg is the 381 legacy
+  hostile-proposer leg on the pre-repair time base (disclosed in the paper);
+  the M2a leg is the P2 lightning re-run on the repaired basis
+  (`nvidia/nemotron-3.5-lightning-30b-a3b`).
+- **Staging:** the assets are staged locally under
+  `/home/user/OpenBot/Shared/release_staging/paper-artifacts-383/` by
+  `scripts/package_release_383.py`; the Project Manager creates the release
+  and uploads them.
+
+Rebuild and verify the asset set with:
+
+```bash
+python scripts/package_release_383.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_383 \
+  --staging /home/user/OpenBot/Shared/release_staging/paper-artifacts-383 \
+  --gate-evidence /home/user/OpenBot/Shared/paper_artifacts_382_gate_evidence \
+  --quarantine-381 /home/user/OpenBot/Shared/paper_artifacts_381/m2a_contaminated_429 \
+  --m2b-381 /home/user/OpenBot/Shared/paper_artifacts_381/m2b \
+  --release-aggregate-382 /home/user/OpenBot/Shared/paper_artifacts_382/release_aggregate \
+  --rl-policies-382 /home/user/OpenBot/Shared/paper_artifacts_382/rl_policies_382 \
+  --rl-training-logs-381 /home/user/OpenBot/Shared/paper_artifacts_381/rl_policies_381 \
+  --keep-existing   # reuse already-staged zips: rebuilding changes their sha256
+```
+
+The script verifies every shipped file against the bundle's own `DIGESTS.json`
+(3,315 digest entries at the time of packaging, 0 mismatches) and against the
+`BUNDLE_MANIFEST.json` structure (753 matrix run directories, 180 M2a cells,
+60 M2b + 15 reference cells), writes the per-file `SHA256SUMS` and `INDEX.json`
+inside the main archive, and reports the 381-M2b provenance comparison. To
+verify an uploaded asset set:
+
+```bash
+sha256sum -c SHA256SUMS.txt                      # the assets
+unzip -p paper-artifacts-383.zip SHA256SUMS > b   # the bundle's own checksums
+unzip -o -q paper-artifacts-383.zip -d bundle_check
+(cd bundle_check && sha256sum -c SHA256SUMS)      # every shipped file
+```

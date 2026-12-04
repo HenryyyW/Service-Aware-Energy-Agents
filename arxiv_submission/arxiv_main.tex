@@ -1184,35 +1184,40 @@ is median 430.78 [373.54, 464.86] USD, $n{=}10$),
 which we state explicitly rather than present as environment
 variance.
 
-\textbf{Artifacts.} The CityLearn v3.8.1 legs of record live under
-\texttt{Shared/}\allowbreak\texttt{paper\_artifacts\_383/}: the three
-per-regime legs \texttt{pool\_tou}, \texttt{lmp} and \texttt{p2p} (250
-cells each, copied unchanged from the 382 bundle), the three
-\texttt{*\_d\_rerun} audit subsets, the
-\texttt{release\_aggregate/} completion record and the
-\texttt{rl\_policies\_382/} policy set (byte-identical to the 381 policies;
-the RL policy is already trained on the 1-hour observation clock). The M2a
-screen leg is the lightning re-run inside the same bundle, with its
-attempt-level manifest and the hosted-call transport log shipped beside it;
-the M2b leg is copied unchanged from the 381-era bundle
-(\texttt{Shared/}\allowbreak\texttt{paper\_artifacts\_381/}) and stays on the
-pre-repair time base. The legacy 3.0.2 bundle remains at
-\texttt{Shared/}\allowbreak\texttt{paper\_artifacts/}. Raw run directories ship as checksummed
-release artifacts with INDEX.json and SHA256SUMS; the M2b per-cell list,
-the reference cells and the Table 7 audit trail are version-controlled
-next to this paper's sources under \texttt{docs/} (the retired v3.0.2
-provenance is retained as the \texttt{*\_legacy\_3.0.2} files under
-\texttt{docs/}), and the LLM-screen analysis reports
-(\texttt{docs/screen\_analysis\_383/}) are archived in the repository as
-well; the Scenario-C grid-exchange numbers
-quoted in Section~4 are re-derived from the 3.8.1 bundle by
-\texttt{docs/scenario\_c\_grid\_exchange.py}, which reports both accounting
-bases per controller and per leg rather than carrying hand-entered ranges;
-scenario configs, the benchmark matrix definition and the analysis scripts
-are version-controlled alongside this paper's sources. Install and run
-instructions are maintained in the repository's \texttt{README} and
-\texttt{experiments/}\allowbreak\texttt{BENCHMARK\_MATRIX.md}.
-
+\begin{sloppypar}
+\textbf{Artifacts.} The CityLearn 3.8.1 legs of record are published as the
+GitHub release \texttt{paper-}\allowbreak\texttt{artifacts-383}
+(\texttt{https://github.com/}\allowbreak\texttt{HenryyyW/}\allowbreak\texttt{Service-Aware-Energy-Agents/}\allowbreak\texttt{releases/}\allowbreak\texttt{tag/paper-artifacts-383}),
+as the asset \texttt{paper-}\allowbreak\texttt{artifacts-383.zip} with
+\texttt{INDEX.json} and \texttt{SHA256SUMS.txt} beside it. The bundle carries
+the three per-regime legs \texttt{pool\_tou}, \texttt{lmp} and \texttt{p2p}
+(250 cells each, copied unchanged from the 382 bundle), the three
+\texttt{*\_d\_rerun} audit subsets, the M2a screen leg (the lightning re-run on
+the repaired basis, with \texttt{screen\_manifest.jsonl}, \texttt{transport/}
+and \texttt{probe/}) and the M2b hostile-proposer leg (\texttt{m2b/}, 60 cells,
+with its 15 reference cells under \texttt{m2b/reference\_basis/}). Beside it
+ship the release-gate reports
+(\texttt{paper-artifacts-383-gate-evidence-382.zip}), the 381-era
+provider-failure quarantine evidence that motivated the transport
+(\texttt{paper-artifacts-381-m2a-contaminated-429.zip}; the same cells are also
+inside the bundle as \texttt{m2a\_contaminated/}), the M2b leg's machine-local
+original (\texttt{paper-artifacts-381-m2b.zip}, byte-identical to the released
+leg in every file both carry), the 382 completion record
+(\texttt{paper-artifacts-383-release-aggregate-382.zip}) and the RL policy set
+(\texttt{paper-artifacts-383-rl-policies-382.zip}: the ten
+\texttt{rl\_policies\_382/} policies, byte-identical to the 381 policies and
+with the ten 381 training logs beside them, already trained on the 1-hour
+observation clock). The M2b leg is the 381-era legacy leg on the pre-repair
+time base (Section~\ref{sec:limitations}), and the legacy 3.0.2 bundle remains
+at \texttt{Shared/}\allowbreak\texttt{paper\_artifacts/}. The M2b per-cell list,
+the reference cells, the Table 7 audit trail and the LLM-screen analysis
+reports are version-controlled under \texttt{docs/}; the Scenario-C
+grid-exchange numbers quoted in Section~4 are re-derived from the 3.8.1 bundle
+by \texttt{docs/scenario\_c\_grid\_exchange.py} over both accounting bases
+rather than hand-entered; scenario configs, the matrix definition and the
+analysis scripts are version-controlled in the repository, with install and run
+instructions in its \texttt{README}.
+\end{sloppypar}
 \section{Discussion and Limitations}
 \label{sec:discussion}
 
