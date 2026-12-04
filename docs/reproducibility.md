@@ -131,6 +131,13 @@ release rather than as a machine-local directory:
     file-level comparison run at packaging time found the two layouts
     byte-identical in every file both carry (the 381 layout stores trajectories
     uncompressed where the released leg ships `trajectories.jsonl.gz`).
+  - `paper-artifacts-383-release-aggregate-382.zip` — the 382 release
+    completion record (`release_aggregate/`: `merge_status.json`,
+    `merge_summary.json`).
+  - `paper-artifacts-383-rl-policies-382.zip` — the ten 3.8.1-trained RL policy
+    files (`rl_policies_382/`, byte-identical to the 381 policies) plus the ten
+    381 training logs (`training_logs_381/train_base_*.log`,
+    `train_lmp_*.log`), which are the policies' training provenance.
   - `INDEX.json` and `SHA256SUMS.txt` — the asset index and the SHA-256 of
     every asset above.
 - **Provenance:** bundle manifest built 2026-12-04T02:01:49Z, reviewed commit
@@ -152,7 +159,11 @@ python scripts/package_release_383.py \
   --staging /home/user/OpenBot/Shared/release_staging/paper-artifacts-383 \
   --gate-evidence /home/user/OpenBot/Shared/paper_artifacts_382_gate_evidence \
   --quarantine-381 /home/user/OpenBot/Shared/paper_artifacts_381/m2a_contaminated_429 \
-  --m2b-381 /home/user/OpenBot/Shared/paper_artifacts_381/m2b
+  --m2b-381 /home/user/OpenBot/Shared/paper_artifacts_381/m2b \
+  --release-aggregate-382 /home/user/OpenBot/Shared/paper_artifacts_382/release_aggregate \
+  --rl-policies-382 /home/user/OpenBot/Shared/paper_artifacts_382/rl_policies_382 \
+  --rl-training-logs-381 /home/user/OpenBot/Shared/paper_artifacts_381/rl_policies_381 \
+  --keep-existing   # reuse already-staged zips: rebuilding changes their sha256
 ```
 
 The script verifies every shipped file against the bundle's own `DIGESTS.json`

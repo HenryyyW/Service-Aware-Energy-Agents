@@ -28,6 +28,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -176,9 +177,19 @@ def _zip_group(bundle: Path, staging: Path, name: str, files: List[Path],
     return target
 
 
-def build_asset(bundle: Path, staging: Path, name: str, limit_gib: float = 1.9) -> dict:
-    """Zip the whole bundle; split by top-level group if it would exceed the limit."""
+def build_asset(bundle: Path, staging: Path, name: str, limit_gib: float = 1.9,
+                keep_existing: bool = False) -> dict:
+    """Zip the whole bundle; split by top-level group if it would exceed the limit.
+
+    With ``keep_existing`` an already-staged zip is reused: a zip embeds
+    timestamps, so rebuilding changes its sha256, which would invalidate an
+    asset that is already being uploaded.
+    """
     staging.mkdir(parents=True, exist_ok=True)
+    existing = staging / f"{name}.zip"
+    if keep_existing and existing.is_file():
+        return {"files": None, "bytes_uncompressed": None, "reused": True,
+                "assets": [existing.name], "asset_sizes": {existing.name: existing.stat().st_size}}
     limit = limit_gib * 1024 ** 3
     files = iter_bundle_files(bundle)
     digests_by_path = {str(p): sha256_stream(p, decompress_gz=p.name.endswith(".gz"))
@@ -215,8 +226,18 @@ def build_asset(bundle: Path, staging: Path, name: str, limit_gib: float = 1.9) 
             "assets": sorted(assets), "asset_sizes": assets, "split": True}
 
 
-def build_simple_asset(source: Path, staging: Path, name: str, arc_root: Optional[str] = None) -> dict:
+def build_simple_asset(source: Path, staging: Path, name: str, arc_root: Optional[str] = None,
+                       extra: Optional[List[Tuple[Path, str]]] = None,
+                       keep_existing: bool = False) -> dict:
+    """Zip one source directory (plus optional extra files under a prefix).
+
+    ``extra`` entries are (directory, arcname prefix) pairs so an asset can fold
+    in a second directory - e.g. the 381 training logs beside the 382 policies.
+    """
     target = staging / f"{name}.zip"
+    if keep_existing and target.is_file():
+        return {"source": str(source), "files": None, "reused": True,
+                "asset": target.name, "bytes": target.stat().st_size}
     target.parent.mkdir(parents=True, exist_ok=True)
     checksums = []
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -224,9 +245,23 @@ def build_simple_asset(source: Path, staging: Path, name: str, arc_root: Optiona
             arc = (f"{arc_root}/" if arc_root else "") + str(path.relative_to(source))
             archive.write(path, arc)
             checksums.append((arc, sha256_file(path)))
+        for directory, prefix in (extra or []):
+            # only the training logs are folded in; the policies themselves are
+            # already carried by the 382 set, so duplicating them would add
+            # nothing but bytes.
+            logs = sorted(p for p in iter_bundle_files(directory)
+                          if re.match(r"train_.*\.log$", p.name))
+            for path in logs:
+                arc = f"{prefix}/{path.relative_to(directory)}"
+                archive.write(path, arc)
+                checksums.append((arc, sha256_file(path)))
+            if not logs:
+                raise SystemExit(f"no train_*.log files under {directory}")
         archive.writestr("SHA256SUMS", "".join(f"{h}  {a}\n" for a, h in sorted(checksums)))
         archive.writestr("INDEX.json", json.dumps(
-            {"created_by": "scripts/package_release_383.py", "source": str(source),
+            {"created_by": "scripts/package_release_383.py",
+             "source": str(source),
+             "extra": [f"{prefix}/ <- {d}" for d, prefix in (extra or [])],
              "files": len(checksums)}, indent=2))
     return {"source": str(source), "files": len(checksums),
             "asset": target.name, "bytes": target.stat().st_size}
@@ -366,6 +401,15 @@ def write_readme(staging: Path, index: dict, summary: dict) -> None:
         "provenance note below) |",
         "| `INDEX.json` / `SHA256SUMS.txt` | — | the asset index and the SHA-256 of every "
         "asset above |",
+        "| `paper-artifacts-383-release-aggregate-382.zip` | "
+        f"{human(next((a['bytes'] for a in index['assets'] if 'release-aggregate' in a['name']), 0))} "
+        "| the 382 release-completion record (`release_aggregate/`: `merge_status.json`, "
+        "`merge_summary.json`) the paper cites for its gate evidence |",
+        "| `paper-artifacts-383-rl-policies-382.zip` | "
+        f"{human(next((a['bytes'] for a in index['assets'] if 'rl-policies' in a['name']), 0))} "
+        "| the ten 3.8.1-trained RL policy files (`rl_policies_382/`, with `PROVENANCE.md`), "
+        "byte-identical to the 381 policies, plus the ten 381 training logs "
+        "(`training_logs_381/train_base_*.log`, `train_lmp_*.log`) that produced them |",
         "",
         "The main archive is a single zip: the bundle is 1.9 GiB uncompressed and 13,568 "
         "files, and the compressed archive is well under GitHub's 2 GiB per-asset limit, so "
@@ -429,6 +473,16 @@ def main() -> int:
     ap.add_argument("--quarantine-381", type=Path, default=None)
     ap.add_argument("--m2b-381", type=Path, default=None,
                     help="the 381 bundle's m2b directory, compared against the released leg")
+    ap.add_argument("--release-aggregate-382", type=Path, default=None,
+                    help="the 382 bundle's release_aggregate/ directory")
+    ap.add_argument("--rl-policies-382", type=Path, default=None,
+                    help="the 382 bundle's rl_policies_382/ directory")
+    ap.add_argument("--rl-training-logs-381", type=Path, default=None,
+                    help="the 381 bundle's rl_policies_381/ directory; only the train_*.log "
+                         "training logs are folded into the RL-policies asset")
+    ap.add_argument("--keep-existing", action="store_true",
+                    help="reuse an already-staged asset zip instead of rebuilding it (a zip's "
+                         "sha256 changes on every rebuild because it embeds timestamps)")
     args = ap.parse_args()
 
     bundle = args.bundle.resolve()
@@ -448,17 +502,32 @@ def main() -> int:
           f"{len(structure_check['contract_violations'])} contract violations")
 
     print(f"[package] zipping the bundle …")
-    main_asset = build_asset(bundle, staging, "paper-artifacts-383")
+    main_asset = build_asset(bundle, staging, "paper-artifacts-383",
+                             keep_existing=args.keep_existing)
     assets = [main_asset]
     if args.gate_evidence and args.gate_evidence.is_dir():
         assets.append(build_simple_asset(args.gate_evidence, staging,
-                                         "paper-artifacts-383-gate-evidence-382"))
+                                         "paper-artifacts-383-gate-evidence-382",
+                                         keep_existing=args.keep_existing))
     if args.quarantine_381 and args.quarantine_381.is_dir():
         assets.append(build_simple_asset(args.quarantine_381, staging,
-                                         "paper-artifacts-381-m2a-contaminated-429"))
+                                         "paper-artifacts-381-m2a-contaminated-429",
+                                         keep_existing=args.keep_existing))
     if args.m2b_381 and args.m2b_381.is_dir():
         assets.append(build_simple_asset(args.m2b_381, staging, "paper-artifacts-381-m2b",
-                                         arc_root="m2b"))
+                                         arc_root="m2b", keep_existing=args.keep_existing))
+    if args.release_aggregate_382 and args.release_aggregate_382.is_dir():
+        assets.append(build_simple_asset(args.release_aggregate_382, staging,
+                                         "paper-artifacts-383-release-aggregate-382"))
+    if args.rl_policies_382 and args.rl_policies_382.is_dir():
+        # The 382 policy set plus the 381 training logs that produced the
+        # policies (the paper records the policies as byte-identical to 381).
+        extra = []
+        if args.rl_training_logs_381 and args.rl_training_logs_381.is_dir():
+            extra = [(args.rl_training_logs_381, "training_logs_381")]
+        assets.append(build_simple_asset(args.rl_policies_382, staging,
+                                         "paper-artifacts-383-rl-policies-382",
+                                         extra=extra))
     legacy_check = (verify_legacy_m2b(bundle, args.m2b_381)
                     if args.m2b_381 and args.m2b_381.is_dir() else None)
     if legacy_check:

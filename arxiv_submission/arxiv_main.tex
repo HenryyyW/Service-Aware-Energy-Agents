@@ -1189,36 +1189,34 @@ variance.
 GitHub release \texttt{paper-}\allowbreak\texttt{artifacts-383}
 (\texttt{https://github.com/}\allowbreak\texttt{HenryyyW/}\allowbreak\texttt{Service-Aware-Energy-Agents/}\allowbreak\texttt{releases/}\allowbreak\texttt{tag/paper-artifacts-383}),
 as the asset \texttt{paper-}\allowbreak\texttt{artifacts-383.zip} with
-\texttt{INDEX.json} and \texttt{SHA256SUMS.txt} beside it, every file inside it
-checksummed against the bundle's \texttt{DIGESTS.json}. The bundle carries the
-three per-regime legs \texttt{pool\_tou}, \texttt{lmp} and \texttt{p2p} (250
-cells each, copied unchanged from the 382 bundle), the three
+\texttt{INDEX.json} and \texttt{SHA256SUMS.txt} beside it. The bundle carries
+the three per-regime legs \texttt{pool\_tou}, \texttt{lmp} and \texttt{p2p}
+(250 cells each, copied unchanged from the 382 bundle), the three
 \texttt{*\_d\_rerun} audit subsets, the M2a screen leg (the lightning re-run on
 the repaired basis, with \texttt{screen\_manifest.jsonl}, \texttt{transport/}
-and \texttt{probe/} beside it) and the M2b hostile-proposer leg
-(\texttt{m2b/}, 60 cells, with its 15 reference cells under
-\texttt{m2b/reference\_basis/}). Beside the bundle ship
-\texttt{paper-}\allowbreak\texttt{artifacts-383-}\allowbreak\texttt{gate-}\allowbreak\texttt{evidence-382.zip}
-(the release-gate reports cited for the determinism evidence) and
-\texttt{paper-}\allowbreak\texttt{artifacts-381-}\allowbreak\texttt{m2a-}\allowbreak\texttt{contaminated-429.zip}
-(the 381-era provider-failure quarantine evidence that motivated the transport;
-the same cells also ship inside the bundle as \texttt{m2a\_contaminated/}). The
-M2b leg is copied unchanged from the 381-era bundle and stays on the
-pre-repair time base (Section~\ref{sec:limitations}); its machine-local
-original ships as \texttt{paper-}\allowbreak\texttt{artifacts-381-m2b.zip} and
-was byte-identical to the released leg in every file both carry. The 382 bundle
-keeps the \texttt{release\_aggregate/} completion record and the
-\texttt{rl\_policies\_382/} policy set (byte-identical to the 381 policies; the
-RL policy is already trained on the 1-hour observation clock), and the legacy
-3.0.2 bundle remains at \texttt{Shared/}\allowbreak\texttt{paper\_artifacts/}.
-The M2b per-cell list, the reference cells, the Table 7 audit trail and the
-LLM-screen analysis reports (\texttt{docs/}, \texttt{docs/screen\_analysis\_383/})
-are version-controlled next to this paper's sources; the Scenario-C
+and \texttt{probe/}) and the M2b hostile-proposer leg (\texttt{m2b/}, 60 cells,
+with its 15 reference cells under \texttt{m2b/reference\_basis/}). Beside it
+ship the release-gate reports
+(\texttt{paper-artifacts-383-gate-evidence-382.zip}), the 381-era
+provider-failure quarantine evidence that motivated the transport
+(\texttt{paper-artifacts-381-m2a-contaminated-429.zip}; the same cells are also
+inside the bundle as \texttt{m2a\_contaminated/}), the M2b leg's machine-local
+original (\texttt{paper-artifacts-381-m2b.zip}, byte-identical to the released
+leg in every file both carry), the 382 completion record
+(\texttt{paper-artifacts-383-release-aggregate-382.zip}) and the RL policy set
+(\texttt{paper-artifacts-383-rl-policies-382.zip}: the ten
+\texttt{rl\_policies\_382/} policies, byte-identical to the 381 policies and
+with the ten 381 training logs beside them, already trained on the 1-hour
+observation clock). The M2b leg is the 381-era legacy leg on the pre-repair
+time base (Section~\ref{sec:limitations}), and the legacy 3.0.2 bundle remains
+at \texttt{Shared/}\allowbreak\texttt{paper\_artifacts/}. The M2b per-cell list,
+the reference cells, the Table 7 audit trail and the LLM-screen analysis
+reports are version-controlled under \texttt{docs/}; the Scenario-C
 grid-exchange numbers quoted in Section~4 are re-derived from the 3.8.1 bundle
 by \texttt{docs/scenario\_c\_grid\_exchange.py} over both accounting bases
-rather than hand-entered. Scenario configs, the benchmark matrix definition and
-the analysis scripts are version-controlled in the repository, with install and
-run instructions in its \texttt{README}.
+rather than hand-entered; scenario configs, the matrix definition and the
+analysis scripts are version-controlled in the repository, with install and run
+instructions in its \texttt{README}.
 \end{sloppypar}
 \section{Discussion and Limitations}
 \label{sec:discussion}
