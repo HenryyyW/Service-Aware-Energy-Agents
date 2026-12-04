@@ -23,6 +23,13 @@ Every replacement asserts that its anchor occurs **exactly once** in the tex.
 A drifted anchor therefore fails loudly instead of silently leaving the paper
 half-rewritten.
 
+The rewrite is **idempotent**: the pipeline restores the committed tex before
+it rewrites it, so a second run of the pipeline over an already-rewritten
+paper must not fail.  A replacement whose old anchor is gone because the
+rewrite is already committed is therefore skipped when its new text is
+present, and upgraded in place when the tex still carries a *prior* wording of
+the same passage (``PRIOR_NEW`` below).  Anything else still fails loudly.
+
 Usage:
     apply_paper_383_edits.py --bundle <bundle> --numbers <json> [--check]
 
@@ -117,9 +124,16 @@ class Values:
 # ---------------------------------------------------------------------------
 # the replacements
 # ---------------------------------------------------------------------------
-# Each entry: (name, old text, new text template).  The old text is an exact
-# substring of the pre-rewrite tex; the new text may carry {{...}}
-# placeholders and is filled from the regenerated values.
+# Each entry: (name, old text, new text template[, prior new text]).
+# The old text is an exact substring of the pre-rewrite tex; the new text may
+# carry {{...}} placeholders and is filled from the regenerated values.
+#
+# The rewrite is idempotent: when the old text is gone because the rewrite is
+# already committed, the entry is skipped if the new text is present, and a
+# prior version of the new text (the optional fourth element) is upgraded to
+# the current wording when that is what the committed tex still carries.  A
+# drifted tex therefore fails loudly instead of silently staying half
+# rewritten.
 
 REPLACEMENTS: List[Tuple[str, str, str]] = [
     # ---- abstract: the screen's outcome clause (A1/A3 + r3 transport) -----
@@ -133,6 +147,10 @@ attempts), and a 60-cell hostile-proposer study""",
 on a second hosted model""",
     ),
     # ---- abstract: the safety-metrics null clause (A1, D2/D6 numbers) ----
+    # The screen is also a *service* null on the 383 leg (the hosted arms meet
+    # no EV departure requirement in any base cell), so the abstract states
+    # both nulls; the reference's EV completion is quoted from the same
+    # regenerated quantity the M2a section uses.
     (
         "abstract.safety-null",
         """real-LLM dispatch screen is a safety-metrics null (unrepaired violations
@@ -140,7 +158,9 @@ in 1 of 49 unverified runs, 0 of 50 verified runs; repair iterations zero
 in both arms; gate: 10 pp), and the hostile-proposer study shows the""",
         """real-LLM dispatch screen is a safety-metrics null (unrepaired violations
 in [@m2a.gate:nonzero_unverified] of [@m2a.gate:of_unverified] unverified runs, [@m2a.gate:nonzero_verified] of [@m2a.gate:of_verified] verified runs; repair iterations zero
-in both arms; gate: 10 pp), and the hostile-proposer study shows the""",
+in both arms; gate: 10 pp) and an EV-service null (the hosted arms meet no EV
+departure requirement in any of the [@m2a.ev_service:arm_cells] base cells, against
+$[@m2a.reference_ev:max]$ met in [@m2a.reference_ev:cells_at_max] of the [@m2a.reference_ev:n] reference cells), and the hostile-proposer study shows the""",
     ),
     # ---- method: the M2a screen description (B1/B2/B3) ---------------------
     (
@@ -358,7 +378,7 @@ contribute no number.""",
 no EV charging (EV completion 0.000 in all 50 reference cells) because no EV
 departure falls inside the window --- the reference's zero EV service is a
 window limitation, not proposer quality.""",
-        """The 24-step window is short, and the EV service inside it is not: the
+        """The 24-step window is short, and the EV service inside it is not empty: the
 \\agent{multi\\_agent} reference cells complete $[@m2a.reference_ev:max]$ of the EV departure
 requirements in [@m2a.reference_ev:cells_at_max] of the [@m2a.reference_ev:n] reference cells
 (and $[@m2a.reference_ev:zero_value]$ in the other [@m2a.reference_ev:cells_at_zero]), while the hosted-proposer arms
@@ -629,6 +649,34 @@ different, \\texttt{[@m2a.model_identity:model]}).""",
 ]
 
 
+# ---------------------------------------------------------------------------
+# prior wordings of a replacement's new text
+# ---------------------------------------------------------------------------
+# The pipeline restores the committed tex before it rewrites it, so a rerun
+# over an already-rewritten paper finds the old anchors gone.  For a passage
+# whose wording was changed after the rewrite was committed, the prior wording
+# is listed here: the rerun then *upgrades* the passage in place instead of
+# failing, and the passage's numbers still come from the regenerated
+# quantities.  A passage that is neither present in its current wording nor
+# in its prior wording fails loudly.
+
+PRIOR_NEW: Dict[str, str] = {
+    "abstract.safety-null": """real-LLM dispatch screen is a safety-metrics null (unrepaired violations
+in [@m2a.gate:nonzero_unverified] of [@m2a.gate:of_unverified] unverified runs, [@m2a.gate:nonzero_verified] of [@m2a.gate:of_verified] verified runs; repair iterations zero
+in both arms; gate: 10 pp), and the hostile-proposer study shows the""",
+    "m2a.ev-service": """The 24-step window is short, and the EV service inside it is not: the
+\\agent{multi\\_agent} reference cells complete $[@m2a.reference_ev:max]$ of the EV departure
+requirements in [@m2a.reference_ev:cells_at_max] of the [@m2a.reference_ev:n] reference cells
+(and $[@m2a.reference_ev:zero_value]$ in the other [@m2a.reference_ev:cells_at_zero]), while the hosted-proposer arms
+complete $[@m2a.ev_service:arm_max]$ in all [@m2a.ev_service:arm_cells] base cells --- the proposer emits a
+nonzero EV charge in only [@m2a.ev_proposal:arm_share] of the EV action rows it
+produces, against [@m2a.ev_proposal:ref_share] for the deterministic reference.
+The screen is a service null as well as a safety null, so the arms' lower
+bills are partly a service difference rather than a dispatch-efficiency
+result.""",
+}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--bundle", required=True,
@@ -647,8 +695,10 @@ def main() -> int:
 
     failures: List[str] = []
     applied = 0
+    already = 0
     for name, old, new_template in REPLACEMENTS:
         new = values.fill(new_template)
+        prior = values.fill(PRIOR_NEW[name]) if name in PRIOR_NEW else None
         if "MISSING" in new:
             failures.append(f"{name}: a value is missing ({new})")
             continue
@@ -657,17 +707,34 @@ def main() -> int:
             # The rewritten text is fully specified, so its presence is the
             # check.  (When the regenerated values coincide with the old
             # ones the replacement is a no-op and the old anchor legitimately
-            # survives -- that is still a correct paper.)
-            if new in tex:
+            # survives -- that is still a correct paper.)  A prior wording is
+            # accepted too: the passage is present, only its wording predates
+            # the current one.
+            if new in tex or (prior and prior in tex):
                 applied += 1
             else:
                 failures.append(f"{name}: the rewritten text is not in the tex")
             continue
-        if count != 1:
+        if count == 1:
+            tex = tex.replace(old, new)
+            applied += 1
+            continue
+        if count > 1:
             failures.append(f"{name}: anchor occurs {count} times (expected 1)")
             continue
-        tex = tex.replace(old, new)
-        applied += 1
+        # The old anchor is gone: the rewrite is already committed (the
+        # pipeline rerun case) or the tex drifted.  The rewritten passage is
+        # then either already present (nothing to do) or present in a prior
+        # wording (upgrade it in place).
+        if new in tex:
+            already += 1
+            continue
+        if prior and prior in tex:
+            tex = tex.replace(prior, new)
+            applied += 1
+            continue
+        failures.append(f"{name}: anchor occurs 0 times and neither the rewritten "
+                        f"text nor a prior wording of it is in the tex")
 
     if values.missing:
         failures.append(f"missing values: {sorted(set(values.missing))}")
@@ -680,7 +747,8 @@ def main() -> int:
 
     if not args.check:
         tex_path.write_text(tex, encoding="utf-8")
-        print(f"applied {applied} replacements to {tex_path}")
+        print(f"applied {applied} replacements to {tex_path}"
+              + (f" ({already} already present)" if already else ""))
     else:
         print(f"check OK: {applied} replacements are present")
     return 0
