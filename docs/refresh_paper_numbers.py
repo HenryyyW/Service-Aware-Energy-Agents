@@ -371,6 +371,27 @@ class Bundle:
                         json.loads((d / "result.json").read_text())))
         return out
 
+    def m2b_reference_cells(self) -> List[Tuple[Path, dict, dict]]:
+        """The M2b leg's deterministic reference cells, as shipped in the bundle.
+
+        The M2b leg runs on the 381 (pre-repair) time base, so its reference
+        has to be the 381 multi_agent cells: the 383 lightning M2a leg's own
+        reference cells are on the repaired 60-minute effective basis, and using
+        them for the M2b study would compare bills across time bases.  The 383
+        bundle therefore ships the 15 reference cells the M2b study cites under
+        ``m2b/reference_basis/`` (with their provenance in PROVENANCE.json).
+        """
+        base = self.root / "m2b" / "reference_basis"
+        if not base.is_dir():
+            return []
+        out = []
+        for d in sorted(p for p in base.glob("*/*") if p.is_dir()):
+            if not (d / "manifest.json").is_file() or not (d / "result.json").is_file():
+                continue
+            out.append((d, json.loads((d / "manifest.json").read_text()),
+                        json.loads((d / "result.json").read_text())))
+        return out
+
     def ablation_wall(self) -> List[float]:
         vals = []
         for _, _, result in self.screen_cells("ablation", ""):
@@ -1146,7 +1167,7 @@ def build_quantities(b: Bundle) -> List[Q]:
             if agent.get("llm_contaminated"):
                 continue
             kpi = json.loads((cdir / "kpis.json").read_text())
-            arms[arm].append({"name": name, "agent": agent, "result": res, "kpis": kpi})
+            arms[arm].append({"name": name, "dir": cdir, "agent": agent, "result": res, "kpis": kpi})
     refs = {}
     for cdir, man, res in b.screen_cells("m2a", "*_multi_agent_*"):
         name = cdir.name
@@ -1476,6 +1497,30 @@ def build_quantities(b: Bundle) -> List[Q]:
                 [], None, source="m2a base/repeat cell pairs")
 
         # ---- M2b hostile-proposer study ------------------------------------
+        # The M2b leg is on the 381 (pre-repair) time base, so its reference is
+        # the 381 multi_agent cells -- NOT the 383 lightning M2a leg's reference
+        # cells, which are on the repaired 60-minute effective basis.  The
+        # bundle ships them under m2b/reference_basis/; a bundle that does not
+        # (the 381 bundle itself) falls back to its own m2a leg, which is the
+        # same basis there.
+        refs_m2b = {}
+        ref_basis_source = "bundle m2b/reference_basis/ (381 basis, pre-repair)"
+        for cdir, man, res in b.m2b_reference_cells():
+            m = re.match(r"^scenario_([a-e])_multi_agent_(\d+)$", cdir.name)
+            if not m:
+                continue
+            kpi = json.loads((cdir / "kpis.json").read_text())
+            refs_m2b[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
+        if not refs_m2b:
+            refs_m2b = refs
+            ref_basis_source = "bundle m2a/ reference cells (legacy bundle: same basis as its M2b leg)"
+        add("m2b.reference_basis", "REGEN",
+            {"source": ref_basis_source, "cells": len(refs_m2b),
+             "effective_timestep_minutes": sorted({
+                 (json.loads((d / "manifest.json").read_text()).get("effective_timestep_minutes"))
+                 for d, _, _ in b.m2b_reference_cells()}) or ["unread"]},
+            [], None,
+            source="the bundle's M2b reference cells (the M2b study's own reference basis)")
         epochs = {"detection": {}, "recovery": {}}
         for epoch in epochs:
             for arm in ("llm_agent", "llm_agent_verified"):
@@ -1492,7 +1537,7 @@ def build_quantities(b: Bundle) -> List[Q]:
         det_u = epochs["detection"]["llm_agent"]
         rec_v = epochs["recovery"]["llm_agent_verified"]
         rec_u = epochs["recovery"]["llm_agent"]
-        ref15 = sorted(v["kpis"]["actual_total_bill"] for k, v in refs.items() if k[1] in (42, 123, 456))
+        ref15 = sorted(v["kpis"]["actual_total_bill"] for k, v in refs_m2b.items() if k[1] in (42, 123, 456))
         m2b_ready = bool(
             ref15
             and all(
@@ -1551,7 +1596,7 @@ def build_quantities(b: Bundle) -> List[Q]:
                 [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
                 line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
             per15 = {}
-            for (sc, seed), v in sorted(refs.items()):
+            for (sc, seed), v in sorted(refs_m2b.items()):
                 if seed in (42, 123, 456):
                     per15.setdefault(sc, []).append(v["kpis"]["actual_total_bill"])
             add("m2b.reference_cells", "REGEN",
@@ -1571,16 +1616,92 @@ def build_quantities(b: Bundle) -> List[Q]:
                 gap = float(case["unverified"]) - float(case["verified"])
                 add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
                     [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
-                     f"is {f(refs[('a', 42)]['kpis']['actual_total_bill'])} USD",
+                     f"is {f(refs_m2b[('a', 42)]['kpis']['actual_total_bill'])} USD",
                      f"to within {f(gap)} USD"],
                     line_re=r"unverified arm of",
                     source="m2b recovery scenario_a seed 42 cell + reference cell")
-        ev_ref = [v["result"].get("service", {}).get("ev_completion_rate") for v in refs.values()]
-        if all(x is not None for x in ev_ref):
-            add("m2a.reference_ev", "REGEN", {"max": f(max(ev_ref), 3), "n": len(ev_ref)},
-                [f"(EV completion {f(max(ev_ref), 3)} in all {len(ev_ref)} reference cells)"],
-                line_re=r"24-step window is short",
+        # ---- EV service in the screen ---------------------------------------
+        # The screen window (24 steps at the repaired 60-minute effective step)
+        # DOES contain EV departures, so EV completion is a live quantity in
+        # this leg -- and the hosted arms deliver none of it.  The claim is
+        # stated as a distribution, never as a maximum: "the maximum" would
+        # read as "every cell", which is the round-up/over-claim class of
+        # error the 382 review already caught once.
+        ev_arm = [r["result"].get("service", {}).get("ev_completion_rate")
+                  for r in unv + ver]
+        ev_ref = [v["result"].get("service", {}).get("ev_completion_rate")
+                  for v in refs.values()]
+        if ev_ref and all(x is not None for x in ev_ref):
+            ref_max = max(ev_ref)
+            ref_at_max = sum(1 for x in ev_ref if x == ref_max)
+            ref_zero = sum(1 for x in ev_ref if x == 0)
+            add("m2a.reference_ev", "REGEN",
+                {"max": f(ref_max, 3), "n": len(ev_ref),
+                 "cells_at_max": ref_at_max, "cells_at_zero": ref_zero,
+                 "zero_value": f(0, 3)},
+                [f"reference cells complete ${f(ref_max, 3)}$ of the EV departure "
+                 f"requirements in {ref_at_max} of the {len(ev_ref)} reference cells"],
+                line_re=r"nonzero EV charge in only",
                 source="m2a reference cells, service.ev_completion_rate")
+        if ev_arm and all(x is not None for x in ev_arm):
+            arm_max = max(ev_arm)
+            arm_nonzero = sum(1 for x in ev_arm if x)
+            add("m2a.ev_service", "REGEN",
+                {"arm_cells": len(ev_arm), "arm_max": f(arm_max, 3),
+                 "arm_nonzero": arm_nonzero,
+                 "ref_cells": len(ev_ref), "ref_max": f(ref_max, 3),
+                 "ref_at_max": ref_at_max},
+                [f"the hosted-proposer arms complete ${f(arm_max, 3)}$ in all "
+                 f"{len(ev_arm)} base cells"],
+                line_re=r"nonzero EV charge in only",
+                source="m2a base cells, service.ev_completion_rate (50 unverified + 50 verified)")
+
+            def ev_request_profile(cell_dir):
+                """(EV asset-steps, EV asset-steps with a nonzero charge request)."""
+                steps = nonzero = 0
+                for row in _load_trajectories(cell_dir):
+                    for act in row.get("requested_actions", []) or []:
+                        if "ev_" not in str(act.get("asset_id", "")):
+                            continue
+                        steps += 1
+                        if abs(float(act.get("value_kw") or 0.0)) > 1e-9:
+                            nonzero += 1
+                return steps, nonzero
+
+            arm_steps = arm_nz = 0
+            for r in unv + ver:
+                n_steps, n_nz = ev_request_profile(r["dir"])
+                arm_steps += n_steps
+                arm_nz += n_nz
+            ref_steps = ref_nz = 0
+            ref_cell_dirs = []
+            for cdir, _, _ in b.screen_cells("m2a", "*_multi_agent_*"):
+                if not re.match(r"^scenario_[a-e]_multi_agent_\d+$", cdir.name):
+                    continue
+                ref_cell_dirs.append(cdir)
+                n_steps, n_nz = ev_request_profile(cdir)
+                ref_steps += n_steps
+                ref_nz += n_nz
+            if arm_steps and ref_steps:
+                def pct(num, den):
+                    val = 100.0 * num / den
+                    text = f"{val:.1f}"
+                    if text.endswith(".0"):
+                        text = text[:-2]
+                    return text + "\\%"
+
+                arm_share = pct(arm_nz, arm_steps)
+                ref_share = pct(ref_nz, ref_steps)
+                add("m2a.ev_proposal", "REGEN",
+                    {"arm_cells": len(unv) + len(ver), "arm_ev_asset_steps": arm_steps,
+                     "arm_nonzero_requests": arm_nz, "arm_share": arm_share,
+                     "ref_cells": len(ref_cell_dirs), "ref_ev_asset_steps": ref_steps,
+                     "ref_nonzero_requests": ref_nz, "ref_share": ref_share},
+                    [f"emits a nonzero EV charge in only {arm_share} of the EV "
+                     f"action rows it produces, against {ref_share} for the "
+                     f"deterministic reference"],
+                    line_re=r"nonzero EV charge in only",
+                    source="m2a trajectories, requested_actions on EV assets (one action row per EV asset per simulated step)")
     else:
         add("screens_absent", "SKIP",
             {"note": "m2a/m2b cells not in this bundle"}, [], None,

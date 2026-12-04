@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -228,6 +229,102 @@ def matrix_basis(leg: str) -> dict:
     }
 
 
+def ev_service_facts(bundle_key: str) -> dict:
+    """The EV-service outcome of the M2a leg, derived from its own cells.
+
+    The 383 lightning leg runs on the repaired clock, so its 24-step window
+    spans 24 simulated hours and EV departures fall inside it.  This derives
+    what the hosted arms delivered against the deterministic reference cells:
+    the EV completion rate (the fraction of the EV departure requirements met),
+    the state of charge the EVs reached at departure, and how often each arm
+    asked for EV charging at all (from the requested actions in the cells'
+    own trajectories).  Nothing here is hand-typed.
+    """
+    bundle = bundle_for(bundle_key)
+    leg = bundle / "m2a"
+    if not leg.is_dir():
+        return {"available": False, "bundle": bundle_key}
+
+    def load(cell: Path):
+        rpath = cell / "result.json"
+        if not rpath.is_file():
+            return None
+        service = (json.loads(rpath.read_text(encoding="utf-8")) or {}).get("service") or {}
+        rows = 0
+        nonzero = 0
+        ev_rows = 0
+        tpath = cell / "trajectories.jsonl.gz"
+        if not tpath.is_file():
+            tpath = cell / "trajectories.jsonl"
+        if tpath.is_file():
+            opener = gzip.open(tpath, "rt", encoding="utf-8") if tpath.suffix == ".gz" else open(tpath, encoding="utf-8")
+            with opener as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    rows += 1
+                    for act in (json.loads(line).get("requested_actions") or []):
+                        if "ev_" in str(act.get("asset_id", "")):
+                            ev_rows += 1
+                            if abs(float(act.get("value_kw") or 0)) > 1e-9:
+                                nonzero += 1
+        return {
+            "cell": cell.name,
+            "ev_completion_rate": service.get("ev_completion_rate"),
+            "ev_avg_soc_at_departure": service.get("ev_avg_soc_at_departure"),
+            "ev_action_rows": ev_rows,
+            "ev_nonzero_requests": nonzero,
+        }
+
+    arms, refs = [], []
+    for cell in sorted(p for p in leg.glob("*/*") if p.is_dir()):
+        name = cell.name
+        if "_r2" in name:
+            continue
+        if re.match(r"^scenario_[a-e]_multi_agent_\d+$", name):
+            row = load(cell)
+            if row:
+                refs.append(row)
+        elif re.match(r"^scenario_[a-e]_llm_agent(_verified)?_\d+$", name):
+            row = load(cell)
+            if row:
+                arms.append(row)
+
+    def summarise(rows):
+        if not rows:
+            return {"cells": 0}
+        completion = [r["ev_completion_rate"] for r in rows if r["ev_completion_rate"] is not None]
+        soc = [r["ev_avg_soc_at_departure"] for r in rows if r["ev_avg_soc_at_departure"] is not None]
+        return {
+            "cells": len(rows),
+            "ev_completion_rate_values": dict(Counter(completion)),
+            "cells_with_any_ev_service": sum(1 for x in completion if x),
+            "ev_avg_soc_at_departure": {
+                "min": min(soc) if soc else None,
+                "max": max(soc) if soc else None,
+            },
+            "ev_nonzero_requests_total": sum(r["ev_nonzero_requests"] for r in rows),
+            "ev_action_rows_total": sum(r["ev_action_rows"] for r in rows),
+            "ev_nonzero_request_share": (
+                f"{100.0 * sum(r['ev_nonzero_requests'] for r in rows) / sum(r['ev_action_rows'] for r in rows):.1f}%"
+                if sum(r["ev_action_rows"] for r in rows) else None
+            ),
+        }
+
+    return {
+        "available": True,
+        "bundle": bundle_key,
+        "note": (
+            "The EV service of the M2a leg, read from each cell's own "
+            "result.json (service.ev_completion_rate is the fraction of the EV "
+            "departure requirements met) and from the requested actions in its "
+            "trajectory (how often the arm asked for EV charging at all)."
+        ),
+        "hosted_arms": summarise(arms),
+        "deterministic_reference": summarise(refs),
+    }
+
+
 def latex_fragment(facts: dict) -> str:
     """LaTeX-ready sentence fragment, assembled from the derived facts."""
     m2a = facts["screen_legs"]["m2a"]
@@ -298,6 +395,7 @@ def main() -> int:
             leg: scan(leg, sources[leg]) for leg in SCREEN_LEGS
         },
         "matrix_legs_382": {leg: matrix_basis(leg) for leg in ("pool_tou", "lmp", "p2p")},
+        "ev_service_m2a": ev_service_facts(sources.get("m2a", "381")),
     }
 
     for out in outs:

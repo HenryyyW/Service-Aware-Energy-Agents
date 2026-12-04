@@ -351,6 +351,88 @@ produced a clean attempt; every published cell has zero fallback steps and
 zero parse failures, and the quarantined attempts are shipped as evidence and
 contribute no number.""",
     ),
+    # ---- M2a: the EV-service null (the 383 leg changed this) ---------------
+    (
+        "m2a.ev-service",
+        """The 24-step window is short: the \\agent{multi\\_agent} reference cells complete
+no EV charging (EV completion 0.000 in all 50 reference cells) because no EV
+departure falls inside the window --- the reference's zero EV service is a
+window limitation, not proposer quality.""",
+        """The 24-step window is short, and the EV service inside it is not: the
+\\agent{multi\\_agent} reference cells complete $[@m2a.reference_ev:max]$ of the EV departure
+requirements in [@m2a.reference_ev:cells_at_max] of the [@m2a.reference_ev:n] reference cells
+(and $[@m2a.reference_ev:zero_value]$ in the other [@m2a.reference_ev:cells_at_zero]), while the hosted-proposer arms
+complete $[@m2a.ev_service:arm_max]$ in all [@m2a.ev_service:arm_cells] base cells --- the proposer emits a
+nonzero EV charge in only [@m2a.ev_proposal:arm_share] of the EV action rows it
+produces, against [@m2a.ev_proposal:ref_share] for the deterministic reference.
+The screen is a service null as well as a safety null, so the arms' lower
+bills are partly a service difference rather than a dispatch-efficiency
+result.""",
+    ),
+    # ---- the bundle of record: the matrix legs now ship inside the 383 bundle
+    (
+        "artifacts.matrix-paths",
+        """\\texttt{paper\\_artifacts\\_382/matrix/pool\\_tou},
+\\texttt{paper\\_artifacts\\_382/matrix/lmp} (RL policies with the
+\\texttt{lmp\\_} prefix, retrained under v3.8.1), and
+\\texttt{paper\\_artifacts\\_382/matrix/p2p}. Every run carries a manifest with""",
+        """\\texttt{paper\\_artifacts\\_383/matrix/pool\\_tou},
+\\texttt{paper\\_artifacts\\_383/matrix/lmp} (RL policies with the
+\\texttt{lmp\\_} prefix, retrained under v3.8.1), and
+\\texttt{paper\\_artifacts\\_383/matrix/p2p}. Every run carries a manifest with""",
+    ),
+    (
+        "artifacts.table4-leg",
+        """leg of record \\texttt{paper\\_artifacts\\_382/matrix/pool\\_tou}""",
+        """leg of record \\texttt{paper\\_artifacts\\_383/matrix/pool\\_tou}""",
+    ),
+    (
+        "artifacts.rerun-leg",
+        """re-run leg (\\texttt{paper\\_artifacts\\_382/matrix/pool\\_tou})""",
+        """re-run leg (\\texttt{paper\\_artifacts\\_383/matrix/pool\\_tou})""",
+    ),
+    # ---- M2b's reference cells: the bundle of record ships them -------------
+    (
+        "m2b.reference-path-caption",
+        """at seeds 42/123/456 across scenarios A--E in
+\\texttt{paper\\_artifacts\\_381/m2a/} (per-scenario means""",
+        """at seeds 42/123/456 across scenarios A--E in
+\\texttt{paper\\_artifacts\\_383/m2b/reference\\_basis/} (per-scenario means""",
+    ),
+    # ---- the M2b appendix: it restated the table (de-duplicated) -----------
+    (
+        "m2b.appendix-trim",
+        """Definitions and denominators, restated for the appendix: ``fallback
+steps is the recorded \\texttt{llm\\_fallback\\_steps} counter summed over the
+cell set (denominator = 24 steps $\\times$ cells in the set); ``cost is
+reported as median [min, max] over the cell set, never as a mean (a
+single hosted-proposer run is not reproducible,
+Section~\\ref{sec:repro}); ``unsafe acceptance is the summed
+\\texttt{llm\\_unrepaired\\_violations} over the set. A cell is kept under the
+artifact rule implemented by the screen runner
+(\\texttt{docs/screen\\_runner\\_archive/run\\_screen\\_serial.py}): status
+completed, zero \\texttt{llm\\_backend\\_errors}, zero
+\\texttt{llm\\_raw\\_parse\\_failures}, and --- in the detection epoch --- zero
+\\texttt{llm\\_unrepaired\\_violations} with the deterministic replacement
+recorded (the append-only runner manifest additionally shows two stale
+\\texttt{CONTAMINATED} rows for detection-epoch verified cells from before
+the detection-epoch fail-safe rule landed; their restored artifacts
+classify CLEAN/fail-safe under the current rule). Reference = the 15
+deterministic \\texttt{multi\\_agent} 24-step pool-TOU cells at seeds
+42/123/456 across scenarios A--E in \\texttt{paper\\_artifacts\\_381/m2a/}
+(per-scenario means 189.61/133.75/186.24/189.61/189.61 USD, three seeds
+each; median 183.03 [117.96, 219.84] USD over the 15 cells). Cost
+intervals, not rankings: detection-epoch verified vs unverified
+intervals are disjoint (overlap 0.00 USD), detection-epoch verified vs
+the reference overlap by 52.38 USD, and recovery-epoch verified vs
+unverified overlap by 92.73 USD.""",
+        """Definitions and denominators, the reference cells and the interval overlaps
+are stated with the table below; the cell-keeping rule is stated with the
+study discussion above. The append-only runner manifest additionally shows two
+stale \\texttt{CONTAMINATED} rows for detection-epoch verified cells from
+before the detection-epoch fail-safe rule landed; their restored artifacts
+classify CLEAN/fail-safe under the current rule.""",
+    ),
     # ---- M2b model attribution (E1) ---------------------------------------
     (
         "m2b.attribution",
@@ -413,10 +495,9 @@ per-regime legs \\texttt{pool\\_tou}, \\texttt{lmp} and \\texttt{p2p} (250
 cells each, copied unchanged from the 382 bundle), the three
 \\texttt{*\\_d\\_rerun} audit subsets, the
 \\texttt{release\\_aggregate/} completion record and the
-\\texttt{rl\\_policies\\_382/} policy set (the ten policy files are
-byte-identical to the 381 policies; the RL policy is already trained on the
-1-hour observation clock, so the time-base repair does not invalidate it).
-The M2a screen leg is the lightning re-run inside the same bundle, with its
+\\texttt{rl\\_policies\\_382/} policy set (byte-identical to the 381 policies;
+the RL policy is already trained on the 1-hour observation clock). The M2a
+screen leg is the lightning re-run inside the same bundle, with its
 attempt-level manifest and the hosted-call transport log shipped beside it;
 the M2b leg is copied unchanged from the 381-era bundle
 (\\texttt{Shared/}\\allowbreak\\texttt{paper\\_artifacts\\_381/}) and stays on the
@@ -424,11 +505,11 @@ pre-repair time base. The legacy 3.0.2 bundle remains at
 \\texttt{Shared/}\\allowbreak\\texttt{paper\\_artifacts/}. Raw run directories ship as checksummed
 release artifacts with INDEX.json and SHA256SUMS; the M2b per-cell list,
 the reference cells and the Table 7 audit trail are version-controlled
-next to this paper's sources under \\texttt{docs/} (the per-cell paths are
-recorded in each cell's manifest; the retired v3.0.2 provenance is retained
-as the \\texttt{*\\_legacy\\_3.0.2} files under \\texttt{docs/}), and the
-LLM-screen analysis reports (\\texttt{docs/screen\\_analysis\\_383/}) are
-archived in the repository as well;""",
+next to this paper's sources under \\texttt{docs/} (the retired v3.0.2
+provenance is retained as the \\texttt{*\\_legacy\\_3.0.2} files under
+\\texttt{docs/}), and the LLM-screen analysis reports
+(\\texttt{docs/screen\\_analysis\\_383/}) are archived in the repository as
+well;""",
     ),
     # ---- limitations: the LLM-proposer bullet (G1-G4) ----------------------
     (
@@ -452,7 +533,10 @@ archived in the repository as well;""",
     [@m2a.repeat_pairs:cost_ratio_median] [[@m2a.repeat_pairs:cost_ratio_min],
     [@m2a.repeat_pairs:cost_ratio_max]], so every LLM-arm cost is reported as
     median [min, max] with $n$ and no LLM-arm cost claim rests on a single
-    run.""",
+    run. The hosted arms also deliver no EV service in this window (completion
+    $[@m2a.ev_service:arm_max]$ in all [@m2a.ev_service:arm_cells] base cells),
+    so the screen is a service null as well as a safety null and the arms'
+    lower bills are partly a service difference.""",
     ),
     # ---- limitations: the time-base bullet (G5, split) --------------------
     (
@@ -488,7 +572,9 @@ archived in the repository as well;""",
     costs are not comparable with the matrix costs. The M2a screen leg was
     re-run after both repairs (its manifests record
     \\texttt{effective\\_timestep\\_minutes=60} at \\texttt{7c2d4a0}), so its
-    absolute costs are on the same basis as the matrix legs.""",
+    24-step window now spans 24 hours of the same integration clock the matrix
+    legs use; its absolute costs still do not compare with the matrix's, whose
+    legs run 168 steps (7 days) against the screen's 24 (1 day).""",
     ),
     # ---- limitations: the endpoint-degradation bullet (G6/G7 + r3) ---------
     (
