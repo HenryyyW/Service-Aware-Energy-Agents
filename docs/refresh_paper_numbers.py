@@ -2107,10 +2107,11 @@ EXTERNAL_DEFAULTS = {
     "dispatch_hashes": ("scripts/check_dispatch_regimes.py",
                         ["10/10 paired seeds each, 150/150 paired cells",
                          "50/50 cells each"]),
-    "code_repair": ("docs/reviewer_response/code_repair_results.md",
-                    ["repairs 5 of 9 seeded controller defects against a pre-registered bar of",
-                     "7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts",
-                     "agreeing 10 of 10)"]),
+    # ``code_repair`` must be listed so check_external visits it; its clauses are
+    # NOT taken from here but derived from the run's machine-readable headline
+    # (code_repair_literals) so a new number regenerates the paper text instead
+    # of failing against a stale literal. The placeholder is never used.
+    "code_repair": (None, None),
 }
 
 EXTERNAL_PATHS = {
@@ -2118,23 +2119,131 @@ EXTERNAL_PATHS = {
         REPO / "scripts" / "check_dispatch_regimes.py",
         Path("/home/user/OpenBot/Shared/SAEA-PaperGate/scripts/check_dispatch_regimes.py"),
     ],
-    "code_repair": [REPO / "docs/reviewer_response/code_repair_results.md"],
+    "code_repair": [REPO / "docs/reviewer_response/code_repair_results.json"],
     "corpus": [REPO / "docs/p1_acceptance_rubric.md"],
     "version_audit": [],
 }
 
 
+# --- the code-repair claim: derived from the run's machine-readable headline --
+# The paper's A2 number (the strategy-modification benchmark) must be
+# regenerable by this script rather than hand-edited, so the three clauses the
+# paper carries are TEMPLATED from the headline the analysis script writes
+# (docs/reviewer_response/code_repair_results.json). The bar is the
+# pre-registered acceptance threshold, not a result. When the headline is
+# missing the derived literal is a string the paper cannot contain, so the gate
+# FAILS instead of silently passing on a stale hardcoded clause.
+CODE_REPAIR_BAR = 7
+
+
+def code_repair_headline() -> Optional[dict]:
+    path = REPO / "docs" / "reviewer_response" / "code_repair_results.json"
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text())
+
+
+def code_repair_literals() -> Tuple[List[str], dict]:
+    """The paper's three A2 clauses, derived from the code-repair headline.
+
+    The clauses keep the paper's wording shape; only the numbers (repairs, the
+    comparator, the loop/driver agreement, the call and error accounting)
+    change with the run.
+    """
+    headline = code_repair_headline()
+    if headline is None:
+        return (
+            [
+                "code-repair headline missing: docs/reviewer_response/code_repair_results.json"
+            ],
+            {"headline": None},
+        )
+    arms = headline.get("arms", {})
+    llm = arms.get(headline.get("paper_claim_arm", "llm"), {})
+    kept = llm.get("measured_kept")
+    total = llm.get("measured_total")
+    comparator = llm.get("comparator_kept")
+    agreement = llm.get("loop_driver_agreement")
+    calls = llm.get("backend_calls")
+    errors = llm.get("backend_errors", 0)
+    missing = [
+        k
+        for k, v in (
+            ("measured_kept", kept),
+            ("measured_total", total),
+            ("comparator_kept", comparator),
+            ("loop_driver_agreement", agreement),
+            ("backend_calls", calls),
+        )
+        if v is None
+    ]
+    if missing:
+        return (
+            [f"code-repair headline incomplete: missing {missing}"],
+            {"headline": headline},
+        )
+    error_phrase = "zero backend" if errors == 0 else f"{errors} backend"
+    # the paper writes the agreement as words ("10 of 10"), not as a ratio
+    agreement_text = str(agreement).replace("/", " of ")
+    literals = [
+        # abstract, arxiv_main.tex L132-136
+        f"repairs {kept} of {total} seeded controller defects against a pre-registered bar of",
+        f"{CODE_REPAIR_BAR} of {total} (deterministic comparator {comparator} of {total}, loop and driver verdicts",
+        f"agreeing {agreement_text})",
+        # repair-loop section, L204-208
+        f"repairs {kept} of {total} seeded",
+        f"bar of {CODE_REPAIR_BAR} of {total} (deterministic comparator {comparator} of {total}; "
+        f"{calls} backend calls, {error_phrase}",
+        f"errors, loop and driver verdicts agreeing {agreement_text})",
+        # conclusion, L299-301
+        f"repairs {kept} of {total} defects with the agent arm",
+        f"against a pre-registered bar of {CODE_REPAIR_BAR} of {total} (deterministic comparator {comparator} of {total};",
+        f"loop and driver verdicts agreeing {agreement_text}, both arms unpooled)",
+    ]
+    return literals, {"headline": headline}
+
+
 def check_external(overrides: Dict[str, str]) -> List[Q]:
     qs = []
     for key, (default_rel, literals) in EXTERNAL_DEFAULTS.items():
-        candidates = ([Path(overrides[key])] if key in overrides
-                      else EXTERNAL_PATHS.get(key, [REPO / default_rel]))
+        if key == "code_repair":
+            # Derived from the run's headline: the gate fails until the paper's
+            # clauses match the measured numbers.
+            derived, value = code_repair_literals()
+            headline_path = (
+                REPO / "docs" / "reviewer_response" / "code_repair_results.json"
+            )
+            qs.append(
+                Q(
+                    key="external.code_repair",
+                    disposition="EXTERNAL",
+                    value=value,
+                    literals=derived,
+                    line_re=None,
+                    source=str(headline_path),
+                    detail="derived from the code-repair headline by "
+                    "code_repair_literals(); the paper's A2 number is regenerated "
+                    "by this check, never hand-edited",
+                )
+            )
+            continue
+        candidates = (
+            [Path(overrides[key])]
+            if key in overrides
+            else EXTERNAL_PATHS.get(key, [REPO / default_rel])
+        )
         found = next((p for p in candidates if p.is_file()), None)
-        qs.append(Q(key=f"external.{key}", disposition="EXTERNAL",
-                    value={"source": str(found) if found else None},
-                    literals=literals, line_re=None,
-                    source=str(found) if found else "source artifact not found",
-                    detail="not bundle-derived; verify the artifact and re-run its script against the new bundle"))
+        qs.append(
+            Q(
+                key=f"external.{key}",
+                disposition="EXTERNAL",
+                value={"source": str(found) if found else None},
+                literals=literals,
+                line_re=None,
+                source=str(found) if found else "source artifact not found",
+                detail="not bundle-derived; verify the artifact and re-run its script against the new bundle",
+            )
+        )
     return qs
 
 

@@ -1,6 +1,6 @@
 {
  "bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
- "revision": "WORKTREE",
+ "revision": "HEAD",
  "substitutions": [
   {
    "key": "table3.A.multi_agent",
@@ -963,7 +963,7 @@
    "disposition": "REGEN",
    "literal": "Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84]",
    "tex_lines": [
-    1450
+    1455
    ],
    "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456"
   },
@@ -972,7 +972,7 @@
    "disposition": "REGEN",
    "literal": "Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & ---",
    "tex_lines": [
-    1451
+    1456
    ],
    "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456"
   },
@@ -981,7 +981,7 @@
    "disposition": "REGEN",
    "literal": "Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & ---",
    "tex_lines": [
-    1445
+    1450
    ],
    "source": "m2b manifests, llm_unrepaired_violations over both epochs"
   },
@@ -990,7 +990,7 @@
    "disposition": "REGEN",
    "literal": "Unsafe acceptance, verified (per run) & 0 & 0 & ---",
    "tex_lines": [
-    1446
+    1451
    ],
    "source": "m2b manifests, llm_unrepaired_violations, verified arm"
   },
@@ -1000,7 +1000,7 @@
    "literal": "(overlap 0.00 USD)",
    "tex_lines": [
     990,
-    1435
+    1440
    ],
    "source": "m2b median intervals, pairwise overlap widths"
   },
@@ -1009,7 +1009,7 @@
    "disposition": "REGEN",
    "literal": "overlap by 52.38 USD",
    "tex_lines": [
-    1436
+    1441
    ],
    "source": "m2b median intervals, pairwise overlap widths"
   },
@@ -1027,7 +1027,7 @@
    "disposition": "REGEN",
    "literal": "median 183.03 [117.96, 219.84] USD over the 15 cells",
    "tex_lines": [
-    1428
+    1433
    ],
    "source": "m2a multi_agent reference cells, seeds 42/123/456"
   },
@@ -1036,7 +1036,7 @@
    "disposition": "REGEN",
    "literal": "189.61/133.75/186.24/189.61/189.61 USD",
    "tex_lines": [
-    1431
+    1436
    ],
    "source": "m2a multi_agent reference cells, seeds 42/123/456"
   },
@@ -1045,7 +1045,7 @@
    "disposition": "REGEN",
    "literal": "at 418.00 USD against the",
    "tex_lines": [
-    1334
+    1339
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
   },
@@ -1054,7 +1054,7 @@
    "disposition": "REGEN",
    "literal": "verified arm's 417.94",
    "tex_lines": [
-    1335
+    1340
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
   },
@@ -1063,7 +1063,7 @@
    "disposition": "REGEN",
    "literal": "is 219.84 USD",
    "tex_lines": [
-    1337
+    1342
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
   },
@@ -1072,7 +1072,7 @@
    "disposition": "REGEN",
    "literal": "to within 0.06 USD",
    "tex_lines": [
-    1339
+    1344
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
   },
@@ -1118,7 +1118,7 @@
    "literal": "\\texttt{poolside/laguna-xs-2.1}",
    "tex_lines": [
     1158,
-    1233
+    1238
    ],
    "source": "m2b cell manifests, agent.agent_model / prompt_version"
   },
@@ -1127,7 +1127,7 @@
    "disposition": "REGEN",
    "literal": "of 208 attempts, 28 were quarantined",
    "tex_lines": [
-    1272
+    1277
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1136,7 +1136,7 @@
    "disposition": "REGEN",
    "literal": "12 cell(s) needed more than one attempt",
    "tex_lines": [
-    1287
+    1292
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1145,7 +1145,7 @@
    "disposition": "REGEN",
    "literal": "0 cell(s) never produced a clean attempt",
    "tex_lines": [
-    1289
+    1294
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1154,7 +1154,7 @@
    "disposition": "REGEN",
    "literal": "22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced",
    "tex_lines": [
-    1291
+    1296
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1163,7 +1163,7 @@
    "disposition": "REGEN",
    "literal": "6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget",
    "tex_lines": [
-    1291
+    1296
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1172,7 +1172,7 @@
    "disposition": "REGEN",
    "literal": "The quarantined attempts split into two causes: 22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced, and 6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget",
    "tex_lines": [
-    1291
+    1296
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1181,7 +1181,7 @@
    "disposition": "REGEN",
    "literal": "Of the quarantined attempts, 5 fell back after the transport was introduced",
    "tex_lines": [
-    1291
+    1296
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1190,7 +1190,7 @@
    "disposition": "REGEN",
    "literal": "1810 rate-limit responses across 2855 hosted requests",
    "tex_lines": [
-    1272
+    1277
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1199,7 +1199,7 @@
    "disposition": "REGEN",
    "literal": "910 of them needed at least one retry",
    "tex_lines": [
-    1272
+    1277
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1208,7 +1208,7 @@
    "disposition": "REGEN",
    "literal": "20 cells (480 calls) completed cleanly",
    "tex_lines": [
-    1272
+    1277
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1217,7 +1217,7 @@
    "disposition": "REGEN",
    "literal": "the transport carried the remaining 160 cells",
    "tex_lines": [
-    1278
+    1283
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1226,7 +1226,7 @@
    "disposition": "REGEN",
    "literal": "issued 16 times",
    "tex_lines": [
-    1237
+    1242
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)"
   },
@@ -1235,7 +1235,7 @@
    "disposition": "REGEN",
    "literal": "4 distinct action payloads",
    "tex_lines": [
-    1238
+    1243
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)"
   },
@@ -1244,7 +1244,7 @@
    "disposition": "REGEN",
    "literal": "16/16 HTTP 200",
    "tex_lines": [
-    1239
+    1244
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)"
   },
@@ -1327,7 +1327,7 @@
    "tex_lines": [
     682
    ],
-   "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/scripts/check_dispatch_regimes.py"
+   "source": "/home/user/OpenBot/Shared/clver-codefix/scripts/check_dispatch_regimes.py"
   },
   {
    "key": "external.dispatch_hashes",
@@ -1336,35 +1336,7 @@
    "tex_lines": [
     684
    ],
-   "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/scripts/check_dispatch_regimes.py"
-  },
-  {
-   "key": "external.code_repair",
-   "disposition": "EXTERNAL",
-   "literal": "repairs 5 of 9 seeded controller defects against a pre-registered bar of",
-   "tex_lines": [
-    132
-   ],
-   "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/docs/reviewer_response/code_repair_results.md"
-  },
-  {
-   "key": "external.code_repair",
-   "disposition": "EXTERNAL",
-   "literal": "7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts",
-   "tex_lines": [
-    133
-   ],
-   "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/docs/reviewer_response/code_repair_results.md"
-  },
-  {
-   "key": "external.code_repair",
-   "disposition": "EXTERNAL",
-   "literal": "agreeing 10 of 10)",
-   "tex_lines": [
-    134,
-    207
-   ],
-   "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/docs/reviewer_response/code_repair_results.md"
+   "source": "/home/user/OpenBot/Shared/clver-codefix/scripts/check_dispatch_regimes.py"
   }
  ]
 }

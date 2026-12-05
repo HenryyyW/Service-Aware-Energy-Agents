@@ -1,6 +1,6 @@
 {
  "bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
- "revision": "WORKTREE",
+ "revision": "HEAD",
  "quantities": [
   {
    "key": "table3.A.multi_agent",
@@ -2257,16 +2257,16 @@
    "ok": true,
    "literals_found": {
     "Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84]": [
-     1450
+     1455
     ],
     "Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & ---": [
-     1451
+     1456
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1450,
-    1451
+    1455,
+    1456
    ],
    "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456",
    "detail": ""
@@ -2285,12 +2285,12 @@
    "ok": true,
    "literals_found": {
     "Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & ---": [
-     1445
+     1450
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1445
+    1450
    ],
    "source": "m2b manifests, llm_unrepaired_violations over both epochs",
    "detail": ""
@@ -2305,12 +2305,12 @@
    "ok": true,
    "literals_found": {
     "Unsafe acceptance, verified (per run) & 0 & 0 & ---": [
-     1446
+     1451
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1446
+    1451
    ],
    "source": "m2b manifests, llm_unrepaired_violations, verified arm",
    "detail": ""
@@ -2327,10 +2327,10 @@
    "literals_found": {
     "(overlap 0.00 USD)": [
      990,
-     1435
+     1440
     ],
     "overlap by 52.38 USD": [
-     1436
+     1441
     ],
     "overlap by 92.73 USD": [
      985
@@ -2340,8 +2340,8 @@
    "tex_lines": [
     985,
     990,
-    1435,
-    1436
+    1440,
+    1441
    ],
    "source": "m2b median intervals, pairwise overlap widths",
    "detail": ""
@@ -2365,16 +2365,16 @@
    "ok": true,
    "literals_found": {
     "median 183.03 [117.96, 219.84] USD over the 15 cells": [
-     1428
+     1433
     ],
     "189.61/133.75/186.24/189.61/189.61 USD": [
-     1431
+     1436
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1428,
-    1431
+    1433,
+    1436
    ],
    "source": "m2a multi_agent reference cells, seeds 42/123/456",
    "detail": ""
@@ -2390,24 +2390,24 @@
    "ok": true,
    "literals_found": {
     "at 418.00 USD against the": [
-     1334
+     1339
     ],
     "verified arm's 417.94": [
-     1335
+     1340
     ],
     "is 219.84 USD": [
-     1337
+     1342
     ],
     "to within 0.06 USD": [
-     1339
+     1344
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1334,
-    1335,
-    1337,
-    1339
+    1339,
+    1340,
+    1342,
+    1344
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell",
    "detail": ""
@@ -2533,13 +2533,13 @@
    "literals_found": {
     "\\texttt{poolside/laguna-xs-2.1}": [
      1158,
-     1233
+     1238
     ]
    },
    "literals_missing": [],
    "tex_lines": [
     1158,
-    1233
+    1238
    ],
    "source": "m2b cell manifests, agent.agent_model / prompt_version",
    "detail": ""
@@ -2577,33 +2577,33 @@
    "ok": true,
    "literals_found": {
     "of 208 attempts, 28 were quarantined": [
-     1272
+     1277
     ],
     "12 cell(s) needed more than one attempt": [
-     1287
+     1292
     ],
     "0 cell(s) never produced a clean attempt": [
-     1289
+     1294
     ],
     "22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced": [
-     1291
+     1296
     ],
     "6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget": [
-     1291
+     1296
     ],
     "The quarantined attempts split into two causes: 22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced, and 6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget": [
-     1291
+     1296
     ],
     "Of the quarantined attempts, 5 fell back after the transport was introduced": [
-     1291
+     1296
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1272,
-    1287,
-    1289,
-    1291
+    1277,
+    1292,
+    1294,
+    1296
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block",
    "detail": ""
@@ -2627,22 +2627,22 @@
    "ok": true,
    "literals_found": {
     "1810 rate-limit responses across 2855 hosted requests": [
-     1272
+     1277
     ],
     "910 of them needed at least one retry": [
-     1272
+     1277
     ],
     "20 cells (480 calls) completed cleanly": [
-     1272
+     1277
     ],
     "the transport carried the remaining 160 cells": [
-     1278
+     1283
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1272,
-    1278
+    1277,
+    1283
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)",
    "detail": ""
@@ -2672,20 +2672,20 @@
    "ok": true,
    "literals_found": {
     "issued 16 times": [
-     1237
+     1242
     ],
     "4 distinct action payloads": [
-     1238
+     1243
     ],
     "16/16 HTTP 200": [
-     1239
+     1244
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1237,
-    1238,
-    1239
+    1242,
+    1243,
+    1244
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)",
    "detail": ""
@@ -2775,7 +2775,7 @@
    "key": "external.dispatch_hashes",
    "disposition": "EXTERNAL",
    "computed": {
-    "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/scripts/check_dispatch_regimes.py"
+    "source": "/home/user/OpenBot/Shared/clver-codefix/scripts/check_dispatch_regimes.py"
    },
    "ok": true,
    "literals_found": {
@@ -2791,36 +2791,7 @@
     682,
     684
    ],
-   "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/scripts/check_dispatch_regimes.py",
-   "detail": "not bundle-derived; verify the artifact and re-run its script against the new bundle"
-  },
-  {
-   "key": "external.code_repair",
-   "disposition": "EXTERNAL",
-   "computed": {
-    "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/docs/reviewer_response/code_repair_results.md"
-   },
-   "ok": true,
-   "literals_found": {
-    "repairs 5 of 9 seeded controller defects against a pre-registered bar of": [
-     132
-    ],
-    "7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts": [
-     133
-    ],
-    "agreeing 10 of 10)": [
-     134,
-     207
-    ]
-   },
-   "literals_missing": [],
-   "tex_lines": [
-    132,
-    133,
-    134,
-    207
-   ],
-   "source": "/home/user/OpenBot/Shared/Service-Aware-Energy-Agents/docs/reviewer_response/code_repair_results.md",
+   "source": "/home/user/OpenBot/Shared/clver-codefix/scripts/check_dispatch_regimes.py",
    "detail": "not bundle-derived; verify the artifact and re-run its script against the new bundle"
   }
  ]

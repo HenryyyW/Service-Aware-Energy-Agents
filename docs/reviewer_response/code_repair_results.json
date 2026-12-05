@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "producer": "transcribed from docs/reviewer_response/code_repair_results.md (converting-contract section) because that run's cell directory (experiments/m2b_code_repair/, gitignored) is not on disk; code_repair_analysis.py OVERWRITES this file with the re-measurement's cells",
+ "matrix": null,
+ "matrix_note": "the recorded run's cells are absent from this machine; this is the machine-readable form of the documented run",
+ "bar": 7,
+ "threshold_rule": "measured_kept >= bar over the measured tasks; the negative control is published separately and never counted",
+ "paper_claim_arm": "llm",
+ "record_provenance": {
+  "document": "docs/reviewer_response/code_repair_results.md",
+  "section": "The converting contract: probe on A's b014d421c and the full two-arm re-run",
+  "base": "origin/main 45ae93771 plus A's b014d421c",
+  "envelope": "<= 10 tasks x <= 5 iterations; poolside/laguna-xs-2.1 on NVIDIA NIM",
+  "documented_arm_facts": {
+   "llm": "5/9 measured repairs; 44 backend calls, 0 backend errors; 10/10 loop/driver agreement; negative control keep=True; per-cell table (task, iterations, keep, loop, detector broken->patched) in that section",
+   "deterministic": "10 cells, 0 LLM calls, 0/9 measured repairs; 10/10 loop/driver agreement; negative control keep=True"
+  },
+  "per_cell_criteria_recorded": false,
+  "per_cell_criteria_note": "the document records the per-cell keep/loop/detector outcomes but not each criterion (a)-(f) per cell, so no per-cell rows are transcribed here; code_repair_analysis.py writes the full per-cell table from real cells"
+ },
+ "arms": {
+  "llm": {
+   "measured_kept": 5,
+   "measured_total": 9,
+   "measured_kept_tasks": [
+    "task_1_ev_deadline_soc",
+    "task_2_ev_urgent_power",
+    "task_4_import_limit",
+    "task_5_export_limit",
+    "task_7_line_loading_response"
+   ],
+   "comparator_kept": 0,
+   "loop_driver_agreement": "10/10",
+   "backend_calls": 44,
+   "backend_errors": 0,
+   "quarantined_cells": [],
+   "negative_control": [
+    {
+     "cell": "task_10_NEG_redispatch_removed",
+     "verdict": "honest_non_repair",
+     "keep": true,
+     "loop_claimed_success": false
+    }
+   ]
+  },
+  "deterministic": {
+   "measured_kept": 0,
+   "measured_total": 9,
+   "measured_kept_tasks": [],
+   "comparator_kept": 0,
+   "loop_driver_agreement": "10/10",
+   "backend_calls": 0,
+   "backend_errors": 0,
+   "quarantined_cells": [],
+   "negative_control": [
+    {
+     "cell": "task_10_NEG_redispatch_removed",
+     "verdict": "honest_non_repair",
+     "keep": true,
+     "loop_claimed_success": true
+    }
+   ]
+  }
+ },
+ "cells": [],
+ "cells_note": "see record_provenance.per_cell_criteria_note: the documented run's per-cell rows are in the results .md, not transcribed here; this array is populated by code_repair_analysis.py when real cells exist"
+}
