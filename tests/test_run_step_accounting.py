@@ -11,6 +11,7 @@ canonical root is overridable and validated to stay outside the project.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from datetime import datetime
@@ -65,17 +66,17 @@ class _FakeCoupler:
 
     def compute_energy_summary(self):
         return {
-            "grid_import_kwh": 0.0,
+            "grid_import_kwh": 12.5,
             "grid_export_kwh": 0.0,
-            "peak_demand_kw": 0.0,
-            "pv_self_consumption": 0.0,
-            "pv_self_consumption_kwh": 0.0,
-            "pv_self_consumption_ratio": 0.0,
+            "peak_demand_kw": 3.0,
+            "pv_self_consumption": 0.75,
+            "pv_self_consumption_kwh": 3.0,
+            "pv_self_consumption_ratio": 0.75,
             "pv_self_consumption_basis": "pv_self_consumption_kwh / pv_generation_kwh",
-            "pv_generation_kwh": 0.0,
+            "pv_generation_kwh": 4.0,
             "pv_curtailment": 0.0,
             "battery_throughput_kwh": 0.0,
-            "carbon_emissions_kg": 0.0,
+            "carbon_emissions_kg": 6.25,
         }
 
 
@@ -198,3 +199,165 @@ def test_in_checkout_output_root_fails_closed(
     monkeypatch.setenv("SAEA_RUN_OUTPUT_ROOT", str(PROJECT_ROOT / "artifacts"))
     with pytest.raises(ValueError, match="outside the checkout"):
         get_run_output_root()
+
+
+def _install_fakes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, coupler_cls
+) -> None:
+    monkeypatch.setattr(simulations, "SimulationCoupler", coupler_cls)
+    monkeypatch.setattr(
+        simulations, "_get_controller", lambda *args, **kwargs: _FakeController()
+    )
+    monkeypatch.setattr(
+        simulations, "get_scenario_data_dir", lambda: tmp_path / "data" / "schemas"
+    )
+    monkeypatch.setitem(sys.modules, "colorama", SimpleNamespace(deinit=lambda: None))
+
+
+def _drive_run(run_id: str, scenario: ScenarioConfig, max_steps) -> dict:
+    simulations._runs[run_id] = {
+        "run_id": run_id,
+        "scenario_id": scenario.scenario_id,
+        "controller_type": "rule_based",
+        "status": "pending",
+        "start_time": datetime.utcnow().isoformat(),
+        "end_time": None,
+        "random_seed": 42,
+        "max_steps": max_steps,
+        "requested_max_steps": max_steps,
+        "scenario_config": scenario.model_dump(mode="json"),
+    }
+    asyncio.run(
+        simulations._run_simulation_background(
+            run_id, scenario, "rule_based", max_steps=max_steps, random_seed=42
+        )
+    )
+    return simulations._runs[run_id]
+
+
+def _trajectory_count(run: dict) -> int:
+    path = Path(run["output_dir"]) / "trajectories.jsonl"
+    return len([line for line in path.read_text().splitlines() if line.strip()])
+
+
+class _HourlyDatasetCoupler(_FakeCoupler):
+    """Simulate the adapter resolving an hourly dataset after construction."""
+
+    def reset(self, random_seed=None):
+        self.scenario_config.effective_timestep_minutes = 60
+        return super().reset(random_seed)
+
+
+def test_omitted_max_steps_resolves_after_adapter(
+    external_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scenario = ScenarioConfig(
+        scenario_id="omitted_max",
+        name="Omitted max steps",
+        description="15-minute YAML on an hourly dataset must yield 168 steps",
+        buildings=[BuildingConfig(building_id="building_1")],
+        timestep_minutes=15,
+        effective_timestep_minutes=None,
+    )
+    _install_fakes(monkeypatch, tmp_path, _HourlyDatasetCoupler)
+    run = _drive_run("run_omitted", scenario, max_steps=None)
+
+    # One week at the dataset-native hour, not 672 quarter-hours.
+    assert run["requested_max_steps"] is None
+    assert run["max_steps"] == 168
+    assert run["total_steps"] == 168
+    assert run["current_step"] == 168
+    assert run["steps_executed"] == 168
+    assert run["trajectory_steps"] == 168
+    assert _trajectory_count(run) == 168
+
+
+def test_backend_artifact_summary_uses_recorded_fields(
+    external_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fakes(monkeypatch, tmp_path, _FakeCoupler)
+    run = _drive_run("run_backend_summary", _scenario(), max_steps=24)
+
+    from src.api.routes.runs import _summary
+
+    recorded = json.loads((Path(run["output_dir"]) / "result.json").read_text())
+    # The backend writes energy_metrics; the summary reader must not require
+    # the ExperimentRunner energy key and zero out real values.
+    assert "energy" not in recorded
+    summary = _summary(recorded)
+    energy = summary["energy_metrics"]
+    assert energy["grid_import_kwh"] == 12.5
+    assert energy["pv_generation_kwh"] == 4.0
+    assert energy["pv_self_consumption_kwh"] == 3.0
+    assert energy["pv_self_consumption_ratio"] == pytest.approx(0.75)
+    assert energy["pv_self_consumption_basis"] == (
+        "pv_self_consumption_kwh / pv_generation_kwh"
+    )
+    assert summary["steps_executed"] == 24
+    assert summary["trajectory_steps"] == 24
+    assert summary["metrics_steps"] == 24
+
+
+def test_cancel_persists_partial_steps(
+    external_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run_id = "run_cancel"
+
+    class CancellingCoupler(_FakeCoupler):
+        def step(self, requested_actions):
+            result = super().step(requested_actions)
+            if len(self.co_sim_history) == 5:
+                simulations._runs[run_id]["cancelled"] = True
+            return result
+
+    _install_fakes(monkeypatch, tmp_path, CancellingCoupler)
+    run = _drive_run(run_id, _scenario(), max_steps=24)
+
+    assert run["status"] == "cancelled"
+    assert run["stage"] == "cancelled"
+    assert run["end_time"]
+    assert run["current_step"] == 5
+    assert run["steps_executed"] == 5
+    assert run["trajectory_steps"] == 5
+    assert _trajectory_count(run) == 5
+
+
+def test_failure_persists_partial_steps(
+    external_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class FailingCoupler(_FakeCoupler):
+        def step(self, requested_actions):
+            if len(self.co_sim_history) == 3:
+                raise RuntimeError("boom at step 3")
+            return super().step(requested_actions)
+
+    _install_fakes(monkeypatch, tmp_path, FailingCoupler)
+    run = _drive_run("run_failure", _scenario(), max_steps=24)
+
+    assert run["status"] == "failed"
+    assert "boom at step 3" in run["error"]
+    assert run["steps_executed"] == 3
+    assert run["trajectory_steps"] == 3
+    assert _trajectory_count(run) == 3
+
+
+def test_trajectories_readable_from_artifact_and_legacy_paths(
+    external_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_fakes(monkeypatch, tmp_path, _FakeCoupler)
+    run = _drive_run("run_disk_read", _scenario(), max_steps=24)
+
+    # Cross-process read: no live coupler, canonical artifact directory.
+    simulations._couplers.pop(run["run_id"], None)
+    records = asyncio.run(simulations.get_trajectories(run["run_id"]))
+    assert len(records) == 24
+
+    # Pre-fix artifacts under results/<run_id> remain readable.
+    monkeypatch.chdir(tmp_path)
+    legacy_dir = tmp_path / "results" / "run_legacy"
+    legacy_dir.mkdir(parents=True)
+    (legacy_dir / "trajectories.jsonl").write_text(
+        json.dumps({"timestep": 0}) + "\n" + json.dumps({"timestep": 1}) + "\n"
+    )
+    legacy = asyncio.run(simulations.get_trajectories("run_legacy"))
+    assert [record["timestep"] for record in legacy] == [0, 1]
