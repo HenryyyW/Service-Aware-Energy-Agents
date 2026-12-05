@@ -114,3 +114,19 @@ transformation-coverage sentence. No arm may be discarded, cherry-picked,
 pooled or re-run until it wins: the lightning arm's number is published beside
 both laguna numbers whichever way it lands, and the paper reports that as
 measured.
+
+## Dated addendum (2026-12-05, after the preflight): the conversion evidence
+
+Backend A's capped preflight (`experiments/preflight_code_repair_lightning.py`,
+2 cells x 1 iteration, hard ceiling 4 calls) ran on the authorized NIM
+credential and made exactly **4 calls**: task_4 490 + 17,306 and task_8 408 +
+10,441 completion tokens, every call HTTP 200 / `finish_reason=stop` /
+`content_len` > 0 / `reasoning_content_fallback=false`, completion tokens far
+below the 32768 budget. Both repair calls took the **function-replacement**
+parser route, so both cells converted; task_8's detector then passed
+(`keep=True`) and task_4's did not (`keep=False`). This is neither the
+healthy-but-unconvertible signature (unparsed) nor the truncation signature
+(finish_reason=length, empty content, fallback fired), so GO condition 2 is
+met as evidence: the repair prompt converts under lightning. The preflight is
+4 calls, it changed nothing in the repo, and it is not the arm's result - the
+full arm still waits for the Project Partner's spend GO with the readback.
