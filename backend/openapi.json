@@ -589,6 +589,17 @@
             ],
             "title": "Max Steps"
           },
+          "metrics_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics Steps"
+          },
           "outcome_sentence": {
             "anyOf": [
               {
@@ -599,6 +610,17 @@
               }
             ],
             "title": "Outcome Sentence"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Dir"
           },
           "progress": {
             "default": 0.0,
@@ -615,6 +637,28 @@
               }
             ],
             "title": "Random Seed"
+          },
+          "requested_max_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Max Steps"
+          },
+          "result_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result File"
           },
           "run_description": {
             "anyOf": [
@@ -690,6 +734,28 @@
             "title": "Status",
             "type": "string"
           },
+          "steps_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps Basis"
+          },
+          "steps_executed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps Executed"
+          },
           "total_steps": {
             "anyOf": [
               {
@@ -700,6 +766,28 @@
               }
             ],
             "title": "Total Steps"
+          },
+          "trajectory_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trajectory File"
+          },
+          "trajectory_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trajectory Steps"
           }
         },
         "required": [

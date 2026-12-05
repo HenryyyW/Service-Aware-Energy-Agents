@@ -14,11 +14,15 @@ from pydantic import BaseModel, Field
 from experiments.run_experiment import ExperimentRunner
 from src.api.routes.scenarios import _load_config_scenario, _scenarios
 from src.evaluation.pv import pv_self_consumption_ratio
+from src.paths import get_run_output_root
 from src.schemas.scenario import ScenarioConfig
 
 ROOT = Path(__file__).resolve().parents[3]
-RESULT_ROOTS = (ROOT / "results", ROOT / "experiments" / "results")
-API_RESULTS = ROOT / "results" / "api_runs"
+# D1: new runs write outside the checkout. The legacy in-repo roots stay
+# readable so pre-fix artifacts remain listable, but nothing writes there.
+_RUN_RESULTS = get_run_output_root() / "runs"
+RESULT_ROOTS = (ROOT / "results", ROOT / "experiments" / "results", _RUN_RESULTS)
+API_RESULTS = _RUN_RESULTS
 _active_runs: Dict[str, Dict[str, Any]] = {}
 
 runs_router = APIRouter()
@@ -107,6 +111,18 @@ def _summary(result: Dict[str, Any]) -> Dict[str, Any]:
         },
         "grid_metrics": result.get("grid") or {},
         "energy_sharing_metrics": result.get("energy_sharing") or {},
+        # D2 step contract: one basis for trajectory, metrics, and progress.
+        "max_steps": result.get("max_steps"),
+        "steps_executed": result.get("steps_executed"),
+        "trajectory_steps": result.get("trajectory_steps"),
+        "metrics_steps": result.get("metrics_steps"),
+        "steps_basis": result.get("steps_basis", "co_sim_history"),
+        "output_dir": result.get("output_dir")
+        or (
+            str(Path(result["trajectories_file"]).parent)
+            if result.get("trajectories_file")
+            else None
+        ),
     }
 
 

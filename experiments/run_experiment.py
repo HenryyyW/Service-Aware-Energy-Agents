@@ -12,6 +12,7 @@ from typing import Optional, Dict, List, Any
 
 import numpy as np
 
+from src.paths import get_run_output_root
 from src.schemas.scenario import (
     ScenarioConfig,
     EnergySharingConfig,
@@ -227,12 +228,21 @@ class ExperimentRunner:
     def __init__(
         self,
         scenario_config: ScenarioConfig,
-        output_dir: str = "experiments/results",
+        output_dir: Optional[str] = None,
         run_id: Optional[str] = None,
         pricing_regime: Optional[str] = None,
         cost_basis: Optional[str] = None,
+        run_purpose: str = "run",
     ):
         self.scenario_config = scenario_config
+        if output_dir is None:
+            # Product default: outside the checkout, in the purpose namespace
+            # so validation runs can never be mistaken for user runs.
+            namespace = "validation" if run_purpose == "validation" else "runs"
+            output_dir = str(get_run_output_root() / namespace)
+        self.run_purpose = run_purpose
+        self.requested_max_steps: Optional[int] = None
+        self.steps_executed: int = 0
         self.output_dir = Path(output_dir) / scenario_config.scenario_id
         self.output_dir.mkdir(parents=True, exist_ok=True)
         if run_id is None:
@@ -411,6 +421,9 @@ class ExperimentRunner:
             self.setup()
 
         self.start_time = time.time()
+        # D2: record the requested horizon once, so result/manifest/report can
+        # all state the same step basis instead of leaving readers to infer it.
+        self.requested_max_steps = max_steps
         print(f"Starting experiment: {self.run_id}")
 
         # Reset
@@ -510,6 +523,7 @@ class ExperimentRunner:
                 break
 
         self.end_time = time.time()
+        self.steps_executed = len(self.history)
         assert self.coupler is not None
         self.coupler.close()
 
@@ -1054,6 +1068,15 @@ class ExperimentRunner:
             "effective_timestep_minutes": get_effective_timestep_minutes(
                 self.scenario_config
             ),
+            # D2 step contract: these four values must describe the same run.
+            # ``max_steps`` is the caller's request (None = full episode);
+            # the rest are measured from the executed co-simulation history.
+            "max_steps": getattr(self, "requested_max_steps", None),
+            "steps_executed": getattr(self, "steps_executed", len(self.history)),
+            "trajectory_steps": len(self.history),
+            "metrics_steps": len(self.history),
+            "steps_basis": "co_sim_history",
+            "run_purpose": getattr(self, "run_purpose", "run"),
             "history_steps": len(self.history),
         }
         if versions["citylearn"] != "3.0.2":
@@ -1096,6 +1119,16 @@ class ExperimentRunner:
         result_dict["scenario_config_sha256"] = provenance["scenario_config_sha256"]
         result_dict["git_commit"] = provenance["git_commit"]
         result_dict["git_dirty"] = provenance["git_dirty"]
+        # D2 step contract, mirrored into result.json next to the metrics it
+        # qualifies (trajectories.jsonl has the same number of lines).
+        result_dict["max_steps"] = getattr(self, "requested_max_steps", None)
+        result_dict["steps_executed"] = getattr(
+            self, "steps_executed", len(self.history)
+        )
+        result_dict["trajectory_steps"] = len(self.history)
+        result_dict["metrics_steps"] = len(self.history)
+        result_dict["steps_basis"] = "co_sim_history"
+        result_dict["run_purpose"] = getattr(self, "run_purpose", "run")
         # Pricing regime bookkeeping (phase 2 M1); absent for phase 1 runs.
         if self.pricing_regime is not None:
             result_dict["pricing_regime"] = self.pricing_regime
@@ -1176,7 +1209,10 @@ def main():
         "--max-steps", type=int, default=None, help="Maximum steps to run"
     )
     parser.add_argument(
-        "--output-dir", type=str, default="experiments/results", help="Output directory"
+        "--output-dir",
+        type=str,
+        default=None,
+        help="Output directory (default: $SAEA_RUN_OUTPUT_ROOT/runs, outside the checkout)",
     )
     parser.add_argument(
         "--seed", type=int, default=None, help="Random seed (overrides scenario config)"

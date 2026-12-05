@@ -59,6 +59,7 @@ async def get_report(run_id: str):
         "service_metrics": _format_metrics_table(run.get("service_metrics", {})),
         "grid_metrics": _format_metrics_table(run.get("grid_metrics", {})),
     }
+    kpi_blocks["steps"] = _steps_summary(run)
 
     if run.get("settlement"):
         kpi_blocks["settlement"] = run.get("settlement", {})
@@ -126,6 +127,23 @@ def _format_pv_self_consumption(energy_metrics: dict) -> str:
     return f"{ratio:.2%}"
 
 
+def _steps_summary(run: dict) -> dict:
+    """One step contract, shared by the report and the JSON download.
+
+    D2: a reader must be able to tell which steps the metrics describe without
+    cross-referencing a separate artifact.
+    """
+    return {
+        "requested_max_steps": run.get("requested_max_steps", run.get("max_steps")),
+        "steps_executed": run.get("steps_executed"),
+        "trajectory_steps": run.get("trajectory_steps"),
+        "metrics_steps": run.get("metrics_steps"),
+        "current_step": run.get("current_step"),
+        "total_steps": run.get("total_steps"),
+        "steps_basis": run.get("steps_basis", "co_sim_history"),
+    }
+
+
 def _generate_report(run: dict) -> str:
     """Generate markdown report from run data."""
     # Extract scenario config from run data
@@ -175,6 +193,24 @@ def _generate_report(run: dict) -> str:
             f"- Community export limit: {scenario_config.get('community_export_limit_kw', 'N/A')} kW",
             f"- Energy sharing: {scenario_config.get('energy_sharing', {}).get('enabled', False) if scenario_config.get('energy_sharing') else False}",
             f"- Grid network: {scenario_config.get('pandapower', {}).get('network_type', 'N/A') if scenario_config.get('pandapower') else 'N/A'}",
+            "",
+            "---",
+            "",
+            "## Step Accounting",
+            "",
+        ]
+    )
+
+    steps = _steps_summary(run)
+    lines.extend(
+        [
+            f"- Requested max steps: {steps['requested_max_steps'] if steps['requested_max_steps'] is not None else 'full episode'}",
+            f"- Steps executed: {steps['steps_executed']}",
+            f"- Trajectory records: {steps['trajectory_steps']}",
+            f"- Metric samples: {steps['metrics_steps']}",
+            f"- Basis: {steps['steps_basis']}",
+            "",
+            "All energy metrics below cover exactly these steps.",
             "",
             "---",
             "",
@@ -272,7 +308,7 @@ def _generate_report_json(run: dict) -> dict:
     member_settlements = settlement.get("member_settlements", [])
 
     # Build kpi_blocks for frontend table rendering
-    kpi_blocks = {}
+    kpi_blocks = {"steps": _steps_summary(run)}
     if member_settlements:
         kpi_blocks["settlement"] = {
             "member_settlements": member_settlements,
@@ -290,6 +326,7 @@ def _generate_report_json(run: dict) -> dict:
         "start_time": run["start_time"],
         "end_time": run.get("end_time"),
         "random_seed": run.get("random_seed"),
+        "steps": _steps_summary(run),
         "energy_metrics": run.get("energy_metrics", {}),
         "service_metrics": run.get("service_metrics", {}),
         "grid_metrics": run.get("grid_metrics", {}),

@@ -71,6 +71,7 @@ from backend.app.routers.scenarios import (
     get_scenario_data_dir,
 )
 from backend.app.state import set_run, set_trajectories
+from src.paths import find_run_output_dir, get_run_output_dir
 
 router = APIRouter()
 
@@ -106,6 +107,16 @@ class SimulationRun(BaseModel):
     max_steps: Optional[int] = None
     current_step: int = 0
     total_steps: Optional[int] = None
+    # D2 step contract: requested horizon, executed steps, and the number of
+    # trajectory records / metric samples must agree for a completed run.
+    requested_max_steps: Optional[int] = None
+    steps_executed: Optional[int] = None
+    trajectory_steps: Optional[int] = None
+    metrics_steps: Optional[int] = None
+    steps_basis: Optional[str] = None
+    output_dir: Optional[str] = None
+    result_file: Optional[str] = None
+    trajectory_file: Optional[str] = None
     # New fields for Phase 1
     run_name: Optional[str] = None
     run_description: Optional[str] = None
@@ -144,6 +155,30 @@ def _resolve_rl_policy(parameters: Optional[Dict[str, Any]]) -> str:
             f"no RL policy available under {RL_POLICY_DIR} - cannot run single-agent RL"
         )
     return str(candidates[0])
+
+
+def _resolve_default_max_steps(scenario: ScenarioConfig) -> int:
+    """Full-episode horizon from the scenario period and effective timestep.
+
+    D2: this is the same basis ``ExperimentRunner._calculate_max_steps`` uses,
+    so an omitted ``max_steps`` cannot silently mean 672 quarter-hours.
+    """
+    try:
+        building = scenario.buildings[0]
+        days = (
+            datetime.fromisoformat(building.simulation_end)
+            - datetime.fromisoformat(building.simulation_start)
+        ).days
+        effective = (
+            getattr(scenario, "effective_timestep_minutes", None)
+            or scenario.timestep_minutes
+        )
+        steps = days * 24 * 60 // effective
+        if steps > 0:
+            return int(steps)
+    except (AttributeError, IndexError, TypeError, ValueError):
+        pass
+    return 672
 
 
 def _get_controller(
@@ -399,12 +434,14 @@ async def _run_simulation_background(
             effective_timestep = getattr(
                 coupler.scenario_config, "effective_timestep_minutes", None
             ) or getattr(coupler.scenario_config, "timestep_minutes", 15)
-            set_trajectories(
-                run_id,
-                _convert_trajectories_to_json(
-                    coupler.co_sim_history, effective_timestep
-                ),
+            trajectories = _convert_trajectories_to_json(
+                coupler.co_sim_history, effective_timestep
             )
+            # The trajectory record and the metrics are the same steps by
+            # construction; stamp both counts before persisting either.
+            _runs[run_id]["steps_executed"] = len(coupler.co_sim_history)
+            set_trajectories(run_id, trajectories)
+            _persist_run_artifacts(run_id, _runs[run_id], trajectories)
 
     except Exception as e:
         _runs[run_id]["status"] = "failed"
@@ -429,8 +466,16 @@ async def _run_simulation_background(
         set_run(run_id, _runs[run_id])
 
         # Persist trajectories even on failure if available
-        if hasattr(coupler, "co_sim_history") and coupler.co_sim_history:
-            set_trajectories(run_id, coupler.co_sim_history)
+        if coupler is not None and getattr(coupler, "co_sim_history", None):
+            effective_timestep = getattr(
+                coupler.scenario_config, "effective_timestep_minutes", None
+            ) or getattr(coupler.scenario_config, "timestep_minutes", 15)
+            trajectories = _convert_trajectories_to_json(
+                coupler.co_sim_history, effective_timestep
+            )
+            _runs[run_id]["steps_executed"] = len(coupler.co_sim_history)
+            set_trajectories(run_id, trajectories)
+            _persist_run_artifacts(run_id, _runs[run_id], trajectories)
 
 
 @router.post("/simulations", response_model=SimulationRun, status_code=201)
@@ -450,9 +495,17 @@ async def create_simulation(
             )
 
     scenario = _scenarios[request.scenario_id]
-    # Top-level fields take priority; parameters dict is fallback for backward compat
-    max_steps = request.max_steps or (
-        request.parameters.get("max_steps", 672) if request.parameters else 672
+    # Top-level fields take priority; parameters dict is fallback for backward
+    # compat. None means "full episode"; resolve it from the scenario's period
+    # instead of assuming a quarter-hour dataset (672 quarter-hours = a week,
+    # but 672 hourly steps = four weeks, which overruns the hourly dataset).
+    requested_max_steps = request.max_steps
+    if requested_max_steps is None and request.parameters:
+        requested_max_steps = request.parameters.get("max_steps")
+    max_steps = (
+        int(requested_max_steps)
+        if requested_max_steps
+        else _resolve_default_max_steps(scenario)
     )
     random_seed = request.random_seed or (
         request.parameters.get("random_seed", scenario.random_seed)
@@ -485,6 +538,7 @@ async def create_simulation(
         start_time=datetime.utcnow().isoformat(),
         random_seed=random_seed,
         max_steps=max_steps,
+        requested_max_steps=requested_max_steps,
         run_name=request.run_name,
         run_description=request.run_description,
         config_hash=config_hash,
@@ -569,6 +623,7 @@ async def strategy_comparison(request: dict, background_tasks: BackgroundTasks):
             "grid_metrics": None,
             "random_seed": seed,
             "max_steps": max_steps,
+            "requested_max_steps": request.get("max_steps", 24),
             "config_hash": config_hash,
             "scenario_config": scenario_config_dict,
         }
@@ -654,22 +709,90 @@ def _convert_trajectories_to_json(
     return _convert_numpy(trajectories)
 
 
+def _persist_run_artifacts(run_id: str, run: dict, trajectories: list) -> None:
+    """Write one run's artifacts outside the checkout and stamp the step basis.
+
+    D1: the Vite watcher full-reloads on any file under the checkout, so run
+    output goes to ``$SAEA_RUN_OUTPUT_ROOT/runs/<scenario>/<run_id>``.
+    D2: ``trajectories.jsonl``, ``result.json`` and ``manifest.json`` are
+    written from the same ``co_sim_history`` the metrics use, and all three
+    record the same step counts.
+    """
+    scenario_id = run.get("scenario_id") or "unknown"
+    out_dir = get_run_output_dir(scenario_id, run_id, purpose="runs")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    trajectory_file = out_dir / "trajectories.jsonl"
+    with open(trajectory_file, "w", encoding="utf-8") as handle:
+        for record in trajectories:
+            handle.write(json.dumps(_convert_numpy(record), sort_keys=True) + "\n")
+
+    steps_executed = run.get("steps_executed")
+    if steps_executed is None:
+        steps_executed = len(trajectories)
+    run.update(
+        {
+            "requested_max_steps": run.get("requested_max_steps"),
+            "steps_executed": steps_executed,
+            "trajectory_steps": len(trajectories),
+            "metrics_steps": steps_executed,
+            "steps_basis": "co_sim_history",
+            "output_dir": str(out_dir),
+            "result_file": str(out_dir / "result.json"),
+            "trajectory_file": str(trajectory_file),
+        }
+    )
+
+    result_file = out_dir / "result.json"
+    result_file.write_text(
+        json.dumps(_convert_numpy(run), indent=2, sort_keys=True), encoding="utf-8"
+    )
+
+    scenario_config = run.get("scenario_config") or {}
+    manifest = {
+        "run_id": run_id,
+        "scenario_id": scenario_id,
+        "controller_type": run.get("controller_type"),
+        "random_seed": run.get("random_seed"),
+        "status": run.get("status"),
+        "start_time": run.get("start_time"),
+        "end_time": run.get("end_time"),
+        "max_steps": run.get("requested_max_steps"),
+        "max_steps_effective": run.get("max_steps"),
+        "steps_executed": run.get("steps_executed"),
+        "trajectory_steps": run.get("trajectory_steps"),
+        "metrics_steps": run.get("metrics_steps"),
+        "steps_basis": run.get("steps_basis"),
+        "timestep_minutes": scenario_config.get("timestep_minutes"),
+        "effective_timestep_minutes": scenario_config.get("effective_timestep_minutes"),
+        "output_dir": str(out_dir),
+    }
+    (out_dir / "manifest.json").write_text(
+        json.dumps(_convert_numpy(manifest), indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    set_run(run_id, run)
+
+
 @router.get("/simulations/{run_id}/trajectories")
 async def get_trajectories(run_id: str):
     """Get trajectories for a simulation run."""
     if run_id not in _couplers:
-        # Try to load from exported results
-        import os
-
-        output_dir = f"results/{run_id}"
-        trajectories_file = os.path.join(output_dir, "trajectories.jsonl")
-        if os.path.exists(trajectories_file):
-            trajectories = []
-            with open(trajectories_file) as f:
-                for line in f:
-                    if line.strip():
-                        trajectories.append(json.loads(line))
-            return trajectories
+        # Canonical artifact location first (outside the checkout), then the
+        # legacy in-repo path for runs created before the D1 policy.
+        candidates = []
+        artifact_dir = find_run_output_dir(run_id)
+        if artifact_dir is not None:
+            candidates.append(artifact_dir / "trajectories.jsonl")
+        candidates.append(Path("results") / run_id / "trajectories.jsonl")
+        for trajectories_file in candidates:
+            if trajectories_file.is_file():
+                trajectories = []
+                with trajectories_file.open() as f:
+                    for line in f:
+                        if line.strip():
+                            trajectories.append(json.loads(line))
+                return trajectories
         raise HTTPException(
             status_code=404, detail=f"Trajectories for run {run_id} not found"
         )

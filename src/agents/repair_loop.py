@@ -266,7 +266,13 @@ class RepairLoop:
                 from experiments.run_experiment import ExperimentRunner, load_scenario
 
                 scenario = load_scenario(scenario_config_path)
-                runner = ExperimentRunner(scenario, output_dir="experiments/results")
+                from src.paths import get_run_output_root
+
+                runner = ExperimentRunner(
+                    scenario,
+                    output_dir=str(get_run_output_root() / "validation"),
+                    run_purpose="validation",
+                )
 
                 # Determine controller type from file
                 if "rule_based" in controller_file:
