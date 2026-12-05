@@ -79,9 +79,15 @@ class ConfigExecutorAgent:
 
             # Run quick simulation
             try:
+                # D1/D2: validation runs live outside the checkout and in
+                # their own namespace, so their 10-step trajectory can never
+                # be mistaken for the user's run.
+                from src.paths import get_run_output_root
+
                 runner = ExperimentRunner(
                     load_scenario(str(schema_path)),
-                    output_dir="experiments/results",
+                    output_dir=str(get_run_output_root() / "validation"),
+                    run_purpose="validation",
                 )
 
                 # Use rule-based for quick validation

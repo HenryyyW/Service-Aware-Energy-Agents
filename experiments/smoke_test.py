@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from experiments.run_experiment import ExperimentRunner, load_scenario
+from src.paths import get_run_output_root
 
 
 def run_one(controller: str, seed: int, max_steps: int = 10):
@@ -24,7 +25,12 @@ def run_one(controller: str, seed: int, max_steps: int = 10):
 
     # Deterministic run_id so we can locate the folder afterwards
     run_id = f"smoke_{controller}_{seed}"
-    runner = ExperimentRunner(scenario, output_dir="experiments/results", run_id=run_id)
+    runner = ExperimentRunner(
+        scenario,
+        output_dir=str(get_run_output_root() / "validation"),
+        run_id=run_id,
+        run_purpose="validation",
+    )
     runner.setup(controller)
     result = runner.run(max_steps=max_steps)
     return runner.run_dir, result

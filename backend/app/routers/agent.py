@@ -131,15 +131,22 @@ def _load_run_trajectories(run_id: str) -> Optional[list]:
     except Exception:
         pass
 
-    # Fallback: load from exported results on disk
+    # Fallback: load from exported results on disk (canonical location first).
     try:
-        import os
+        from src.paths import find_run_output_dir
 
-        output_dir = f"results/{run_id}"
-        trajectories_file = os.path.join(output_dir, "trajectories.jsonl")
-        if os.path.exists(trajectories_file):
+        artifact_dir = find_run_output_dir(run_id)
+        trajectories_file = (
+            artifact_dir / "trajectories.jsonl" if artifact_dir is not None else None
+        )
+        if trajectories_file is None:
+            from pathlib import Path
+
+            legacy = Path("results") / run_id / "trajectories.jsonl"
+            trajectories_file = legacy if legacy.is_file() else None
+        if trajectories_file is not None and trajectories_file.is_file():
             trajectories = []
-            with open(trajectories_file) as f:
+            with trajectories_file.open() as f:
                 for line in f:
                     if line.strip():
                         trajectories.append(json.loads(line))
