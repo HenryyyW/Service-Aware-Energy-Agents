@@ -1071,6 +1071,7 @@ class ExperimentRunner:
             # D2 step contract: these four values must describe the same run.
             # ``max_steps`` is the caller's request (None = full episode);
             # the rest are measured from the executed co-simulation history.
+            "requested_max_steps": getattr(self, "requested_max_steps", None),
             "max_steps": getattr(self, "requested_max_steps", None),
             "steps_executed": getattr(self, "steps_executed", len(self.history)),
             "trajectory_steps": len(self.history),

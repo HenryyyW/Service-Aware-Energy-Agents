@@ -748,6 +748,8 @@ def _persist_run_artifacts(run_id: str, run: dict, trajectories: list) -> None:
         "status": run.get("status"),
         "start_time": run.get("start_time"),
         "end_time": run.get("end_time"),
+        # Same contract as result.json and the report steps block.
+        "requested_max_steps": run.get("requested_max_steps"),
         "max_steps": run.get("requested_max_steps"),
         "max_steps_effective": run.get("max_steps"),
         "steps_executed": run.get("steps_executed"),

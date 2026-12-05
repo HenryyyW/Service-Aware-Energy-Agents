@@ -80,6 +80,11 @@ def _find_run(run_id: str):
     raise HTTPException(status_code=404, detail="Simulation run not found")
 
 
+def _has_recorded_energy(result: Dict[str, Any]) -> bool:
+    """True for either result schema (ExperimentRunner or backend API)."""
+    return "energy" in result or "energy_metrics" in result
+
+
 def _summary(result: Dict[str, Any]) -> Dict[str, Any]:
     # Two writers share the artifact root: ExperimentRunner records
     # energy/service/grid, the backend API records energy_metrics/
@@ -214,11 +219,7 @@ async def get_run(run_id: str):
     result, _ = _find_run(run_id)
     if result.get("status") == "failed":
         return {**result, "error": result.get("error", "Simulation failed")}
-    return (
-        _summary(result)
-        if ("energy" in result or "energy_metrics" in result)
-        else result
-    )
+    return _summary(result) if _has_recorded_energy(result) else result
 
 
 @runs_router.get("/{run_id}/trajectories")
@@ -254,11 +255,11 @@ async def get_run_grid_diagnostics(run_id: str):
 
 def _markdown_report(run_id: str) -> str:
     result, _ = _find_run(run_id)
-    if result.get("status") != "completed" and "energy" not in result:
+    if result.get("status") != "completed" and not _has_recorded_energy(result):
         raise HTTPException(
             status_code=409, detail="Report is available after the run completes"
         )
-    data = result if "energy" in result else None
+    data = result if _has_recorded_energy(result) else None
     if data is None:
         _, result_path = _find_run(run_id)
         data = _read_result(result_path)
@@ -338,7 +339,7 @@ async def download_report(run_id: str, format: Literal["markdown"] = Query("mark
 async def compare_runs(run_id_a: str, run_id_b: str):
     run_a, _ = _find_run(run_id_a)
     run_b, _ = _find_run(run_id_b)
-    if "energy" not in run_a or "energy" not in run_b:
+    if not (_has_recorded_energy(run_a) and _has_recorded_energy(run_b)):
         raise HTTPException(
             status_code=409, detail="Both runs must be complete before comparison"
         )

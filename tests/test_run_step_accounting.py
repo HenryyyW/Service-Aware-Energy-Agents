@@ -163,9 +163,12 @@ def test_completed_run_uses_one_step_basis(
     manifest = json.loads((output_dir / "manifest.json").read_text())
     assert result["current_step"] == result["steps_executed"] == 24
     assert result["trajectory_steps"] == result["metrics_steps"] == 24
+    assert manifest["requested_max_steps"] == 24
     assert manifest["max_steps"] == 24
     assert manifest["steps_executed"] == 24
     assert manifest["trajectory_steps"] == 24
+    assert manifest["metrics_steps"] == 24
+    assert manifest["steps_basis"] == "co_sim_history"
 
     report = reports._generate_report_json(run)
     assert report["steps"]["requested_max_steps"] == 24
@@ -296,6 +299,108 @@ def test_backend_artifact_summary_uses_recorded_fields(
     assert summary["steps_executed"] == 24
     assert summary["trajectory_steps"] == 24
     assert summary["metrics_steps"] == 24
+
+    # The markdown report must accept the same energy_metrics artifact rather
+    # than treating it as an incomplete run with an empty energy block.
+    from src.api.routes import runs as runs_routes
+
+    monkeypatch.setattr(
+        runs_routes,
+        "_find_run",
+        lambda run_id: (recorded, Path(run["result_file"])),
+    )
+    markdown = runs_routes._markdown_report(run["run_id"])
+    assert "Total cost: $3.75" in markdown
+    assert "Grid import: 12.50 kWh" in markdown
+
+
+def test_legacy_energy_shape_still_reads() -> None:
+    from src.api.routes.runs import _summary
+
+    legacy = {
+        "run_id": "legacy_energy",
+        "scenario_id": "scenario_base",
+        "status": "completed",
+        "energy": {
+            "grid_import_kwh": 12.5,
+            "pv_generation_kwh": 4.0,
+            "pv_self_consumption_kwh": 3.0,
+        },
+        "service": {},
+        "grid": {},
+        "steps_executed": 24,
+        "trajectory_steps": 24,
+        "metrics_steps": 24,
+    }
+    summary = _summary(legacy)
+    assert summary["energy_metrics"]["grid_import_kwh"] == 12.5
+    assert summary["energy_metrics"]["pv_self_consumption_ratio"] == pytest.approx(0.75)
+    assert summary["energy_metrics"]["pv_self_consumption_basis"] == (
+        "pv_self_consumption_kwh / pv_generation_kwh"
+    )
+    assert summary["steps_executed"] == 24
+
+
+def test_compare_backend_artifacts_uses_normalized_metrics(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Comparison accepts energy_metrics artifacts without an energy key."""
+    from src.api.routes import runs as runs_routes
+
+    def artifact(run_id: str, cost: float, grid_import: float) -> dict:
+        return {
+            "run_id": run_id,
+            "scenario_id": "scenario_base",
+            "status": "completed",
+            "energy_metrics": {
+                "total_cost": cost,
+                "grid_import_kwh": grid_import,
+                "pv_generation_kwh": 4.0,
+                "pv_self_consumption_kwh": 3.0,
+            },
+            "service_metrics": {},
+            "grid_metrics": {},
+            "steps_executed": 24,
+            "trajectory_steps": 24,
+            "metrics_steps": 24,
+        }
+
+    records = {
+        "backend_a": artifact("backend_a", 3.75, 12.5),
+        "backend_b": artifact("backend_b", 7.50, 25.0),
+    }
+    monkeypatch.setattr(
+        runs_routes, "_find_run", lambda run_id: (records[run_id], None)
+    )
+
+    comparison = asyncio.run(runs_routes.compare_runs("backend_a", "backend_b"))
+
+    assert comparison["run_a"]["energy_metrics"]["total_cost"] == 3.75
+    assert comparison["run_b"]["energy_metrics"]["total_cost"] == 7.50
+    assert comparison["run_a"]["energy_metrics"]["pv_self_consumption_ratio"] == (
+        pytest.approx(0.75)
+    )
+    assert comparison["metrics_comparison"]["energy_metrics"]["grid_import_kwh"] == {
+        "run_a": 12.5,
+        "run_b": 25.0,
+    }
+
+
+def test_zero_pv_generation_is_an_explicit_no_record() -> None:
+    from src.api.routes.runs import _summary
+
+    recorded = {
+        "run_id": "zero_pv",
+        "scenario_id": "scenario_base",
+        "status": "completed",
+        "energy_metrics": {"pv_generation_kwh": 0.0, "pv_self_consumption_kwh": 0.0},
+        "service_metrics": {},
+        "grid_metrics": {},
+    }
+    energy = _summary(recorded)["energy_metrics"]
+    assert energy["pv_self_consumption_ratio"] is None
+    assert energy["pv_self_consumption"] is None
+    assert energy["pv_self_consumption_basis"] == "not_available_zero_pv_generation"
 
 
 def test_cancel_persists_partial_steps(
