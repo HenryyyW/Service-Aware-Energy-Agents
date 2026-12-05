@@ -7,6 +7,7 @@ cosmetic classifier (behavior-changing required), sandbox validation.
 
 import ast
 import difflib
+import hashlib
 import os
 import re
 from typing import Any, Dict, List, Optional
@@ -32,7 +33,7 @@ class LLMCoderAgent:
         llm_config: Optional[LLMConfig] = None,
         backend: Optional[Any] = None,
         temperature: float = 0.2,
-        max_tokens: int = 4096,
+        max_tokens: Optional[int] = None,
         preflight_probe: bool = True,
         timeout_s: float = 300.0,
         # NEW: iteration context for test-driven prompts
@@ -42,7 +43,23 @@ class LLMCoderAgent:
         self.llm_config = llm_config or LLMConfig()
         self._explicit_backend = backend
         self.temperature = temperature
-        self.max_tokens = max_tokens
+        if max_tokens is None:
+            # An explicitly supplied config owns its budget. Otherwise preserve
+            # the coder's 4096 default while allowing the runner's env/config to
+            # select a larger reasoning-model budget.
+            max_tokens = (
+                llm_config.max_tokens
+                if llm_config is not None
+                else int(os.getenv("LLM_MAX_TOKENS", "4096"))
+            )
+        self.max_tokens = int(max_tokens)
+        if self.max_tokens <= 0:
+            raise ValueError("max_tokens must be positive")
+        # LLMConfig.create_backend() consumes this field through the registry;
+        # without this assignment the constructor's budget never reached the
+        # product backend path (the explicit fallback already accepted it).
+        self.llm_config.max_tokens = self.max_tokens
+        self.prompt_hashes: List[str] = []
         self.preflight_probe = preflight_probe
         self.timeout_s = timeout_s
         self._backend = None
@@ -77,7 +94,7 @@ class LLMCoderAgent:
                 temperature=0.2,
                 seed=42,
                 timeout_s=self.timeout_s,
-                max_tokens=4096,
+                max_tokens=self.max_tokens,
             )
 
         return None
@@ -126,10 +143,15 @@ class LLMCoderAgent:
 
         if llm_result:
             patched_code, diff, changes, notes = llm_result
-            implementation_notes = f"LLM REAL-CODE PATH: {notes}"
+            implementation_notes = (
+                f"LLM REAL-CODE PATH: {notes}; max_tokens={self.max_tokens}"
+            )
         else:
             # NO SILENT FALLBACK - return failure so loop can retry/escalate
-            implementation_notes = "LLM REAL-CODE PATH FAILED: no valid function replacement or unified diff produced"
+            implementation_notes = (
+                "LLM REAL-CODE PATH FAILED: no valid function replacement or "
+                f"unified diff produced; max_tokens={self.max_tokens}"
+            )
             changes = []
             patched_code = state.controller_code  # Return original code unchanged
             diff = ""
@@ -176,6 +198,7 @@ class LLMCoderAgent:
 
         # Try function replacement first (PRIMARY)
         prompt = self._build_coder_prompt_function_replacement(plan, controller_code)
+        self.prompt_hashes.append(hashlib.sha256(prompt.encode("utf-8")).hexdigest())
 
         try:
             if hasattr(backend, "__call__"):
@@ -1201,7 +1224,7 @@ def create_llm_coder_from_config(config: Dict[str, Any]) -> "LLMCoderAgent":
         ),
         backend=config.get("backend"),
         temperature=config.get("temperature", 0.2),
-        max_tokens=config.get("max_tokens", 4096),
+        max_tokens=config.get("max_tokens"),
         preflight_probe=config.get("preflight_probe", True),
         timeout_s=config.get("timeout_s", 300.0),
         iteration=config.get("iteration", 0),
@@ -1216,7 +1239,7 @@ def create_coder_agent(config: Dict[str, Any]):
             llm_config=config.get("llm_config"),
             backend=config.get("backend"),
             temperature=config.get("temperature", 0.2),
-            max_tokens=config.get("max_tokens", 4096),
+            max_tokens=config.get("max_tokens"),
             preflight_probe=config.get("preflight_probe", True),
             timeout_s=config.get("timeout_s", 300.0),
             iteration=config.get("iteration", 0),

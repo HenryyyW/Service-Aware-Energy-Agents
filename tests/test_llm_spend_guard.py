@@ -121,6 +121,24 @@ def test_intended_paid_model_still_aborts(monkeypatch):
         enforce_authorized_llm(intended="kimi-k2.7-code")
 
 
+def test_lightning_model_is_authorized_on_the_same_nim_endpoint(monkeypatch):
+    model = "nvidia/nemotron-3.5-lightning-30b-a3b"
+    monkeypatch.setenv("LLM_BASE_URL", NIM_URL)
+    assert "authorized" in enforce_authorized_llm(intended=model, endpoint=NIM_URL)
+
+
+def test_unlisted_nvidia_model_does_not_bypass_paid_vendor_guard(monkeypatch):
+    with pytest.raises(SystemExit):
+        enforce_authorized_llm(intended="nvidia/unlisted-model")
+
+
+def test_allowlisted_model_rejects_a_non_nim_endpoint(monkeypatch):
+    with pytest.raises(SystemExit, match="valid only on"):
+        enforce_authorized_llm(
+            intended="poolside/laguna-xs-2.1", endpoint=DASHSCOPE_URL
+        )
+
+
 def test_non_hosted_run_skips_the_guard(monkeypatch):
     # A rule_based run never calls a hosted LLM: paid defaults must not block it.
     monkeypatch.setenv("LLM_PROVIDER", "dashscope")
