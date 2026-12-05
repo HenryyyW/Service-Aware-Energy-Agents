@@ -267,14 +267,19 @@ async def _run_simulation_background(
                 total_cost = settled_cost
 
         grid_import = energy["grid_import_kwh"]
-        pv_self = energy["pv_self_consumption"] * 100
+        pv_ratio = energy["pv_self_consumption_ratio"]
+        pv_self_text = (
+            f"{pv_ratio * 100:.0f}%"
+            if pv_ratio is not None
+            else "N/A (zero PV generation)"
+        )
         ev_rate = kpis.get("ev_completion_rate", 0) * 100
         convergence = kpis.get("grid_convergence_rate", 0) * 100
 
         outcome_parts = []
         outcome_parts.append(f"Total cost: ${total_cost:,.0f}")
         outcome_parts.append(f"Grid import: {grid_import:,.0f} kWh")
-        outcome_parts.append(f"PV self-consumption: {pv_self:.0f}%")
+        outcome_parts.append(f"PV self-consumption: {pv_self_text}")
         outcome_parts.append(f"EV completion: {ev_rate:.0f}%")
         outcome_parts.append(f"Power flow convergence: {convergence:.0f}%")
         outcome_sentence = " | ".join(outcome_parts)
@@ -291,6 +296,9 @@ async def _run_simulation_background(
             "grid_export_kwh": energy["grid_export_kwh"],
             "peak_demand_kw": energy["peak_demand_kw"],
             "pv_self_consumption": energy["pv_self_consumption"],
+            "pv_self_consumption_kwh": energy["pv_self_consumption_kwh"],
+            "pv_self_consumption_ratio": energy["pv_self_consumption_ratio"],
+            "pv_self_consumption_basis": energy["pv_self_consumption_basis"],
             "pv_generation_kwh": energy["pv_generation_kwh"],
             "pv_curtailment": energy["pv_curtailment"],
             "battery_throughput_kwh": energy["battery_throughput_kwh"],

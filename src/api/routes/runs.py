@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from experiments.run_experiment import ExperimentRunner
 from src.api.routes.scenarios import _load_config_scenario, _scenarios
+from src.evaluation.pv import pv_self_consumption_ratio
 from src.schemas.scenario import ScenarioConfig
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -80,6 +81,9 @@ def _summary(result: Dict[str, Any]) -> Dict[str, Any]:
     service = result.get("service") or {}
     generated = energy.get("pv_generation_kwh", 0) or 0
     self_consumed = energy.get("pv_self_consumption_kwh", 0) or 0
+    self_consumption_ratio, self_consumption_basis = pv_self_consumption_ratio(
+        self_consumed, generated
+    )
     return {
         "run_id": result["run_id"],
         "scenario_id": result["scenario_id"],
@@ -90,7 +94,11 @@ def _summary(result: Dict[str, Any]) -> Dict[str, Any]:
         "random_seed": result.get("random_seed"),
         "energy_metrics": {
             **energy,
-            "pv_self_consumption": self_consumed / generated if generated else 0,
+            "pv_self_consumption_ratio": self_consumption_ratio,
+            "pv_self_consumption_basis": self_consumption_basis,
+            # Backward-compatible ratio alias. The numerator and denominator
+            # remain the artifact's pv_self_consumption_kwh/pv_generation_kwh.
+            "pv_self_consumption": self_consumption_ratio,
             "pv_curtailment": energy.get("pv_curtailment_kwh", 0),
         },
         "service_metrics": {

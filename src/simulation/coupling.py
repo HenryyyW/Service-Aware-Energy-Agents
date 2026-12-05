@@ -22,6 +22,7 @@ from src.schemas.diagnostics import (
     DiagnosticCategory,
     Severity,
 )
+from src.evaluation.pv import pv_self_consumption_ratio
 from .citylearn_adapter import create_citylearn_adapter
 from .pandapower_adapter import create_grid_from_scenario
 from .market import BuildingEnergyState, MarketClearingResult
@@ -1237,7 +1238,7 @@ class SimulationCoupler:
             "failure_summary": failure_summary,
         }
 
-    def compute_energy_summary(self) -> Dict[str, float]:
+    def compute_energy_summary(self) -> Dict[str, Any]:
         """Aggregate absolute energy metrics from the co-simulation history.
 
         CityLearn's ``evaluate()`` returns baseline-normalized ratios (1.0 =
@@ -1365,6 +1366,9 @@ class SimulationCoupler:
                 if carbon_intensity is not None:
                     carbon_emissions_kg += step_import * dt_hours * carbon_intensity
 
+        self_consumption_ratio, self_consumption_basis = pv_self_consumption_ratio(
+            pv_consumed_kwh, pv_generation_kwh
+        )
         return {
             "grid_import_kwh": grid_import_kwh,
             "grid_export_kwh": grid_export_kwh,
@@ -1373,9 +1377,12 @@ class SimulationCoupler:
                 max(community_net_kws) if community_net_kws else 0.0
             ),
             "pv_generation_kwh": pv_generation_kwh,
-            "pv_self_consumption": (
-                pv_consumed_kwh / pv_generation_kwh if pv_generation_kwh > 0 else 0.0
-            ),
+            "pv_self_consumption_kwh": pv_consumed_kwh,
+            "pv_self_consumption_ratio": self_consumption_ratio,
+            "pv_self_consumption_basis": self_consumption_basis,
+            # Backward-compatible ratio alias. New consumers should use the
+            # explicitly named ratio and its basis instead.
+            "pv_self_consumption": self_consumption_ratio,
             "pv_curtailment": 0.0,
             "battery_throughput_kwh": battery_throughput_kwh,
             "carbon_emissions_kg": carbon_emissions_kg,
