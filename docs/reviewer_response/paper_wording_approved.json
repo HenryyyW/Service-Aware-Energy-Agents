@@ -71,5 +71,21 @@
       "old": "the commissioned code-repair benchmark",
       "new": "the code-repair benchmark"
     }
-  ]
+  ],
+  "lightning": {
+    "status": "INACTIVE - prepared 2026-12-05 for the post-lightning swap. The templates below carry {{KEPT}}/{{CALLS}}/{{ERRORS}}/{{MISSES}} placeholders; refresh_paper_numbers.py --apply-wording refuses while any placeholder remains. Doc: code_repair_lightning_final_wording.md",
+    "clause_templates": {
+      "a2_abstract": "repairs {{KEPT}} of 9 seeded controller defects against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts agreeing 10 of 10)",
+      "a2_repair_loop": "repairs {{KEPT}} of 9 seeded controller defects with \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; {{CALLS}} backend calls, {{ERRORS}} backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement.",
+      "a2_conclusion": "nine seeded controller defects repairs {{KEPT}} of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled)."
+    },
+    "per_leg_sentence_old": "The nine-defect code-repair benchmark's agent arm ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token budget (383 bundle: its provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg.",
+    "per_leg_sentence_new": "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled.",
+    "laguna_beside_sentence": "The earlier arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope.",
+    "outcome_sentences": {
+      "bar_met": "The pre-registered bar of 7 of 9 is met.",
+      "bar_not_met": "The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved."
+    },
+    "operative_acceptance_clause": "A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic."
+  }
 }
