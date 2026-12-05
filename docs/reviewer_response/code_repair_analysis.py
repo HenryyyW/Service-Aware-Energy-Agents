@@ -232,6 +232,15 @@ def miss_mode(
     return ("insufficient magnitude", basis)
 
 
+# The runner writes every hosted-NIM arm into ``<matrix>/llm/`` (CODE_REPAIR_ARM
+# is the only env the runner reads), so the models are separated by arm dossier
+# after the fact: the laguna arm's 2026-12-05 cells were moved to ``laguna/``
+# before the lightning arm ran, keeping both records. Every cell still carries
+# its own manifest (arm, git_commit, model digest, max_tokens), so an arm key
+# is never confused with a model.
+ARM_DIRS = ("deterministic", "llm", "laguna", "lightning")
+
+
 def iter_cells(matrix: Path):
     """Yield (arm, task_id, cell_dir) from the matrix directory.
 
@@ -241,7 +250,7 @@ def iter_cells(matrix: Path):
     ``llm`` arm so an old matrix is never silently misread.
     """
     for arm_dir in sorted(p for p in matrix.iterdir() if p.is_dir()):
-        if arm_dir.name in ("deterministic", "llm"):
+        if arm_dir.name in ARM_DIRS:
             arm = arm_dir.name
             task_dirs = [p for p in arm_dir.iterdir() if p.is_dir()]
         else:
@@ -272,6 +281,11 @@ def classify(audit: dict, arm: str, task: str) -> dict:
     agent = manifest.get("agent") or manifest
     errors = agent.get("llm_backend_errors")
     calls = agent.get("llm_calls")
+    # the runner writes every hosted NIM arm with CODE_REPAIR_ARM=llm, so the
+    # arm DOSSIER (the directory) and the cell's recorded arm can differ;
+    # the keep rule and the miss-mode label follow what the cell recorded, so a
+    # laguna cell filed under its own dossier is never read as the comparator
+    hosted = manifest.get("arm") == "llm" or (calls or 0) > 0
     steps = agent.get("total_steps") or 0
     iterations = manifest.get("iterations")
     criteria = {k: criterion(audit, k, v) for k, v in CRITERIA_FIELDS.items()}
@@ -290,9 +304,9 @@ def classify(audit: dict, arm: str, task: str) -> dict:
         # deterministic arm makes no backend calls, so its gate is recorded
         # telemetry only (per code_repair_contract.md).
         budget = iterations if iterations is not None else steps
-        if arm == "llm" and calls < budget:
+        if hosted and calls < budget:
             quarantine_reasons.append(f"llm_calls={calls} < iterations={budget}")
-        if arm != "llm" and calls != 0:
+        if not hosted and calls != 0:
             quarantine_reasons.append(f"deterministic arm recorded llm_calls={calls}")
     quarantined = bool(quarantine_reasons)
 
@@ -315,7 +329,9 @@ def classify(audit: dict, arm: str, task: str) -> dict:
             else "not_repaired"
         )
 
-    mode, basis = miss_mode(audit, task, verdict, negative, arm)
+    mode, basis = miss_mode(
+        audit, task, verdict, negative, "llm" if hosted else "deterministic"
+    )
     telemetry = manifest.get("backend_telemetry") or {}
     return {
         "runner_keep": manifest.get("keep"),
@@ -372,6 +388,14 @@ def summarise(cells: List[dict]) -> dict:
     deterministic comparator's; the loop/driver agreement is counted over the
     measured cells only, with the negative control published separately.
     """
+    comparator_arms = {
+        a["measured_kept"]
+        for a in (
+            summarise_arm([c for c in cells if c["arm"] == name])
+            for name in {c["arm"] for c in cells}
+        )
+        if a["backend_calls"] == 0
+    }
     by_arm = {}
     for arm in sorted({c["arm"] for c in cells}):
         rows = [c for c in cells if c["arm"] == arm]
@@ -396,6 +420,9 @@ def summarise(cells: List[dict]) -> dict:
             c for c in neg_compared if agree(c["verdict"], c["loop_claimed_success"])
         ]
         by_arm[arm] = {
+            "model_digest": next(
+                (c["model_digest"] for c in rows if c.get("model_digest")), None
+            ),
             "measured_kept": len(kept),
             "measured_total": len(measured),
             "measured_kept_tasks": sorted(c["task"] for c in kept),
@@ -439,12 +466,21 @@ def summarise(cells: List[dict]) -> dict:
                 for c in neg
             ],
         }
-    if "deterministic" in by_arm and "llm" in by_arm:
-        by_arm["deterministic"]["comparator_kept"] = by_arm["deterministic"][
-            "measured_kept"
-        ]
-        by_arm["llm"]["comparator_kept"] = by_arm["deterministic"]["measured_kept"]
+    # the deterministic comparator is the no-backend-call arm; every hosted
+    # arm publishes the comparator's measured result beside its own
+    comparator = next(iter(comparator_arms), None)
+    for arm, block in by_arm.items():
+        block["comparator_kept"] = comparator
     return by_arm
+
+
+def summarise_arm(rows: List[dict]) -> dict:
+    """The per-arm counts, so the comparator can be found by its call count."""
+    measured = [c for c in rows if c["measured"] and not c["quarantined"]]
+    return {
+        "measured_kept": sum(1 for c in measured if c["verdict"] == "repaired"),
+        "backend_calls": sum(c["backend_calls"] or 0 for c in rows),
+    }
 
 
 def assert_runner_equivalence(cells: List[dict]) -> List[str]:
@@ -814,13 +850,16 @@ def main() -> int:
         args.doc_out.parent.mkdir(parents=True, exist_ok=True)
         args.doc_out.write_text(document_markdown(headline, cells))
         print(f"results document written: {args.doc_out}")
-    llm = by_arm.get("llm", {})
-    print(
-        f"headline: llm measured {llm.get('measured_kept')}/{llm.get('measured_total')} "
-        f"kept (bar {BAR}); comparator {llm.get('comparator_kept')}; "
-        f"loop/driver {llm.get('loop_driver_agreement')}; "
-        f"{llm.get('backend_calls')} calls / {llm.get('backend_errors')} errors"
-    )
+    for arm in sorted(by_arm):
+        block = by_arm[arm]
+        print(
+            f"headline[{arm}]: measured {block.get('measured_kept')}/"
+            f"{block.get('measured_total')} kept (bar {BAR}); comparator "
+            f"{block.get('comparator_kept')}; loop/driver "
+            f"{block.get('loop_driver_agreement')}; "
+            f"{block.get('backend_calls')} calls / {block.get('backend_errors')} errors"
+            f"; model {block.get('model_digest')}"
+        )
     print(f"headline written: {args.out}")
     return 0
 
