@@ -150,8 +150,9 @@ def _generate_report(run: dict) -> str:
     scenario_config = run.get("scenario_config", {})
     buildings = scenario_config.get("buildings", [])
     timestep_minutes = scenario_config.get("timestep_minutes", 15)
-    effective_timestep = (
-        scenario_config.get("effective_timestep_minutes") or timestep_minutes
+    effective_timestep = scenario_config.get("effective_timestep_minutes")
+    effective_label = (
+        f"{effective_timestep} min" if effective_timestep is not None else "unknown"
     )
 
     lines = [
@@ -166,7 +167,7 @@ def _generate_report(run: dict) -> str:
         "",
         "## Scenario Configuration",
         "",
-        f"- Timestep: {timestep_minutes} min (effective: {effective_timestep} min)",
+        f"- Timestep: {timestep_minutes} min (effective: {effective_label})",
         f"- Buildings: {len(buildings)}",
     ]
 

@@ -778,8 +778,10 @@ export function CommunityCanvas(_props: CommunityCanvasProps) {
             </div>
           </div>
 
-          {/* Time player (playback controls) */}
-          <div className="absolute bottom-2 left-2 right-2 p-2 bg-surface/90 backdrop-blur rounded-lg border border-border/30 flex flex-col items-center gap-2 z-50">
+          {/* Time player (playback controls) — stacked above the Map/Table toggle
+              (which sits at bottom-2) so the two overlays never overlap and the
+              toggle stays pointer-reachable at every viewport (MVP walkthrough D5). */}
+          <div className="absolute bottom-[64px] left-2 right-2 p-2 bg-surface/90 backdrop-blur rounded-lg border border-border/30 flex flex-col items-center gap-2 z-50">
             <TimePlayer />
           </div>
 

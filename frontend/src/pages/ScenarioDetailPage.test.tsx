@@ -131,3 +131,28 @@ describe('ScenarioDetailPage keyboard flow', () => {
     expect(mockApi.cancelSimulation).toHaveBeenCalledWith('run_1')
   })
 })
+
+describe('ScenarioDetailPage effective timestep header', () => {
+  it('shows the run effective timestep when known', async () => {
+    mockApi.getRuns.mockResolvedValue([
+      { ...(completedRun as any), scenario_config: { effective_timestep_minutes: 60 } } as never,
+    ])
+    renderDetail()
+    await screen.findByText(/60 min steps/)
+  })
+
+  it('shows an unknown step size when the run effective timestep is null', async () => {
+    mockApi.getRuns.mockResolvedValue([
+      { ...(completedRun as any), scenario_config: { effective_timestep_minutes: null } } as never,
+    ])
+    renderDetail()
+    await screen.findByText(/step size unknown/)
+    expect(screen.queryByText(/15 min steps/)).not.toBeInTheDocument()
+  })
+
+  it('shows the configured step when no run exists', async () => {
+    mockApi.getRuns.mockResolvedValue([])
+    renderDetail()
+    await screen.findByText(/15 min steps/)
+  })
+})
