@@ -684,11 +684,16 @@ def document_markdown(headline: dict, cells: List[dict]) -> str:
         'transformation that individually flips the real detector)".'
     )
     ap(
-        '**(d) the model-change disclosure note:** "the LLM-arm model for this '
-        "benchmark was `poolside/laguna-xs-2.1` on NVIDIA NIM (the 383 release "
-        "bundle remains that run's record of provenance); results from a second "
-        "arm are reported beside it with their own numbers whenever they "
-        'exist."'
+        '**(d) the model-change disclosure note:** "the LLM-arm model of the '
+        "code-repair benchmark is `poolside/laguna-xs-2.1` on NVIDIA NIM (the "
+        "383 release bundle remains that run's record of provenance), a "
+        "different model from the M2a screen's "
+        "`nvidia/nemotron-3.5-lightning-30b-a3b` and from the M2b "
+        "hostile-proposer leg; any further arm's results are published beside "
+        'it with their own numbers." NOTE: no clause of the paper currently '
+        "names the code-repair benchmark's model (the A2 clauses say \"a hosted "
+        'model in the loop"), so this note introduces the name rather than '
+        "replacing one - see the model-identity inventory in the run record."
     )
     ap(
         '**(e) the operative-acceptance clause:** "a repair is scored when the '
