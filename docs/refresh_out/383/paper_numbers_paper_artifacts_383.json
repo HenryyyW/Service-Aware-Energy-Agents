@@ -1,6 +1,6 @@
 {
  "bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
- "revision": "WORKTREE",
+ "revision": "HEAD",
  "quantities": [
   {
    "key": "table3.A.multi_agent",

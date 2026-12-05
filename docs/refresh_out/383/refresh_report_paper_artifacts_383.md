@@ -1,4 +1,4 @@
-# Paper-number refresh report — bundle `paper_artifacts_383` @ `WORKTREE`
+# Paper-number refresh report — bundle `paper_artifacts_383` @ `HEAD`
 
 * 109 quantities checked: 107 bundle-derived reproduced, 0 mismatched, 2 external (not bundle-derived).
 
