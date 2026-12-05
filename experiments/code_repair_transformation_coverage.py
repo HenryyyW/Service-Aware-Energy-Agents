@@ -17,7 +17,7 @@ attempt.
 Usage:
     python -m experiments.code_repair_transformation_coverage [--out PATH]
 
-Output: a JSON report (default /tmp/opencode/code_repair_transformation_coverage.json)
+Output: a JSON report (default docs/reviewer_response/code_repair_transformation_coverage.json)
 and a one-line summary on stdout.
 """
 
@@ -111,7 +111,8 @@ def main() -> int:
     ap.add_argument(
         "--out",
         type=Path,
-        default=Path("/tmp/opencode/code_repair_transformation_coverage.json"),
+        default=ROOT / "docs" / "reviewer_response"
+        / "code_repair_transformation_coverage.json",
     )
     args = ap.parse_args()
 

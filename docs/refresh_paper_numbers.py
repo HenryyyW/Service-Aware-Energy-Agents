@@ -2134,6 +2134,32 @@ EXTERNAL_PATHS = {
 # missing the derived literal is a string the paper cannot contain, so the gate
 # FAILS instead of silently passing on a stale hardcoded clause.
 CODE_REPAIR_BAR = 7
+# The deterministic comparator's executable atomic transformation coverage and
+# the Project Partner's approved wording are repo-resident measurements /
+# decisions with their own files: the refresh reads them, never retypes them.
+COVERAGE_JSON = (
+    REPO / "docs" / "reviewer_response" / "code_repair_transformation_coverage.json"
+)
+WORDING_JSON = REPO / "docs" / "reviewer_response" / "paper_wording_approved.json"
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+_WORD_NUMBERS = {
+    0: "zero",
+    1: "one",
+    2: "two",
+    3: "three",
+    4: "four",
+    5: "five",
+    6: "six",
+    7: "seven",
+    8: "eight",
+    9: "nine",
+    10: "ten",
+}
+
+
+def _words(n: int) -> str:
+    """Counts spelled as words, the way the paper's sentences spell them."""
+    return _WORD_NUMBERS.get(n, str(n))
 
 
 def code_repair_headline() -> Optional[dict]:
@@ -2141,6 +2167,61 @@ def code_repair_headline() -> Optional[dict]:
     if not path.is_file():
         return None
     return json.loads(path.read_text())
+
+
+def code_repair_coverage() -> Optional[dict]:
+    path = COVERAGE_JSON
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text())
+
+
+def code_repair_coverage_literal() -> Optional[str]:
+    """The comparator's atomic coverage as the paper's clauses spell it (2 of 9)."""
+    cov = code_repair_coverage()
+    if not cov:
+        return None
+    m = re.match(r"^(\d+)\s*/\s*(\d+)$", str(cov.get("coverage", "")))
+    if not m:
+        return None
+    return f"{m.group(1)} of {m.group(2)}"
+
+
+def _coverage_pair() -> Optional[Tuple[str, str]]:
+    """The atomic coverage as (n, total) - "2", "9" for the paper's phrasing."""
+    cov = code_repair_coverage()
+    if not cov:
+        return None
+    m = re.match(r"^(\d+)\s*/\s*(\d+)$", str(cov.get("coverage", "")))
+    return (m.group(1), m.group(2)) if m else None
+
+
+def wording_approval() -> dict:
+    path = WORDING_JSON
+    if not path.is_file():
+        return {"sentences": []}
+    return json.loads(path.read_text())
+
+
+def literal_pattern(literal: str) -> "re.Pattern":
+    """A pattern that matches the same clause shape with any numbers.
+
+    The refresh never hand-types a number: to move the paper from a stale number
+    to the derived one it matches the clause shape (numbers wildcarded) and
+    rewrites the whole derived literal into it.
+    """
+    chunks: List[str] = []
+    for token in literal.split():
+        parts: List[str] = []
+        last = 0
+        for m in _NUMBER.finditer(token):
+            parts.append(re.escape(token[last : m.start()]))
+            parts.append(r"\d+(?:\.\d+)?")
+            last = m.end()
+        parts.append(re.escape(token[last:]))
+        chunks.append("".join(parts))
+    # the tex wraps lines, so any run of whitespace matches between tokens
+    return re.compile(r"\s+".join(chunks))
 
 
 def code_repair_literals() -> Tuple[List[str], dict]:
@@ -2185,22 +2266,224 @@ def code_repair_literals() -> Tuple[List[str], dict]:
     error_phrase = "zero backend" if errors == 0 else f"{errors} backend"
     # the paper writes the agreement as words ("10 of 10"), not as a ratio
     agreement_text = str(agreement).replace("/", " of ")
+    coverage = code_repair_coverage_literal()
+    if coverage is None:
+        return (
+            [
+                "code-repair atomic-transformation coverage missing: "
+                "docs/reviewer_response/code_repair_transformation_coverage.json"
+            ],
+            {"headline": headline},
+        )
+    measured = llm.get("loop_driver_agreement_measured") or {}
+    m_agreed = measured.get("agreed")
+    m_compared = measured.get("compared")
+    if m_agreed is None or m_compared is None:
+        return (
+            ["code-repair headline has no measured-cells-only agreement count"],
+            {"headline": headline},
+        )
+    # the comparator is published with the scope of what it could attempt
+    comparator_clause = (
+        f"deterministic comparator {comparator} of {total} measured repairs "
+        f"with executable atomic transformation coverage {coverage}"
+    )
+    # the agreement clause keeps its wording; the measured-cells-only denominator
+    # is a parenthesis, per the Project Partner's approval
+    agreement_measured = (
+        f"{agreement_text} ({m_agreed} of {m_compared} over the measured cells)"
+    )
+    # each A2 clause is one derived literal: the numbers come from the headline,
+    # the words are the paper's own wording, so a clause can be rewritten whole
+    # (never a fragment that could match more than one place in the tex)
     literals = [
-        # abstract, arxiv_main.tex L132-136
-        f"repairs {kept} of {total} seeded controller defects against a pre-registered bar of",
-        f"{CODE_REPAIR_BAR} of {total} (deterministic comparator {comparator} of {total}, loop and driver verdicts",
+        # abstract, arxiv_main.tex L132-136 (numbers only; the clause's wording
+        # is unchanged, including the short comparator form)
+        f"repairs {kept} of {total} seeded controller defects against a "
+        f"pre-registered bar of {CODE_REPAIR_BAR} of {total} (deterministic "
+        f"comparator {comparator} of {total}, loop and driver verdicts "
         f"agreeing {agreement_text})",
         # repair-loop section, L204-208
-        f"repairs {kept} of {total} seeded",
-        f"bar of {CODE_REPAIR_BAR} of {total} (deterministic comparator {comparator} of {total}; "
-        f"{calls} backend calls, {error_phrase}",
-        f"errors, loop and driver verdicts agreeing {agreement_text})",
+        f"repairs {kept} of {total} seeded controller defects with a hosted "
+        f"model in the loop, against a pre-registered bar of "
+        f"{CODE_REPAIR_BAR} of {total} ({comparator_clause}; {calls} backend "
+        f"calls, {error_phrase} errors, loop and driver verdicts agreeing "
+        f"{agreement_measured})",
         # conclusion, L299-301
-        f"repairs {kept} of {total} defects with the agent arm",
-        f"against a pre-registered bar of {CODE_REPAIR_BAR} of {total} (deterministic comparator {comparator} of {total};",
-        f"loop and driver verdicts agreeing {agreement_text}, both arms unpooled)",
+        f"nine seeded controller defects repairs {kept} of {total} defects with "
+        f"the agent arm against a pre-registered bar of {CODE_REPAIR_BAR} of "
+        f"{total} ({comparator_clause}; loop and driver verdicts agreeing "
+        f"{agreement_measured}, both arms unpooled)",
     ]
-    return literals, {"headline": headline}
+    # the Project Partner's approved sentences travel with the numbers: the gate
+    # fails unless the paper carries them verbatim too
+    literals.extend(approved_writing_literals(headline, literals))
+    return literals, {"headline": headline, "atomic_coverage": coverage}
+
+
+def approved_writing_literals(headline: dict, literals: List[str]) -> List[str]:
+    """The Project Partner's approved sentences, re-rendered and asserted.
+
+    The numbers inside the approved sentences are rendered from the headline and
+    the coverage report and compared with the approved text: a drift between the
+    two is a mismatch the gate reports, so the paper can never carry an approved
+    sentence whose numbers no longer match the measured record.
+    """
+    approval = wording_approval()
+    llm = headline.get("arms", {}).get(headline.get("paper_claim_arm", "llm"), {})
+    cells = headline.get("cells", [])
+    total = llm.get("measured_total")
+    comparator = llm.get("comparator_kept")
+    coverage_pair = _coverage_pair()
+    if coverage_pair is None:
+        return ["code-repair atomic-transformation coverage unreadable"]
+    misses = [
+        c
+        for c in cells
+        if c.get("arm") == headline.get("paper_claim_arm", "llm")
+        and c.get("verdict") == "not_repaired"
+    ]
+    counts = {
+        m: sum(1 for c in misses if c.get("miss_mode") == m)
+        for m in ("defect unchanged", "wrong direction", "insufficient magnitude")
+    }
+    rendered = (
+        f"The {_words(len(misses))} misses are content failures rather than parse "
+        f"failures: of the {_words(len(misses))} missed defects, "
+        f"{_words(counts['defect unchanged'])} left the defect's own measurement "
+        f"unchanged, {_words(counts['wrong direction'])} moved it in the wrong "
+        f"direction, and {_words(counts['insufficient magnitude'])} moved it an "
+        f"insufficient distance, while every cell that converted produced a "
+        f"behaviour-changing patch; the deterministic comparator's "
+        f"{comparator} of {total} is bounded by its catalogue, which can express "
+        f"{coverage_pair[0]} of the {coverage_pair[1]} repairs atomically."
+    )
+    out: List[str] = []
+    for s in approval.get("sentences", []):
+        key = s.get("key")
+        approved = s.get("approved")
+        if key == "b_transformation_coverage":
+            if rendered != approved:
+                return [
+                    "approved sentence (b) no longer matches the record: "
+                    f"rendered={rendered!r} approved={approved!r}"
+                ]
+            out.append(approved)
+        elif key in ("e_operative_acceptance", "d_model_disclosure"):
+            if not approved:
+                return [f"approved sentence {key} has no text"]
+            out.append(approved)
+        elif key == "c_comparator_qualifier_repair_loop":
+            if norm(approved) not in norm(literals[1]):
+                return [
+                    "approved comparator qualifier (repair-loop clause) no longer "
+                    "matches the derived literal: derived="
+                    f"{literals[1]!r} approved={approved!r}"
+                ]
+        elif key == "c_comparator_qualifier_conclusion":
+            if norm(approved) not in norm(literals[2]):
+                return [
+                    "approved comparator qualifier (conclusion clause) no longer "
+                    "matches the derived literal: derived="
+                    f"{literals[2]!r} approved={approved!r}"
+                ]
+    return out
+
+
+def apply_wording() -> int:
+    """Apply the derived numbers and the approved sentences to the paper tex.
+
+    Mechanical only: every number comes from the derived literals (matched by
+    clause shape with the numbers wildcarded, so a stale number can never be
+    retyped) and every sentence comes from the Project Partner's approval file.
+    Idempotent: an already-applied literal is reported and skipped. Only the
+    paper tex is written, and the caller must re-run the check afterwards.
+    """
+    literals, value = code_repair_literals()
+    bad = [
+        lit
+        for lit in literals
+        if ("missing" in lit or "no longer matches" in lit or "incomplete" in lit)
+    ]
+    if bad:
+        for lit in bad:
+            print(f"[refuse] {lit}", file=sys.stderr)
+        return 2
+    tex_path = REPO / TEX
+    tex = tex_path.read_text()
+    before = tex
+    applied: List[Dict[str, str]] = []
+    approval = wording_approval()
+
+    # 1) the three A2 clauses, rewritten whole from the derived literals inside
+    # their anchors (the paper's own words bound the span; every number in the
+    # new text comes from the headline, never from the tex)
+    for clause in approval.get("clauses", []):
+        idx = clause.get("literal_index")
+        lit = literals[idx] if idx is not None and idx < len(literals) else None
+        if lit is None:
+            print(
+                f"[refuse] clause {clause.get('key')}: no derived literal",
+                file=sys.stderr,
+            )
+            return 2
+        if norm(lit) in norm(tex):
+            continue  # already applied
+        a0 = clause.get("start_anchor")
+        a1 = clause.get("end_anchor")
+        if not a0 or not a1 or tex.count(a0) != 1 or tex.count(a1) != 1:
+            print(
+                f"[refuse] clause {clause.get('key')}: anchors are not unique "
+                f"(start={tex.count(a0) if a0 else 0}, "
+                f"end={tex.count(a1) if a1 else 0})",
+                file=sys.stderr,
+            )
+            return 2
+        i = tex.find(a0) + len(a0)
+        j = tex.find(a1, i)
+        old = " ".join(tex[i:j].split())
+        tex = tex[:i] + "\n" + lit + tex[j:]
+        applied.append(
+            {
+                "old": old,
+                "new": " ".join(lit.split()),
+                "kind": clause.get("key", "derived"),
+            }
+        )
+
+    # 2) the approved sentences (static text inserted at their approved anchors)
+    for s in approval.get("sentences", []):
+        text = s.get("approved")
+        key = s.get("key")
+        if not text or key in (
+            "c_comparator_qualifier_repair_loop",
+            "c_comparator_qualifier_conclusion",
+        ):
+            continue  # carried by the derived clauses above
+        if norm(text) in norm(tex):
+            continue
+        anchor = s.get("anchor_before")
+        if not anchor or tex.count(anchor) != 1:
+            print(
+                f"[refuse] sentence {key}: anchor is not unique in the tex",
+                file=sys.stderr,
+            )
+            return 2
+        tex = tex.replace(anchor, anchor + " " + text, 1)
+        applied.append({"old": anchor, "new": anchor + " " + text, "kind": key})
+
+    if tex == before:
+        print("nothing to apply: the tex already carries the derived numbers "
+              "and the approved sentences")
+        return 0
+    tex_path.write_text(tex)
+    print(f"applied {len(applied)} edit(s) to {TEX}:")
+    for a in applied:
+        print(f"  [{a['kind']}]")
+        print(f"    - {a['old']}")
+        print(f"    + {a['new']}")
+    print("re-run the refresh check: it must report 0 mismatches")
+    return 0
 
 
 def check_external(overrides: Dict[str, str]) -> List[Q]:
@@ -2644,6 +2927,10 @@ def main() -> int:
                     help="write the three §4.5 LaTeX tables to this path and exit")
     ap.add_argument("--dry-run", action="store_true",
                     help="compare only; never suggests editing the tex (default behaviour anyway)")
+    ap.add_argument("--apply-wording", action="store_true",
+                    help="write the derived numbers and the Project Partner's approved "
+                         "sentences into the paper tex (mechanical; re-run the check "
+                         "afterwards and require 0 mismatches)")
     ap.add_argument("--reporting", choices=["mean-ci", "median"], default="mean-ci",
                     help="PAIRED-DELTA convention: mean-ci = the committed 381 paper "
                          "(mean ± 95%% CI half-width); median = the D1 protocol on the 382 "
@@ -2657,6 +2944,9 @@ def main() -> int:
     global REPORTING, PER_ARM
     REPORTING = args.reporting
     PER_ARM = args.per_arm
+
+    if args.apply_wording:
+        return apply_wording()
 
     bundle = args.bundle.resolve()
     if not bundle.is_dir():

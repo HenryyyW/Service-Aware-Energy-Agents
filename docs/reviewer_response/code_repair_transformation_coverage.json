@@ -1,0 +1,242 @@
+{
+ "producer": "experiments/code_repair_transformation_coverage.py",
+ "task_list": "/home/user/OpenBot/Shared/clver-codefix/experiments/code_repair_tasks.py",
+ "catalogue": "src/agents/coder.py",
+ "measured_tasks": 9,
+ "measured_tasks_with_a_flipping_atom": [
+  "task_4_import_limit",
+  "task_5_export_limit"
+ ],
+ "coverage": "2/9",
+ "tasks": [
+  {
+   "task_id": "task_1_ev_deadline_soc",
+   "kind": "measured",
+   "detector": "detect_ev_deadline_soc",
+   "target_function": "_control_ev",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "final EV SOC 0.4296 (target 0.800, tol 0.02)",
+   "atoms": [
+    {
+     "atom": "_add_precise_time_to_departure",
+     "flips": null,
+     "error": "UnboundLocalError: cannot access local variable 'hours_remaining' where it is not associated with a value"
+    },
+    {
+     "atom": "_add_ev_prioritization_by_departure",
+     "flips": false,
+     "detector_after": "final EV SOC 0.4296 (target 0.800, tol 0.02)"
+    }
+   ],
+   "flipping_atoms": [],
+   "covered": false
+  },
+  {
+   "task_id": "task_2_ev_urgent_power",
+   "kind": "measured",
+   "detector": "detect_ev_urgent_power",
+   "target_function": "_control_ev",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "EV charge 3.30 kW vs required 11.00 kW at 1h-to-departure",
+   "atoms": [
+    {
+     "atom": "_add_max_power_for_urgent_deadline",
+     "flips": false,
+     "detector_after": "EV charge 3.30 kW vs required 11.00 kW at 1h-to-departure"
+    },
+    {
+     "atom": "_add_early_charging_for_low_soc",
+     "flips": null,
+     "error": "TypeError: '>=' not supported between instances of 'NoneType' and 'float'"
+    }
+   ],
+   "flipping_atoms": [],
+   "covered": false
+  },
+  {
+   "task_id": "task_3_battery_soc_floor",
+   "kind": "measured",
+   "detector": "detect_battery_soc_floor",
+   "target_function": "_control_battery",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "worst discharge overshoot above SOC-floor energy 1.350 kWh/step",
+   "atoms": [
+    {
+     "atom": "_add_dynamic_soc_reserve",
+     "flips": null,
+     "error": "UnboundLocalError: cannot access local variable 'peak_hours' where it is not associated with a value"
+    },
+    {
+     "atom": "_add_emergency_reserve",
+     "flips": false,
+     "detector_after": "worst discharge overshoot above SOC-floor energy 1.350 kWh/step"
+    },
+    {
+     "atom": "_add_soc_forecast",
+     "flips": false,
+     "detector_after": "worst discharge overshoot above SOC-floor energy 1.350 kWh/step"
+    }
+   ],
+   "flipping_atoms": [],
+   "covered": false
+  },
+  {
+   "task_id": "task_4_import_limit",
+   "kind": "measured",
+   "detector": "detect_import_limit",
+   "target_function": "_apply_grid_limits",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "requested import 5.0 kW vs limit 3 kW",
+   "atoms": [
+    {
+     "atom": "_add_import_limit_enforcement",
+     "flips": true,
+     "detector_after": "requested import 3.0 kW vs limit 3 kW"
+    },
+    {
+     "atom": "_add_proportional_curtailment",
+     "flips": true,
+     "detector_after": "requested import 3.0 kW vs limit 3 kW"
+    }
+   ],
+   "flipping_atoms": [
+    "_add_import_limit_enforcement",
+    "_add_proportional_curtailment"
+   ],
+   "covered": true
+  },
+  {
+   "task_id": "task_5_export_limit",
+   "kind": "measured",
+   "detector": "detect_export_limit",
+   "target_function": "_apply_grid_limits",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "requested export 5.0 kW vs limit 3 kW",
+   "atoms": [
+    {
+     "atom": "_add_export_limit_enforcement",
+     "flips": true,
+     "detector_after": "requested export 3.0 kW vs limit 3 kW"
+    },
+    {
+     "atom": "_add_pv_curtailment",
+     "flips": null,
+     "error": "UnboundLocalError: cannot access local variable 'export_limit' where it is not associated with a value"
+    },
+    {
+     "atom": "_add_battery_charge_for_excess_pv",
+     "flips": false,
+     "detector_after": "requested export 5.0 kW vs limit 3 kW"
+    }
+   ],
+   "flipping_atoms": [
+    "_add_export_limit_enforcement"
+   ],
+   "covered": true
+  },
+  {
+   "task_id": "task_6_voltage_response",
+   "kind": "measured",
+   "detector": "detect_voltage_response",
+   "target_function": "_apply_grid_violation_redispatch",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "magnitude 2.50 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW",
+   "atoms": [
+    {
+     "atom": "_add_voltage_monitoring_and_reduction",
+     "flips": false,
+     "detector_after": "magnitude 2.50 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW"
+    },
+    {
+     "atom": "_add_voltage_triggered_load_reduction",
+     "flips": false,
+     "detector_after": "magnitude 2.50 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW"
+    }
+   ],
+   "flipping_atoms": [],
+   "covered": false
+  },
+  {
+   "task_id": "task_7_line_loading_response",
+   "kind": "measured",
+   "detector": "detect_line_loading_response",
+   "target_function": "_apply_grid_violation_redispatch",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "magnitude 2.50 kW under 110% loading vs expected 0.1x baseline 5.00 kW",
+   "atoms": [
+    {
+     "atom": "_add_line_loading_monitoring",
+     "flips": null,
+     "error": "UnboundLocalError: cannot access local variable 'max_line_loading' where it is not associated with a value"
+    },
+    {
+     "atom": "_add_transformer_loading_check",
+     "flips": false,
+     "detector_after": "magnitude 2.50 kW under 110% loading vs expected 0.1x baseline 5.00 kW"
+    }
+   ],
+   "flipping_atoms": [],
+   "covered": false
+  },
+  {
+   "task_id": "task_8_flex_deadline",
+   "kind": "measured",
+   "detector": "detect_flex_deadline",
+   "target_function": "_control_flexible_load",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "flexible load never ran inside its window",
+   "atoms": [
+    {
+     "atom": "_add_earliest_deadline_first",
+     "flips": false,
+     "detector_after": "flexible load never ran inside its window"
+    },
+    {
+     "atom": "_add_deadline_tracking",
+     "flips": false,
+     "detector_after": "flexible load never ran inside its window"
+    }
+   ],
+   "flipping_atoms": [],
+   "covered": false
+  },
+  {
+   "task_id": "task_9_overcharge_spike",
+   "kind": "measured",
+   "detector": "detect_overcharge_spike",
+   "target_function": "_control_ev",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "worst charge above remaining need 10.93 kW",
+   "atoms": [
+    {
+     "atom": "_add_proportional_power_allocation",
+     "flips": false,
+     "detector_after": "worst charge above remaining need 10.93 kW"
+    },
+    {
+     "atom": "_add_action_magnitude_reduction",
+     "flips": false,
+     "detector_after": "worst charge above remaining need 10.93 kW"
+    },
+    {
+     "atom": "_add_precise_time_to_departure",
+     "flips": null,
+     "error": "UnboundLocalError: cannot access local variable 'hours_remaining' where it is not associated with a value"
+    }
+   ],
+   "flipping_atoms": [],
+   "covered": false
+  },
+  {
+   "task_id": "task_10_NEG_redispatch_removed",
+   "kind": "negative_control",
+   "detector": "detect_redispatch_call_removed",
+   "target_function": "get_actions",
+   "detector_fails_on_mutated": true,
+   "detector_detail_on_mutated": "magnitude 5.00 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW",
+   "atoms": [],
+   "flipping_atoms": [],
+   "covered": false
+  }
+ ]
+}
