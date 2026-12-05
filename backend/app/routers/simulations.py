@@ -233,6 +233,15 @@ async def _run_simulation_background(
         # Initialize coupler and controller
         coupler = SimulationCoupler(scenario, data_dir=data_dir)
 
+        # The adapter resolves the dataset-native timestep while constructing
+        # the coupler. Replace the pre-adapter snapshot immediately so the run
+        # record cannot keep a null effective timestep, including on terminal
+        # paths that never produce a trajectory.
+        _runs[run_id]["scenario_config"] = coupler.scenario_config.model_dump(
+            mode="json"
+        )
+        set_run(run_id, _runs[run_id])
+
         controller = _get_controller(controller_type, scenario, parameters)
 
         _couplers[run_id] = coupler
@@ -773,7 +782,11 @@ def _record_run_trajectories(run_id: str, coupler) -> None:
     Used on completion, failure and cancellation so every terminal state has
     the same trajectory/steps contract.
     """
+    # Refresh the resolved configuration before the history check: even a
+    # terminal run with no trajectory must not retain the pre-adapter null.
+    _runs[run_id]["scenario_config"] = coupler.scenario_config.model_dump(mode="json")
     if not getattr(coupler, "co_sim_history", None):
+        set_run(run_id, _runs[run_id])
         return
     effective_timestep = getattr(
         coupler.scenario_config, "effective_timestep_minutes", None

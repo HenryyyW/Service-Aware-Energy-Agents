@@ -403,6 +403,51 @@ def test_zero_pv_generation_is_an_explicit_no_record() -> None:
     assert energy["pv_self_consumption_basis"] == "not_available_zero_pv_generation"
 
 
+def test_adapter_resolved_timestep_replaces_null_in_run_and_manifest(
+    external_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scenario = ScenarioConfig(
+        scenario_id="effective_label",
+        name="Effective timestep label",
+        description="Pre-adapter null must become the dataset-native 60 minutes",
+        buildings=[BuildingConfig(building_id="building_1")],
+        timestep_minutes=15,
+        effective_timestep_minutes=None,
+    )
+    _install_fakes(monkeypatch, tmp_path, _HourlyDatasetCoupler)
+    run = _drive_run("run_effective_label", scenario, max_steps=1)
+
+    assert run["scenario_config"]["effective_timestep_minutes"] == 60
+    result = json.loads((Path(run["result_file"]).read_text()))
+    manifest = json.loads((Path(run["output_dir"]) / "manifest.json").read_text())
+    assert result["scenario_config"]["effective_timestep_minutes"] == 60
+    assert result["scenario_config"]["timestep_minutes"] == 15
+    assert manifest["effective_timestep_minutes"] == 60
+    assert manifest["timestep_minutes"] == 15
+    assert "Timestep: 15 min (effective: 60 min)" in reports._generate_report(run)
+    # The label fix is provenance-only; the recorded energy value is unchanged.
+    assert run["energy_metrics"]["grid_import_kwh"] == 12.5
+
+
+def test_unknown_effective_timestep_is_not_replaced_by_configured_value() -> None:
+    scenario = _scenario().model_dump(mode="json")
+    scenario["timestep_minutes"] = 15
+    scenario["effective_timestep_minutes"] = None
+    run = {
+        "run_id": "unknown_effective",
+        "scenario_id": scenario["scenario_id"],
+        "controller_type": "rule_based",
+        "status": "completed",
+        "start_time": datetime.utcnow().isoformat(),
+        "scenario_config": scenario,
+    }
+
+    report = reports._generate_report(run)
+
+    assert "Timestep: 15 min (effective: unknown)" in report
+    assert "effective: 15 min" not in report
+
+
 def test_cancel_persists_partial_steps(
     external_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
