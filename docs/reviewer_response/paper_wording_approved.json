@@ -24,7 +24,7 @@
       "literal_index": 1,
       "start_anchor": "the patched controller against the real test suite ---",
       "end_anchor": " The three misses are content failures",
-      "approved": "repairs 6 of 9 seeded controller defects with a hosted model in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 37 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement."
+      "approved": "repairs 6 of 9 seeded controller defects with \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 39 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement."
     },
     {
       "key": "a2_conclusion",
@@ -38,18 +38,32 @@
     {
       "key": "be_coverage_and_acceptance",
       "kind": "rendered",
-      "old": "The three misses are content failures rather than parse failures: of the three missed defects, one left the defect's own measurement unchanged, one moved it in the wrong direction, and one moved it an insufficient distance, while every cell that converted produced a behaviour-changing patch; the deterministic comparator's 0 of 9 is bounded by its catalogue, which can express 2 of the 9 repairs atomically. A repair is scored when the patched controller parses, runs clean, is non-cosmetic, passes the verification harness and flips the defect's own detector; output differences on a fixed comparison scenario are published per cell but are not part of the score, because that scenario is not the defect's diagnostic.",
-      "approved": "The three misses are content failures, not parse failures: one left the defect unchanged, one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+      "old": "The three misses are content failures, not parse failures: one left the defect unchanged, one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+      "approved": "The three misses are content failures, not parse failures: one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
       "render": "the miss-mode counts (three; one/one/one) rendered from the headline's per-cell records, spelled as words",
-      "anchor_before": "and not autonomous strategy\nimprovement."
+      "anchor_before": "and not autonomous strategy improvement."
     },
     {
       "key": "d_model_disclosure",
       "kind": "static",
-      "old": "The nine-defect code-repair benchmark's agent arm of record also ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token completion budget (the 383 release bundle remains that run's record of provenance), so the code-repair arm's model of record is a separate leg from both the M2a screen and the M2b hostile-proposer leg, and any further arm's results are published beside it with their own numbers.",
-      "approved": "The nine-defect code-repair benchmark's agent arm ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token budget (383 bundle: its provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg.",
-      "anchor_before": "with the digest, prompt\nhashes, temperature and seed in each manifest sufficient to re-run the same\nproposer.",
+      "old": "The nine-defect code-repair benchmark's agent arm ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token budget (383 bundle: its provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg.",
+      "approved": "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled.",
+      "anchor_before": "with the digest, prompt hashes, temperature and seed in each manifest sufficient to re-run the same proposer.",
       "render": "no number; model id, endpoint and settings read from experiments/run_code_repair.py at the reviewed commit; no relabelling of the P1 authoring leg, the M2b hostile-proposer leg or the recovery-pilot case study"
+    },
+    {
+      "key": "lightning_laguna_beside",
+      "kind": "rendered",
+      "old": null,
+      "approved": "The earlier arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope.",
+      "anchor_before": "The three misses are content failures, not parse failures: one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic."
+    },
+    {
+      "key": "lightning_outcome",
+      "kind": "rendered",
+      "old": null,
+      "approved": "The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved.",
+      "anchor_before": "The earlier arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope."
     }
   ],
   "prose_cuts": [

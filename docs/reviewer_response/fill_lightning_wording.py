@@ -32,6 +32,9 @@ PLACEHOLDER = re.compile(r"\{\{[A-Z_]+\}\}")
 def main() -> int:
     headline = json.loads(HEADLINE.read_text())
     approval = json.loads(APPROVAL.read_text())
+    # idempotent: an entry already registered is replaced, never duplicated
+    tex_now = (ROOT / "arxiv_submission" / "arxiv_main.tex").read_text()
+    tex_now_flat = " ".join(tex_now.split())
     lightning = approval.get("lightning") or {}
     arm_name = headline.get("paper_claim_arm", "llm")
     arm = headline["arms"][arm_name]
@@ -75,24 +78,43 @@ def main() -> int:
     # moves from "a hosted model in the loop" to the model id - both are in the
     # approved template above, nothing is typed here
 
-    # 2) the per-leg model-of-record sentence (old = the approved 2026-12-05
-    #    sentence the paper now carries)
+    # 2) the per-leg model-of-record sentence: the OLD text is the sentence the
+    #    paper carries now, found in the tex by its own prefix (never the
+    #    previous run's approved text, which the file may already carry)
     per_leg = [s for s in approval["sentences"] if s["key"] == "d_model_disclosure"][0]
-    per_leg["old"] = per_leg["approved"]
+    m = re.search(
+        r"The\s+nine-defect\s+code-repair\s+benchmark's\s+agent\s+arm.*?"
+        r"hostile-proposer\s+leg\.",
+        tex_now,
+        flags=re.S,
+    )
+    if not m:
+        print("[refuse] the per-leg sentence the paper carries was not found",
+              file=sys.stderr)
+        return 2
+    per_leg["old"] = " ".join(m.group(0).split())
     per_leg["approved"] = lightning["per_leg_sentence_new"]
+
+    def register(entry: dict) -> None:
+        key = entry["key"]
+        for i, s in enumerate(approval["sentences"]):
+            if s["key"] == key:
+                approval["sentences"][i] = entry
+                return
+        approval["sentences"].append(entry)
 
     # 3) the laguna arm beside it, in the repair-loop section (inserted after
     #    the miss-mode/acceptance sentence, which the apply writes first)
-    anchor = [
+    be = [
         s for s in approval["sentences"] if s["key"] == "be_coverage_and_acceptance"
-    ][0]["approved"]
-    approval["sentences"].append(
+    ][0]
+    register(
         {
             "key": "lightning_laguna_beside",
             "kind": "rendered",
             "old": None,
             "approved": lightning["laguna_beside_sentence"],
-            "anchor_before": anchor,
+            "anchor_before": " ".join(be["approved"].split()),
         }
     )
 
@@ -102,7 +124,7 @@ def main() -> int:
         if kept >= bar
         else lightning["outcome_sentences"]["bar_not_met"]
     )
-    approval["sentences"].append(
+    register(
         {
             "key": "lightning_outcome",
             "kind": "rendered",
@@ -115,7 +137,7 @@ def main() -> int:
     # 5) the bar-met-only conclusion entry (registered only when the bar is
     #    met; below the bar the existing sentence stays untouched)
     if kept >= bar:
-        approval["sentences"].append(
+        register(
             {
                 "key": "lightning_conclusion_bar_met",
                 "kind": "rendered",
@@ -126,23 +148,28 @@ def main() -> int:
         )
 
     # 6) the miss-mode clause is rendered from this run's per-cell records, so
-    #    its approved text is rewritten from the rendering the refresh checks
+    #    its approved text is rewritten from the rendering the refresh checks.
+    #    The file is written FIRST so the refresh (which re-reads it) sees the
+    #    filled clauses, then a second pass carries the rendered miss-mode text.
+    APPROVAL.write_text(json.dumps(approval, indent=2) + "\n")
+
     import refresh_paper_numbers as refresh
 
-    literals, value = refresh.code_repair_literals()
-    rendered_misses = None
-    for lit in literals:
-        if lit.startswith("The "):
-            rendered_misses = lit
-            break
-    if rendered_misses is None:
-        print("[refuse] the refresh rendered no miss-mode sentence", file=sys.stderr)
-        return 2
+    rendered_misses = refresh.render_miss_mode_sentence(headline)
     for s in approval["sentences"]:
         if s["key"] == "be_coverage_and_acceptance":
+            # the sentence the paper carries now is the old text for the swap
+            m = re.search(
+                r"The\s+three\s+misses\s+are\s+content\s+failures.*?diagnostic\.",
+                tex_now,
+                flags=re.S,
+            )
+            s["old"] = " ".join(m.group(0).split()) if m else s.get("old")
+            s["anchor_before"] = "and not autonomous strategy improvement."
             s["approved"] = rendered_misses
-
     APPROVAL.write_text(json.dumps(approval, indent=2) + "\n")
+    literals, value = refresh.code_repair_literals()
+    print("derived literals after the fill:", len(literals))
     print(
         f"filled for {arm_name} (digest {digest}): "
         f"{kept}/{total} measured repairs, {calls} calls, {errors} errors, "

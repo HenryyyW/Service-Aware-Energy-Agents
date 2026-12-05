@@ -79,3 +79,33 @@ appears, report it — do not widen the page window or the overfull budget
 3. **L1348-1350** `an explicit EV service trade-off that we report rather than resolve` (69). Borderline: it is the paper's honesty stance about a real trade-off.
 4. **L1244-1245** `as well as a safety null` (32). Borderline: it labels the M2a result, even though the label appears elsewhere.
 5. **Abstract L132-134** `a component result we report at its measured level rather than as a platform claim` (82). Borderline: "not a platform claim" is a scope caveat.
+---
+
+## After the lightning swap: measured candidates (2026-12-05, built here)
+
+The post-lightning wording is applied to the branch tex through the refresh
+only. It measures **+1,277 characters against main** (the model named in the
+repair-loop clause, the call accounting 37 -> 39, the miss-mode sentence for
+this run's modes, the laguna-beside sentence, the outcome sentence, and the
+per-leg model-of-record sentence). Three candidates were built here with the
+CI's four pdflatex passes (TinyTeX 2026.11 in `~/.local/bin/pdflatex`, all
+packages and cm-super present) and `scripts/check_paper_build.py` with
+`--min-pages 20 --max-pages 26 --max-overfull 5 --overfull-pt 20`:
+
+| Candidate | Contents | vs main | Pages | Undefined refs | Overfull >20pt | Build check |
+|---|---|---|---|---|---|---|
+| v3 | swap + the 11 claim-free cuts | +517 chars | **27** | 0 | 5 (budget 5) | FAIL page count |
+| v4 | v3 + the swap's two restatements removed (the laguna-beside and outcome sentences, both of which survive verbatim in the per-leg passage and the conclusion) | +224 chars | **27** | 0 | 5 (budget 5) | FAIL page count |
+| v5 | v4 + four of the five BORDERLINE cuts (B1, B2, B3, B5; B4 was not applicable) | -134 chars | **26** | 0 | 5 (budget 5) | PASS |
+
+Candidates and their patches are in
+`/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/candidate_26page_v3|v4|v5/`
+(each with its `arxiv_main.tex`, its diff and, for v3, its build; v5's build
+evidence is `paper_build_v5.json`). The refresh gate passes on all three (the
+`comfort.zero` literal is intact).
+
+**Decision the Project Partner / the user owns**: v5 is the only measured
+candidate that fits 26 pages, and it needs four borderline cuts, each of which
+removes a claim-adjacent phrase (see the borderline list above). v4 needs none
+of them but measures 27 pages. The page window and the overfull budget are
+project-level decisions and were not widened here.

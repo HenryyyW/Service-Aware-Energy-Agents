@@ -2332,6 +2332,39 @@ def code_repair_literals() -> Tuple[List[str], dict]:
     return literals, {"headline": headline, "atomic_coverage": coverage}
 
 
+def render_miss_mode_sentence(headline: dict) -> str:
+    """The miss-mode + acceptance sentence, rendered from the per-cell records.
+
+    The wording pattern is the approved one; the counts and the named modes come
+    from the claim arm's own cells, so a different arm's failures never inherit
+    another arm's sentence. Used by the approval assertion and by the
+    post-lightning fill (which writes the rendered text as the approved text).
+    """
+    headline_arm = headline.get("paper_claim_arm", "llm")
+    misses = [
+        c
+        for c in headline.get("cells", [])
+        if c.get("arm") == headline_arm and c.get("verdict") == "not_repaired"
+    ]
+    modes = [
+        ("defect unchanged", "one left the defect unchanged"),
+        ("wrong direction", "one moved it the wrong way"),
+        ("insufficient magnitude", "one moved it too little"),
+    ]
+    mode_clause = ", ".join(
+        text for name, text in modes if any(c.get("miss_mode") == name for c in misses)
+    )
+    head = "miss is" if len(mode_clause.split(", ")) == 1 else "misses are"
+    return (
+        f"The {_words(len(misses))} {head} content failures, not parse "
+        f"failures: {mode_clause}. A repair scores when the patched controller "
+        f"parses, runs clean, is not cosmetic, passes the verification harness "
+        f"and flips the defect's detector; the fixed-scenario output difference "
+        f"is published per cell but not scored, as that scenario is not the "
+        f"defect's diagnostic."
+    )
+
+
 def approved_writing_literals(headline: dict, literals: List[str]) -> List[str]:
     """The Project Partner's approved wording, re-rendered and asserted.
 
@@ -2342,35 +2375,7 @@ def approved_writing_literals(headline: dict, literals: List[str]) -> List[str]:
     carry an approved sentence whose numbers no longer match the measurement.
     """
     approval = wording_approval()
-    headline_arm = headline.get("paper_claim_arm", "llm")
-    misses = [
-        c
-        for c in headline.get("cells", [])
-        if c.get("arm") == headline_arm and c.get("verdict") == "not_repaired"
-    ]
-    # the miss-mode clause is rendered from the per-cell records (the approved
-    # wording pattern, the counts from the run) so a different arm's failures
-    # never inherit another arm's sentence
-    modes = [
-        ("defect unchanged", "one left the defect unchanged"),
-        ("wrong direction", "one moved it the wrong way"),
-        ("insufficient magnitude", "one moved it too little"),
-    ]
-    mode_clause = ", ".join(
-        text for name, text in modes if any(c.get("miss_mode") == name for c in misses)
-    )
-    if len(mode_clause.split(", ")) == 1:
-        head = "miss is"
-    else:
-        head = "misses are"
-    rendered = (
-        f"The {_words(len(misses))} {head} content failures, not parse "
-        f"failures: {mode_clause}. A repair scores when the patched controller "
-        f"parses, runs clean, is not cosmetic, passes the verification harness "
-        f"and flips the defect's detector; the fixed-scenario output difference "
-        f"is published per cell but not scored, as that scenario is not the "
-        f"defect's diagnostic."
-    )
+    rendered = render_miss_mode_sentence(headline)
     out: List[str] = []
     for clause in approval.get("clauses", []):
         idx = clause.get("literal_index")

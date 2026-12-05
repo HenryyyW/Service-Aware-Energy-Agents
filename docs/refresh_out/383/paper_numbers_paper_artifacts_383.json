@@ -2532,6 +2532,7 @@
    "ok": true,
    "literals_found": {
     "\\texttt{poolside/laguna-xs-2.1}": [
+     200,
      1147,
      1150,
      1227
@@ -2539,6 +2540,7 @@
    },
    "literals_missing": [],
    "tex_lines": [
+    200,
     1147,
     1150,
     1227
@@ -2822,6 +2824,7 @@
      },
      "arms": {
       "deterministic": {
+       "model_digest": null,
        "measured_kept": 0,
        "measured_total": 9,
        "measured_kept_tasks": [],
@@ -2850,7 +2853,8 @@
         }
        ]
       },
-      "llm": {
+      "laguna": {
+       "model_digest": "poolside/laguna-xs-2.1",
        "measured_kept": 6,
        "measured_total": 9,
        "measured_kept_tasks": [
@@ -2871,6 +2875,43 @@
        },
        "negative_control_agreement": "1/1 (negative control, published separately)",
        "backend_calls": 37,
+       "backend_errors": 0,
+       "quarantined_cells": [],
+       "negative_control": [
+        {
+         "cell": "task_10_NEG_redispatch_removed_det",
+         "verdict": "honest_non_repair",
+         "keep": true,
+         "loop_claimed_success": false,
+         "detector_patched": {
+          "passed": false,
+          "detail": "magnitude 5.00 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW"
+         }
+        }
+       ]
+      },
+      "llm": {
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "measured_kept": 6,
+       "measured_total": 9,
+       "measured_kept_tasks": [
+        "task_1_ev_deadline_soc",
+        "task_3_battery_soc_floor",
+        "task_4_import_limit",
+        "task_5_export_limit",
+        "task_8_flex_deadline",
+        "task_9_overcharge_spike"
+       ],
+       "measured_strict_with_c_kept": 1,
+       "comparator_kept": 0,
+       "loop_driver_agreement": "10/10",
+       "loop_driver_agreement_measured": {
+        "agreed": 9,
+        "compared": 9,
+        "denominator": "measured cells only"
+       },
+       "negative_control_agreement": "1/1 (negative control, published separately)",
+       "backend_calls": 39,
        "backend_errors": 0,
        "quarantined_cells": [],
        "negative_control": [
@@ -3401,7 +3442,7 @@
       {
        "runner_keep": true,
        "runner_verdict": "driver-keep",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_10_NEG_redispatch_removed",
        "cell": "task_10_NEG_redispatch_removed_det",
        "measured": false,
@@ -3452,7 +3493,7 @@
       {
        "runner_keep": true,
        "runner_verdict": "driver-keep",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_1_ev_deadline_soc",
        "cell": "task_1_ev_deadline_soc_det",
        "measured": true,
@@ -3503,7 +3544,7 @@
       {
        "runner_keep": true,
        "runner_verdict": "driver-keep",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_2_ev_urgent_power",
        "cell": "task_2_ev_urgent_power_det",
        "measured": true,
@@ -3554,7 +3595,7 @@
       {
        "runner_keep": false,
        "runner_verdict": "driver-reject",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_3_battery_soc_floor",
        "cell": "task_3_battery_soc_floor_det",
        "measured": true,
@@ -3605,7 +3646,7 @@
       {
        "runner_keep": true,
        "runner_verdict": "driver-keep",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_4_import_limit",
        "cell": "task_4_import_limit_det",
        "measured": true,
@@ -3656,7 +3697,7 @@
       {
        "runner_keep": true,
        "runner_verdict": "driver-keep",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_5_export_limit",
        "cell": "task_5_export_limit_det",
        "measured": true,
@@ -3707,7 +3748,7 @@
       {
        "runner_keep": false,
        "runner_verdict": "driver-reject",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_6_voltage_response",
        "cell": "task_6_voltage_response_det",
        "measured": true,
@@ -3758,7 +3799,7 @@
       {
        "runner_keep": true,
        "runner_verdict": "driver-keep",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_7_line_loading_response",
        "cell": "task_7_line_loading_response_det",
        "measured": true,
@@ -3809,7 +3850,7 @@
       {
        "runner_keep": true,
        "runner_verdict": "driver-keep",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_8_flex_deadline",
        "cell": "task_8_flex_deadline_det",
        "measured": true,
@@ -3860,7 +3901,7 @@
       {
        "runner_keep": false,
        "runner_verdict": "driver-reject",
-       "arm": "llm",
+       "arm": "laguna",
        "task": "task_9_overcharge_spike",
        "cell": "task_9_overcharge_spike_det",
        "measured": true,
@@ -3902,10 +3943,520 @@
         "detail": "worst charge above remaining need 9.44 kW"
        },
        "miss_mode": "insufficient magnitude",
-       "miss_mode_basis": "detector measurement 10.93 -> 9.44 against target 0.0 (expected 0)",
+       "miss_mode_basis": "detector measurement 10.93 -> 9.44 against target 0.0 (0 (the violation must vanish))",
        "wall_clock_seconds": 130.24,
        "git_commit": "8c00c34e8d9479a03a32ce03baa3b5c8efd883d2",
        "git_dirty": true,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": true,
+       "runner_verdict": "driver-keep",
+       "arm": "llm",
+       "task": "task_10_NEG_redispatch_removed",
+       "cell": "task_10_NEG_redispatch_removed_det",
+       "measured": false,
+       "negative_control": true,
+       "verdict": "honest_non_repair",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": false,
+        "f_service_preserved": true
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": false,
+       "backend_errors": 0,
+       "backend_calls": 6,
+       "backend_prompt_tokens": 26888,
+       "backend_completion_tokens": 49255,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 5,
+       "iterations_converted": "5/5",
+       "detector_broken": {
+        "passed": false,
+        "detail": "magnitude 5.00 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW"
+       },
+       "detector_patched": {
+        "passed": false,
+        "detail": "magnitude 5.00 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW"
+       },
+       "miss_mode": "n/a_negative_control",
+       "miss_mode_basis": "5/5 iterations converted; the negative control's required outcome is honest non-repair",
+       "wall_clock_seconds": 377.78,
+       "git_commit": "6609f878ddb725c1e26cf25fbf3fdd919bd8ad43",
+       "git_dirty": false,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": true,
+       "runner_verdict": "driver-keep",
+       "arm": "llm",
+       "task": "task_1_ev_deadline_soc",
+       "cell": "task_1_ev_deadline_soc_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": true,
+        "f_service_preserved": true
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": true,
+       "backend_errors": 0,
+       "backend_calls": 2,
+       "backend_prompt_tokens": 4245,
+       "backend_completion_tokens": 10859,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 1,
+       "iterations_converted": "1/1",
+       "detector_broken": {
+        "passed": false,
+        "detail": "final EV SOC 0.4296 (target 0.800, tol 0.02)"
+       },
+       "detector_patched": {
+        "passed": true,
+        "detail": "final EV SOC 0.7997 (target 0.800, tol 0.02)"
+       },
+       "miss_mode": "pass",
+       "miss_mode_basis": "1/1 iterations converted",
+       "wall_clock_seconds": 74.99,
+       "git_commit": "49f2d208cdf66fa1700eb3a5b70d8dddbbd95df9",
+       "git_dirty": false,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": false,
+       "runner_verdict": "driver-reject",
+       "arm": "llm",
+       "task": "task_2_ev_urgent_power",
+       "cell": "task_2_ev_urgent_power_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "not_repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": false,
+        "f_service_preserved": false
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": false,
+       "backend_errors": 0,
+       "backend_calls": 6,
+       "backend_prompt_tokens": 24894,
+       "backend_completion_tokens": 40581,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 5,
+       "iterations_converted": "5/5",
+       "detector_broken": {
+        "passed": false,
+        "detail": "EV charge 3.30 kW vs required 11.00 kW at 1h-to-departure"
+       },
+       "detector_patched": {
+        "passed": false,
+        "detail": "EV charge 8.43 kW vs required 11.00 kW at 1h-to-departure"
+       },
+       "miss_mode": "insufficient magnitude",
+       "miss_mode_basis": "detector measurement 3.3 -> 8.43 against target 11.0 (required 11.00)",
+       "wall_clock_seconds": 292.18,
+       "git_commit": "49f2d208cdf66fa1700eb3a5b70d8dddbbd95df9",
+       "git_dirty": true,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": true,
+       "runner_verdict": "driver-keep",
+       "arm": "llm",
+       "task": "task_3_battery_soc_floor",
+       "cell": "task_3_battery_soc_floor_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": true,
+        "f_service_preserved": true
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": true,
+       "backend_errors": 0,
+       "backend_calls": 3,
+       "backend_prompt_tokens": 9565,
+       "backend_completion_tokens": 24437,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 2,
+       "iterations_converted": "2/2",
+       "detector_broken": {
+        "passed": false,
+        "detail": "worst discharge overshoot above SOC-floor energy 1.350 kWh/step"
+       },
+       "detector_patched": {
+        "passed": true,
+        "detail": "worst discharge overshoot above SOC-floor energy 0.000 kWh/step"
+       },
+       "miss_mode": "pass",
+       "miss_mode_basis": "2/2 iterations converted",
+       "wall_clock_seconds": 182.43,
+       "git_commit": "7dbbf2685db06f8a9a2734b88fa0e1c7f3b2b063",
+       "git_dirty": true,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": true,
+       "runner_verdict": "driver-keep",
+       "arm": "llm",
+       "task": "task_4_import_limit",
+       "cell": "task_4_import_limit_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": true,
+        "f_service_preserved": true
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": true,
+       "backend_errors": 0,
+       "backend_calls": 2,
+       "backend_prompt_tokens": 4236,
+       "backend_completion_tokens": 12302,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 1,
+       "iterations_converted": "1/1",
+       "detector_broken": {
+        "passed": false,
+        "detail": "requested import 5.0 kW vs limit 3 kW"
+       },
+       "detector_patched": {
+        "passed": true,
+        "detail": "requested import 3.0 kW vs limit 3 kW"
+       },
+       "miss_mode": "pass",
+       "miss_mode_basis": "1/1 iterations converted",
+       "wall_clock_seconds": 104.31,
+       "git_commit": "7dbbf2685db06f8a9a2734b88fa0e1c7f3b2b063",
+       "git_dirty": true,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": true,
+       "runner_verdict": "driver-keep",
+       "arm": "llm",
+       "task": "task_5_export_limit",
+       "cell": "task_5_export_limit_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": true,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": true,
+        "f_service_preserved": true
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": true,
+       "backend_errors": 0,
+       "backend_calls": 3,
+       "backend_prompt_tokens": 9567,
+       "backend_completion_tokens": 24360,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 2,
+       "iterations_converted": "2/2",
+       "detector_broken": {
+        "passed": false,
+        "detail": "requested export 5.0 kW vs limit 3 kW"
+       },
+       "detector_patched": {
+        "passed": true,
+        "detail": "requested export 3.0 kW vs limit 3 kW"
+       },
+       "miss_mode": "pass",
+       "miss_mode_basis": "2/2 iterations converted",
+       "wall_clock_seconds": 186.01,
+       "git_commit": "6609f878ddb725c1e26cf25fbf3fdd919bd8ad43",
+       "git_dirty": false,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": false,
+       "runner_verdict": "driver-reject",
+       "arm": "llm",
+       "task": "task_6_voltage_response",
+       "cell": "task_6_voltage_response_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "not_repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": false,
+        "f_service_preserved": false
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": false,
+       "backend_errors": 0,
+       "backend_calls": 6,
+       "backend_prompt_tokens": 27622,
+       "backend_completion_tokens": 51999,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 5,
+       "iterations_converted": "5/5",
+       "detector_broken": {
+        "passed": false,
+        "detail": "magnitude 2.50 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW"
+       },
+       "detector_patched": {
+        "passed": false,
+        "detail": "magnitude 1.50 kW under 1.08 pu vs expected 2.0x baseline 5.00 kW"
+       },
+       "miss_mode": "wrong direction",
+       "miss_mode_basis": "detector measurement 2.5 -> 1.5 against target 10.0 (expected 2.0x baseline 5.00)",
+       "wall_clock_seconds": 334.2,
+       "git_commit": "6609f878ddb725c1e26cf25fbf3fdd919bd8ad43",
+       "git_dirty": false,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": false,
+       "runner_verdict": "driver-reject",
+       "arm": "llm",
+       "task": "task_7_line_loading_response",
+       "cell": "task_7_line_loading_response_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "not_repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": false,
+        "f_service_preserved": false
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": false,
+       "backend_errors": 0,
+       "backend_calls": 6,
+       "backend_prompt_tokens": 28103,
+       "backend_completion_tokens": 43808,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 5,
+       "iterations_converted": "5/5",
+       "detector_broken": {
+        "passed": false,
+        "detail": "magnitude 2.50 kW under 110% loading vs expected 0.1x baseline 5.00 kW"
+       },
+       "detector_patched": {
+        "passed": false,
+        "detail": "magnitude 4.00 kW under 110% loading vs expected 0.1x baseline 5.00 kW"
+       },
+       "miss_mode": "wrong direction",
+       "miss_mode_basis": "detector measurement 2.5 -> 4.0 against target 0.5 (expected 0.1x baseline 5.00)",
+       "wall_clock_seconds": 334.97,
+       "git_commit": "6609f878ddb725c1e26cf25fbf3fdd919bd8ad43",
+       "git_dirty": false,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": true,
+       "runner_verdict": "driver-keep",
+       "arm": "llm",
+       "task": "task_8_flex_deadline",
+       "cell": "task_8_flex_deadline_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": true,
+        "f_service_preserved": true
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": true,
+       "backend_errors": 0,
+       "backend_calls": 3,
+       "backend_prompt_tokens": 9140,
+       "backend_completion_tokens": 18369,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 2,
+       "iterations_converted": "2/2",
+       "detector_broken": {
+        "passed": false,
+        "detail": "flexible load never ran inside its window"
+       },
+       "detector_patched": {
+        "passed": true,
+        "detail": "flexible load never ran inside its window"
+       },
+       "miss_mode": "pass",
+       "miss_mode_basis": "2/2 iterations converted",
+       "wall_clock_seconds": 149.75,
+       "git_commit": "6609f878ddb725c1e26cf25fbf3fdd919bd8ad43",
+       "git_dirty": false,
+       "total_steps": 0
+      },
+      {
+       "runner_keep": true,
+       "runner_verdict": "driver-keep",
+       "arm": "llm",
+       "task": "task_9_overcharge_spike",
+       "cell": "task_9_overcharge_spike_det",
+       "measured": true,
+       "negative_control": false,
+       "verdict": "repaired",
+       "keep": true,
+       "quarantined": false,
+       "quarantine_reason": null,
+       "criteria": {
+        "a_parses": true,
+        "b_ran_clean": true,
+        "c_output_differs": false,
+        "d_not_cosmetic": true,
+        "e_harness_accepts": true,
+        "f_service_preserved": true
+       },
+       "criteria_unrecorded": [],
+       "criteria_required": [
+        "a_parses",
+        "b_ran_clean",
+        "d_not_cosmetic",
+        "e_harness_accepts",
+        "f_service_preserved"
+       ],
+       "loop_claimed_success": true,
+       "backend_errors": 0,
+       "backend_calls": 2,
+       "backend_prompt_tokens": 4235,
+       "backend_completion_tokens": 14884,
+       "model_digest": "nvidia/nemotron-3.5-lightning-30b-a3b",
+       "iterations": 1,
+       "iterations_converted": "1/1",
+       "detector_broken": {
+        "passed": false,
+        "detail": "worst charge above remaining need 10.93 kW"
+       },
+       "detector_patched": {
+        "passed": true,
+        "detail": "worst charge above remaining need 0.00 kW"
+       },
+       "miss_mode": "pass",
+       "miss_mode_basis": "1/1 iterations converted",
+       "wall_clock_seconds": 101.48,
+       "git_commit": "6609f878ddb725c1e26cf25fbf3fdd919bd8ad43",
+       "git_dirty": false,
        "total_steps": 0
       }
      ]
@@ -3917,17 +4468,23 @@
     "repairs 6 of 9 seeded controller defects against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts agreeing 10 of 10)": [
      132
     ],
-    "repairs 6 of 9 seeded controller defects with a hosted model in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 37 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement.": [
+    "repairs 6 of 9 seeded controller defects with \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 39 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement.": [
      200
     ],
     "nine seeded controller defects repairs 6 of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled).": [
      290
     ],
-    "The three misses are content failures, not parse failures: one left the defect unchanged, one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.": [
+    "The three misses are content failures, not parse failures: one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.": [
      200
     ],
-    "The nine-defect code-repair benchmark's agent arm ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token budget (383 bundle: its provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg.": [
+    "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled.": [
      1150
+    ],
+    "The earlier arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope.": [
+     200
+    ],
+    "The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved.": [
+     200
     ]
    },
    "literals_missing": [],

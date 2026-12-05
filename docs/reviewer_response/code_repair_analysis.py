@@ -96,6 +96,7 @@ CRITERIA_FIELDS = {
 # parsed from the detail text; where no such expectation is written the target
 # is 0 (the violation must vanish).
 EXPECTED_RE = re.compile(r"expected\s+([0-9.]+)x\s+baseline\s+([0-9.]+)")
+REQUIRED_RE = re.compile(r"required\s+([0-9.]+)")
 NUMBER_RE = re.compile(r"[0-9]+\.[0-9]+")
 
 
@@ -215,7 +216,16 @@ def miss_mode(
     if broken is None or patched is None or broken == patched:
         return ("defect unchanged", f"detector detail: {broken} -> {patched}")
     m = EXPECTED_RE.search(patched) or EXPECTED_RE.search(broken)
-    target = (float(m.group(1)) * float(m.group(2))) if m else 0.0
+    req = REQUIRED_RE.search(patched) or REQUIRED_RE.search(broken)
+    if m:
+        target = float(m.group(1)) * float(m.group(2))
+        target_text = f"expected {m.group(1)}x baseline {m.group(2)}"
+    elif req:
+        target = float(req.group(1))
+        target_text = f"required {req.group(1)}"
+    else:
+        target = 0.0
+        target_text = "0 (the violation must vanish)"
     b = NUMBER_RE.findall(broken)
     p = NUMBER_RE.findall(patched)
     if not b or not p:
@@ -224,8 +234,7 @@ def miss_mode(
     d_patched = abs(float(p[0]) - target)
     basis = (
         f"detector measurement {float(b[0])} -> {float(p[0])} against "
-        f"target {target} (expected "
-        f"{f'{m.group(1)}x baseline {m.group(2)}' if m else '0'})"
+        f"target {target} ({target_text})"
     )
     if d_patched >= d_broken:
         return ("wrong direction", basis)
@@ -564,25 +573,14 @@ def document_markdown(headline: dict, cells: List[dict]) -> str:
     det = headline["arms"].get("deterministic", {})
     llm_cells = [c for c in cells if c["arm"] == "llm"]
     det_cells = [c for c in cells if c["arm"] == "deterministic"]
-    kept_llm = [c["task"] for c in llm_cells if c["verdict"] == "repaired"]
-    missed_llm = [c for c in llm_cells if c["verdict"] == "not_repaired"]
-    calls = llm.get("backend_calls", 0)
-    errors = llm.get("backend_errors", 0)
-    wall = round(sum(c["wall_clock_seconds"] or 0 for c in llm_cells), 1)
-    det_wall = round(sum(c["wall_clock_seconds"] or 0 for c in det_cells), 1)
-    prompt_tok = sum(c["backend_prompt_tokens"] or 0 for c in llm_cells)
-    completion_tok = sum(c["backend_completion_tokens"] or 0 for c in llm_cells)
-    digest = next(
-        (c["model_digest"] for c in llm_cells if c.get("model_digest")), "unrecorded"
-    )
     commit = next((c["git_commit"] for c in cells if c.get("git_commit")), "unrecorded")
     dirty_llm = sorted({str(c["git_dirty"]) for c in llm_cells})
     dirty_det = sorted({str(c["git_dirty"]) for c in det_cells})
-    strict_llm = llm.get("measured_strict_with_c_kept")
     neg_llm = llm["negative_control"][0] if llm.get("negative_control") else {}
 
     lines: List[str] = []
     ap = lines.append
+    by_arm = headline["arms"]
     ap("# Code-repair benchmark: re-measurement record (2026-12-05)\n")
     ap(
         "Owner: Research (analysis of the two-arm run). Producer: Research (the "
@@ -628,7 +626,8 @@ def document_markdown(headline: dict, cells: List[dict]) -> str:
         "set - its own text states that 4 of its 5 repairs had "
         "`c_output_differs=False` while all of them passed (e) and (f) - so "
         "requiring (c) would score **both** runs at 1 of 9 "
-        f"(this run: {strict_llm} of {llm.get('measured_total')}; the recorded "
+        f"(this run: {llm.get('measured_strict_with_c_kept')} of "
+        f"{llm.get('measured_total')}; the recorded "
         f"run: 1 of 9). The verdict below is recomputed from the criteria in "
         "`repair_audit.json` and asserted equal to the runner's own "
         "`keep`/`verdict` for all "
@@ -636,14 +635,29 @@ def document_markdown(headline: dict, cells: List[dict]) -> str:
     )
 
     ap("## Headline\n")
-    ap(
-        f"- **LLM arm (`{digest}` on NVIDIA NIM): "
-        f"{llm.get('measured_kept')} of {llm.get('measured_total')} measured "
-        f"repairs kept; the pre-registered bar >= {BAR} of 9 is NOT met.** "
-        f"Kept: {', '.join(kept_llm)}."
-    )
-    for c in missed_llm:
-        ap(f"  - {c['task']}: {c['miss_mode']} - {c['miss_mode_basis']}.")
+    # every arm is published beside the others; the paper's claim arm is named
+    for arm_key in sorted(by_arm):
+        block = by_arm[arm_key]
+        cells_a = [c for c in cells if c["arm"] == arm_key]
+        kept_a = sorted(c["task"] for c in cells_a if c["verdict"] == "repaired")
+        missed_a = [c for c in cells_a if c["verdict"] == "not_repaired"]
+        arm_digest = block.get("model_digest") or "no backend calls"
+        claim = (
+            " (the paper's claim arm)"
+            if arm_key == headline.get("paper_claim_arm")
+            else ""
+        )
+        ap(
+            f"- **{arm_key} arm ({arm_digest}){claim}: "
+            f"{block.get('measured_kept')} of {block.get('measured_total')} "
+            f"measured repairs kept; the pre-registered bar >= {BAR} of 9 is "
+            f"{'MET' if (block.get('measured_kept') or 0) >= BAR else 'NOT met'}.** "
+            f"Kept: {', '.join(kept_a) or 'none'}."
+        )
+        if block.get("backend_calls", 0) or arm_key in ("llm", "laguna", "lightning"):
+            for c in missed_a:
+                ap(f"  - {c['task']}: {c['miss_mode']} - {c['miss_mode_basis']}.")
+    ap("")
     ap(
         f"- **Deterministic comparator: {det.get('measured_kept')} of "
         f"{det.get('measured_total')} measured repairs, with executable atomic "
@@ -657,12 +671,16 @@ def document_markdown(headline: dict, cells: List[dict]) -> str:
         "runner rejected those patches as cosmetic, so the comparator's 0 of 9 "
         "is not a full-scope attempt."
     )
-    ap(
-        f"- **Loop/driver agreement: {llm.get('loop_driver_agreement')}** "
-        "(denominator = the 9 measured cells; the negative control is published "
-        "separately). Deterministic arm: "
-        f"{det.get('loop_driver_agreement')}."
-    )
+    for arm_key in sorted(by_arm):
+        block = by_arm[arm_key]
+        m = block.get("loop_driver_agreement_measured") or {}
+        ap(
+            f"- **Loop/driver agreement, {arm_key} arm: "
+            f"{block.get('loop_driver_agreement')} over every scored cell; "
+            f"{m.get('agreed', '?')} of {m.get('compared', '?')} over the "
+            "measured cells only** (the negative control is published "
+            "separately, denominator stated)."
+        )
     ap(
         f"- **Negative control: keep=True** in both arms "
         f"(llm cell `{neg_llm.get('cell')}`, detector still failing = the "
@@ -670,14 +688,22 @@ def document_markdown(headline: dict, cells: List[dict]) -> str:
         "It is never counted as a repair.\n"
     )
     ap("## Call, error and time accounting\n")
-    ap(
-        f"- LLM arm: **{calls} backend calls, {errors} backend errors**, "
-        f"{prompt_tok:,} prompt tokens, {completion_tok:,} completion tokens, "
-        f"model digest `{digest}`, sum of per-cell wall-clock **{wall} s** "
-        f"(deterministic arm: {det_wall} s, zero backend calls). Envelope: "
-        "<= 10 tasks x <= 5 iterations; kept and failed cells alike ended "
-        "within it.\n"
-    )
+    for arm_key in sorted(by_arm):
+        cells_a = [c for c in cells if c["arm"] == arm_key]
+        a_calls = sum(c["backend_calls"] or 0 for c in cells_a)
+        a_errs = sum(c["backend_errors"] or 0 for c in cells_a)
+        a_pt = sum(c.get("backend_prompt_tokens") or 0 for c in cells_a)
+        a_ct = sum(c.get("backend_completion_tokens") or 0 for c in cells_a)
+        a_wall = round(sum(c["wall_clock_seconds"] or 0 for c in cells_a), 1)
+        a_digest = by_arm[arm_key].get("model_digest") or "no backend calls"
+        ap(
+            f"- **{arm_key} arm**: {a_calls} backend calls, {a_errs} backend "
+            f"errors, {a_pt:,} prompt tokens, {a_ct:,} completion tokens, "
+            f"model digest `{a_digest}`, sum of per-cell wall-clock "
+            f"**{a_wall} s**. Envelope: <= 10 tasks x <= 5 iterations; kept and "
+            f"failed cells alike ended within it."
+        )
+    ap("")
     ap("## Per-cell records (all six criteria, from `repair_audit.json`)\n")
     ap(cells_markdown(cells).rstrip() + "\n")
     ap(
@@ -696,12 +722,12 @@ def document_markdown(headline: dict, cells: List[dict]) -> str:
         f'derived literals, never hand-typed):** "repairs '
         f"{llm.get('measured_kept')} of 9\" replaces \"repairs 5 of 9\" in the "
         "three A2 clauses (abstract, repair-loop section, conclusion), and the "
-        f'call/error clause becomes "{calls} backend calls, zero backend '
-        'errors" (was 44). The agreement clause keeps "loop and driver '
-        'verdicts agreeing 10 of 10": the 9 measured cells agree 9 of 9 and '
-        "the negative control agrees too, so both denominators give the same "
-        "published number. The exact diff the refresh produces is three hunks "
-        "(5 of 9 -> 6 of 9 in three clauses, 44 -> 37 backend calls in one)."
+        f'call/error clause becomes "{llm.get("backend_calls")} backend calls, '
+        "zero backend "
+        f'errors" (the recorded run: 44). The agreement clause keeps "loop and '
+        'driver verdicts agreeing 10 of 10": the 9 measured cells agree 9 of 9 '
+        "and the negative control agrees too, so both denominators give the "
+        "same published number."
     )
     ap(
         "**(b) the transformation-coverage sentence for the '<7 of 9' branch:** "
