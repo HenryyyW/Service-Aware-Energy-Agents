@@ -81,8 +81,12 @@ def _find_run(run_id: str):
 
 
 def _summary(result: Dict[str, Any]) -> Dict[str, Any]:
-    energy = result.get("energy") or {}
-    service = result.get("service") or {}
+    # Two writers share the artifact root: ExperimentRunner records
+    # energy/service/grid, the backend API records energy_metrics/
+    # service_metrics/grid_metrics. Normalize before deriving anything, or a
+    # backend artifact would read as empty metrics and a false PV basis.
+    energy = result.get("energy") or result.get("energy_metrics") or {}
+    service = result.get("service") or result.get("service_metrics") or {}
     generated = energy.get("pv_generation_kwh", 0) or 0
     self_consumed = energy.get("pv_self_consumption_kwh", 0) or 0
     self_consumption_ratio, self_consumption_basis = pv_self_consumption_ratio(
@@ -103,16 +107,23 @@ def _summary(result: Dict[str, Any]) -> Dict[str, Any]:
             # Backward-compatible ratio alias. The numerator and denominator
             # remain the artifact's pv_self_consumption_kwh/pv_generation_kwh.
             "pv_self_consumption": self_consumption_ratio,
-            "pv_curtailment": energy.get("pv_curtailment_kwh", 0),
+            "pv_curtailment": energy.get(
+                "pv_curtailment_kwh", energy.get("pv_curtailment", 0)
+            ),
         },
         "service_metrics": {
             **service,
-            "avg_ev_soc_at_departure": service.get("ev_avg_soc_at_departure", 0),
+            "avg_ev_soc_at_departure": service.get(
+                "ev_avg_soc_at_departure", service.get("avg_ev_soc_at_departure", 0)
+            ),
         },
-        "grid_metrics": result.get("grid") or {},
-        "energy_sharing_metrics": result.get("energy_sharing") or {},
+        "grid_metrics": result.get("grid") or result.get("grid_metrics") or {},
+        "energy_sharing_metrics": result.get("energy_sharing")
+        or result.get("energy_sharing_metrics")
+        or {},
         # D2 step contract: one basis for trajectory, metrics, and progress.
         "max_steps": result.get("max_steps"),
+        "requested_max_steps": result.get("requested_max_steps"),
         "steps_executed": result.get("steps_executed"),
         "trajectory_steps": result.get("trajectory_steps"),
         "metrics_steps": result.get("metrics_steps"),
@@ -203,7 +214,11 @@ async def get_run(run_id: str):
     result, _ = _find_run(run_id)
     if result.get("status") == "failed":
         return {**result, "error": result.get("error", "Simulation failed")}
-    return _summary(result) if "energy" in result else result
+    return (
+        _summary(result)
+        if ("energy" in result or "energy_metrics" in result)
+        else result
+    )
 
 
 @runs_router.get("/{run_id}/trajectories")
