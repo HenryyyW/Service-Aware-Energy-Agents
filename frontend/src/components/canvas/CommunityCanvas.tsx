@@ -715,7 +715,11 @@ export function CommunityCanvas(_props: CommunityCanvasProps) {
       {/* Main view (only when data is loaded)} */}
       {!isLoading && !loadError && buildings.length > 0 && (
         <>
-          <div className="absolute inset-0" ref={mapRef}>
+          {/* The map container is structural only; the interactive markers and
+              buttons inside it keep their own focusability. Taking the container
+              out of the tab order keeps an unlabeled focusable div out of the
+              canvas tab order (MVP walkthrough D7). */}
+          <div className="absolute inset-0" ref={mapRef} tabIndex={-1}>
             {sourceNetworkGeometry?.coordinate_system === 'schematic' && (
               <div className="pointer-events-none absolute left-1/2 top-20 z-10 -translate-x-1/2 rounded border border-white/20 bg-black/70 px-3 py-1.5 text-xs text-white">
                 Schematic network layout — not actual geographic data

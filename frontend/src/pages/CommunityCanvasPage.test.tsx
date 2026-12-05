@@ -102,4 +102,72 @@ describe('CommunityCanvasPage', () => {
     // and paints buildings instead of the empty state.
     await waitFor(() => expect(screen.queryByText(/no community data/i)).not.toBeInTheDocument())
   })
+
+  it('renders a clickable, keyboard-operable Map/Table toggle over the canvas', async () => {
+    mockApi.getRuns.mockResolvedValue([run])
+    mockApi.getScenario.mockResolvedValue(scenario)
+    mockApi.getTrajectories.mockResolvedValue(trajectories)
+    mockApi.getNetworkGeometry.mockResolvedValue({
+      coordinate_system: 'geographic',
+      buses: { '0': { bus_idx: 0, name: 'bus_0', lat: 40, lon: -105 } },
+      lines: [],
+      transformers: [],
+      bounds: { min_lon: -105.1, max_lon: -104.9, min_lat: 39.9, max_lat: 40.1 },
+    } as any)
+    mockApi.getAssetMetadata.mockResolvedValue({ pv: [], batteries: [], evs: [] } as any)
+    render(
+      <MemoryRouter>
+        <CommunityCanvasPage />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.queryByText(/no community data/i)).not.toBeInTheDocument())
+    const mapBtn = screen.getByRole('button', { name: /map view/i })
+    const tableBtn = screen.getByRole('button', { name: /table view/i })
+    expect(mapBtn).not.toBeDisabled()
+    expect(tableBtn).not.toBeDisabled()
+    // Native buttons are focusable and activate on Enter/Space (keyboard operable).
+    mapBtn.focus()
+    expect(document.activeElement).toBe(mapBtn)
+    // Clicking the Table toggle renders the table panel.
+    fireEvent.click(tableBtn)
+    await waitFor(() => expect(screen.getByText(/Community — Buildings & Assets/)).toBeInTheDocument())
+    fireEvent.click(mapBtn)
+    expect(screen.queryByText(/Community — Buildings & Assets/)).not.toBeInTheDocument()
+  })
+
+  it('has no unlabeled focusable element in the canvas tab order', async () => {
+    mockApi.getRuns.mockResolvedValue([run])
+    mockApi.getScenario.mockResolvedValue(scenario)
+    mockApi.getTrajectories.mockResolvedValue(trajectories)
+    mockApi.getNetworkGeometry.mockResolvedValue({
+      coordinate_system: 'geographic',
+      buses: { '0': { bus_idx: 0, name: 'bus_0', lat: 40, lon: -105 } },
+      lines: [],
+      transformers: [],
+      bounds: { min_lon: -105.1, max_lon: -104.9, min_lat: 39.9, max_lat: 40.1 },
+    } as any)
+    mockApi.getAssetMetadata.mockResolvedValue({ pv: [], batteries: [], evs: [] } as any)
+    render(
+      <MemoryRouter>
+        <CommunityCanvasPage />
+      </MemoryRouter>,
+    )
+    await waitFor(() => expect(screen.queryByText(/no community data/i)).not.toBeInTheDocument())
+    // Every focusable element (native button/input, or explicitly tabindexed)
+    // must carry an accessible name; nothing bare may land in the tab order.
+    const focusable = Array.from(
+      document.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])'),
+    )
+    expect(focusable.length).toBeGreaterThan(0)
+    for (const el of focusable) {
+      const name =
+        el.getAttribute('aria-label') ||
+        el.textContent?.trim() ||
+        el.getAttribute('aria-labelledby')
+      expect(
+        name,
+        `focusable element without an accessible name: ${el.outerHTML.slice(0, 140)}`,
+      ).toBeTruthy()
+    }
+  })
 })
