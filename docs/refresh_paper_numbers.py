@@ -2141,6 +2141,9 @@ COVERAGE_JSON = (
     REPO / "docs" / "reviewer_response" / "code_repair_transformation_coverage.json"
 )
 WORDING_JSON = REPO / "docs" / "reviewer_response" / "paper_wording_approved.json"
+# the code-repair arm's second model of record (the arm that replaces laguna);
+# the repair-loop clause names it only when the headline's claim arm ran it
+LIGHTNING_MODEL_TEX = "\\texttt{nvidia/nemotron-3.5-lightning-30b-a3b}"
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _WORD_NUMBERS = {
     0: "zero",
@@ -2297,6 +2300,12 @@ def code_repair_literals() -> Tuple[List[str], dict]:
     # each A2 clause is one derived literal: the numbers come from the headline,
     # the words are the paper's own wording, so a clause can be rewritten whole
     # (never a fragment that could match more than one place in the tex)
+    # the claim arm's model of record, read from its own headline block: the
+    # repair-loop clause names the model once the model is the arm of record
+    digest = llm.get("model_digest") or ""
+    model_phrase = (
+        LIGHTNING_MODEL_TEX if "nemotron" in digest else "a hosted model"
+    )
     literals = [
         # abstract, arxiv_main.tex L132-136 (numbers only; the clause's wording
         # is unchanged, including the short comparator form)
@@ -2305,8 +2314,8 @@ def code_repair_literals() -> Tuple[List[str], dict]:
         f"comparator {comparator} of {total}, loop and driver verdicts "
         f"agreeing {agreement_text})",
         # repair-loop section, L204-208 (the compressed approved wording)
-        f"repairs {kept} of {total} seeded controller defects with a hosted "
-        f"model in the loop, against a pre-registered bar of "
+        f"repairs {kept} of {total} seeded controller defects with "
+        f"{model_phrase} in the loop, against a pre-registered bar of "
         f"{CODE_REPAIR_BAR} of {total} ({comparator_repair_loop}; {calls} "
         f"backend calls, {error_phrase} errors, loop and driver verdicts "
         f"agreeing {agreement_measured}), which supports repair capability on "
@@ -2339,10 +2348,24 @@ def approved_writing_literals(headline: dict, literals: List[str]) -> List[str]:
         for c in headline.get("cells", [])
         if c.get("arm") == headline_arm and c.get("verdict") == "not_repaired"
     ]
+    # the miss-mode clause is rendered from the per-cell records (the approved
+    # wording pattern, the counts from the run) so a different arm's failures
+    # never inherit another arm's sentence
+    modes = [
+        ("defect unchanged", "one left the defect unchanged"),
+        ("wrong direction", "one moved it the wrong way"),
+        ("insufficient magnitude", "one moved it too little"),
+    ]
+    mode_clause = ", ".join(
+        text for name, text in modes if any(c.get("miss_mode") == name for c in misses)
+    )
+    if len(mode_clause.split(", ")) == 1:
+        head = "miss is"
+    else:
+        head = "misses are"
     rendered = (
-        f"The {_words(len(misses))} misses are content failures, not parse "
-        f"failures: one left the defect unchanged, one moved it the wrong way, "
-        f"one moved it too little. A repair scores when the patched controller "
+        f"The {_words(len(misses))} {head} content failures, not parse "
+        f"failures: {mode_clause}. A repair scores when the patched controller "
         f"parses, runs clean, is not cosmetic, passes the verification harness "
         f"and flips the defect's detector; the fixed-scenario output difference "
         f"is published per cell but not scored, as that scenario is not the "

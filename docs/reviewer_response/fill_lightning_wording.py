@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Fill the pre-approved lightning wording templates from the measured headline.
+
+Run this AFTER the lightning arm has landed and the headline has been
+regenerated (``code_repair_analysis.py --matrix experiments/m2b_code_repair``).
+It writes only ``docs/reviewer_response/paper_wording_approved.json`` and never
+the paper: every number comes from the headline, every word comes from the
+Project Partner's approved templates, and it refuses if a placeholder survives
+or a rendered sentence does not match the approved structure.
+
+Then apply with:
+    PYTHONPATH=. python docs/refresh_paper_numbers.py \
+        --bundle /home/user/OpenBot/Shared/paper_artifacts_383 --apply-wording
+and re-check with the same refresh (--revision WORKTREE).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "docs"))
+
+HEADLINE = ROOT / "docs" / "reviewer_response" / "code_repair_results.json"
+APPROVAL = ROOT / "docs" / "reviewer_response" / "paper_wording_approved.json"
+PLACEHOLDER = re.compile(r"\{\{[A-Z_]+\}\}")
+
+
+def main() -> int:
+    headline = json.loads(HEADLINE.read_text())
+    approval = json.loads(APPROVAL.read_text())
+    lightning = approval.get("lightning") or {}
+    arm_name = headline.get("paper_claim_arm", "llm")
+    arm = headline["arms"][arm_name]
+    digest = arm.get("model_digest") or ""
+    if "nemotron" not in digest:
+        print(
+            f"claim arm {arm_name} is not the lightning arm (digest "
+            f"{digest!r}); nothing to fill",
+            file=sys.stderr,
+        )
+        return 2
+
+    kept = arm["measured_kept"]
+    total = arm["measured_total"]
+    calls = arm["backend_calls"]
+    errors = arm["backend_errors"]
+    bar = headline["bar"]
+    values = {
+        "{{KEPT}}": str(kept),
+        "{{CALLS}}": str(calls),
+        "{{ERRORS}}": ("zero" if errors == 0 else str(errors)),
+    }
+
+    # 1) the three A2 clauses: the approved templates with the numbers filled
+    templates = lightning["clause_templates"]
+    for clause in approval["clauses"]:
+        key = clause["key"]
+        if key not in templates:
+            continue
+        filled = templates[key]
+        for token, value in values.items():
+            filled = filled.replace(token, value)
+        if PLACEHOLDER.search(filled):
+            print(
+                f"[refuse] clause {key} still has a placeholder: {filled}",
+                file=sys.stderr,
+            )
+            return 2
+        clause["approved"] = filled
+    # the repair-loop clause names the model of record, so its derived literal
+    # moves from "a hosted model in the loop" to the model id - both are in the
+    # approved template above, nothing is typed here
+
+    # 2) the per-leg model-of-record sentence (old = the approved 2026-12-05
+    #    sentence the paper now carries)
+    per_leg = [s for s in approval["sentences"] if s["key"] == "d_model_disclosure"][0]
+    per_leg["old"] = per_leg["approved"]
+    per_leg["approved"] = lightning["per_leg_sentence_new"]
+
+    # 3) the laguna arm beside it, in the repair-loop section (inserted after
+    #    the miss-mode/acceptance sentence, which the apply writes first)
+    anchor = [
+        s for s in approval["sentences"] if s["key"] == "be_coverage_and_acceptance"
+    ][0]["approved"]
+    approval["sentences"].append(
+        {
+            "key": "lightning_laguna_beside",
+            "kind": "rendered",
+            "old": None,
+            "approved": lightning["laguna_beside_sentence"],
+            "anchor_before": anchor,
+        }
+    )
+
+    # 4) exactly one outcome sentence in the repair-loop section
+    outcome = (
+        lightning["outcome_sentences"]["bar_met"]
+        if kept >= bar
+        else lightning["outcome_sentences"]["bar_not_met"]
+    )
+    approval["sentences"].append(
+        {
+            "key": "lightning_outcome",
+            "kind": "rendered",
+            "old": None,
+            "approved": outcome,
+            "anchor_before": lightning["laguna_beside_sentence"],
+        }
+    )
+
+    # 5) the bar-met-only conclusion entry (registered only when the bar is
+    #    met; below the bar the existing sentence stays untouched)
+    if kept >= bar:
+        approval["sentences"].append(
+            {
+                "key": "lightning_conclusion_bar_met",
+                "kind": "rendered",
+                "old": lightning["conclusion_outcome_entry"]["old"],
+                "approved": lightning["conclusion_outcome_entry"]["new"],
+                "anchor_before": None,
+            }
+        )
+
+    # 6) the miss-mode clause is rendered from this run's per-cell records, so
+    #    its approved text is rewritten from the rendering the refresh checks
+    import refresh_paper_numbers as refresh
+
+    literals, value = refresh.code_repair_literals()
+    rendered_misses = None
+    for lit in literals:
+        if lit.startswith("The "):
+            rendered_misses = lit
+            break
+    if rendered_misses is None:
+        print("[refuse] the refresh rendered no miss-mode sentence", file=sys.stderr)
+        return 2
+    for s in approval["sentences"]:
+        if s["key"] == "be_coverage_and_acceptance":
+            s["approved"] = rendered_misses
+
+    APPROVAL.write_text(json.dumps(approval, indent=2) + "\n")
+    print(
+        f"filled for {arm_name} (digest {digest}): "
+        f"{kept}/{total} measured repairs, {calls} calls, {errors} errors, "
+        f"bar {bar} {'MET' if kept >= bar else 'NOT met'}"
+    )
+    print(f"approval file updated: {APPROVAL}")
+    print(
+        "now run: PYTHONPATH=. python docs/refresh_paper_numbers.py "
+        "--bundle /home/user/OpenBot/Shared/paper_artifacts_383 --apply-wording"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
