@@ -291,6 +291,12 @@ export function ScenarioDetailPage() {
               Cancel
             </Button>
           )}
+          {run &&
+            (run.status === 'completed' || run.status === 'failed' || run.status === 'cancelled') && (
+            <Button variant="secondary" onClick={handleRun} disabled={starting}>
+              {starting ? 'Starting…' : 'Re-run simulation'}
+            </Button>
+          )}
         </div>
       </div>
 

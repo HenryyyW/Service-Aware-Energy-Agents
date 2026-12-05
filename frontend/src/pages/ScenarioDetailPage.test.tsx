@@ -19,6 +19,20 @@ vi.mock('@/api/client', () => ({
 
 const mockApi = vi.mocked(api)
 
+const completedRun = {
+  run_id: 'run_1',
+  scenario_id: 'scenario_a',
+  controller_type: 'rule_based',
+  status: 'completed',
+} as never
+
+const runningRun = {
+  run_id: 'run_1',
+  scenario_id: 'scenario_a',
+  controller_type: 'rule_based',
+  status: 'running',
+} as never
+
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
@@ -70,5 +84,50 @@ describe('ScenarioDetailPage keyboard flow', () => {
 
     // The focused status region itself carries the lifecycle sentence.
     expect(statusRegion.textContent).toContain('Run started')
+  })
+
+  it('shows a Re-run simulation button for a terminal run and re-runs on click', async () => {
+    mockApi.getRuns.mockResolvedValue([completedRun])
+    mockApi.getRunDiagnostics.mockResolvedValue({ findings: [], kpi_summary: {}, interpretation: 'ok' } as never)
+    mockApi.getSimulationRun.mockResolvedValue({
+      run_id: 'run_1',
+      scenario_id: 'scenario_a',
+      controller_type: 'rule_based',
+      status: 'completed',
+      stage: 'done',
+      progress: 1,
+      eta_seconds: 0,
+      outcome_sentence: undefined,
+      error: undefined,
+      service_metrics: null,
+    } as never)
+    renderDetail()
+    await screen.findByRole('button', { name: /re-run simulation/i })
+    expect(screen.queryByRole('button', { name: /cancel/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /re-run simulation/i }))
+    expect(mockApi.startSimulation).toHaveBeenCalledWith(
+      expect.objectContaining({ scenario_id: 'scenario_a' }),
+    )
+  })
+
+  it('shows a Cancel button while a run is running', async () => {
+    mockApi.getRuns.mockResolvedValue([runningRun])
+    mockApi.getSimulationRun.mockResolvedValue({
+      run_id: 'run_1',
+      scenario_id: 'scenario_a',
+      controller_type: 'rule_based',
+      status: 'running',
+      stage: 'running',
+      progress: 0,
+      eta_seconds: null,
+      outcome_sentence: undefined,
+      error: undefined,
+      service_metrics: null,
+    } as never)
+    renderDetail()
+    await screen.findByRole('button', { name: /cancel/i })
+    expect(screen.queryByRole('button', { name: /re-run simulation/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /cancel/i }))
+    expect(mockApi.cancelSimulation).toHaveBeenCalledWith('run_1')
   })
 })

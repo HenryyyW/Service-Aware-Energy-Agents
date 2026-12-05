@@ -395,12 +395,7 @@ function StrategyComparisonContent() {
                             ? `${sharedConfig.hashCount} hashes (one per strategy, includes controller)`
                             : undefined,
                       },
-                      { label: 'CityLearn version', value: undefined },
-                      { label: 'provider · model', value: undefined },
-                      { label: 'weather / dataset', value: undefined },
-                      { label: 'grid model', value: undefined },
                       { label: 'generated_at', value: strategyData[STRATEGY_KEYS[0]]?.end_time },
-                      { label: 'app version · commit', value: undefined },
                     ]}
                   />
 

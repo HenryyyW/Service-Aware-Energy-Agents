@@ -12,6 +12,25 @@ export default defineConfig({
   server: {
     port: 3000,
     host: '0.0.0.0',
+    // The backend writes run artifacts (experiments/*/, results/, data/schemas/)
+    // into the watched repo root. Every write triggered a full Vite page reload
+    // that destroyed the in-flight generated-scenario preview (MVP walkthrough D1).
+    // Ignore those output paths so edits to source still HMR/reload but artifact
+    // writes do not. Patterns cover both paths relative to the frontend root and
+    // paths under the repo root, and stay valid once Backend/Sim A moves run
+    // outputs outside the checkout.
+    watch: {
+      ignored: [
+        '**/experiments/**',
+        '**/results/**',
+        '**/data/schemas/**',
+        '**/reports/**',
+        '../experiments/**',
+        '../results/**',
+        '../data/schemas/**',
+        '../reports/**',
+      ],
+    },
     proxy: {
       '/api': {
         // 'api' only resolves inside docker compose; local dev defaults to
