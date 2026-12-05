@@ -4,7 +4,7 @@
 ```
 arxiv_submission/
 ├── arxiv_main.tex      # Main LaTeX (article class, single column)
-├── arxiv_main.pdf      # compiled output (26 pages)
+├── arxiv_main.pdf      # compiled output (27 pages)
 ├── references.bib      # bibliography (plainnat style)
 └── figures/            # see "Figures" below
 ```
@@ -26,7 +26,7 @@ bibtex arxiv_main
 pdflatex arxiv_main
 pdflatex arxiv_main
 ```
-Output: `arxiv_main.pdf` — **26 pages**, single column (TinyTeX/Linux;
+Output: `arxiv_main.pdf` — **27 pages**, single column (TinyTeX/Linux;
 `pdflatex -> bibtex -> pdflatex x2`; 0 undefined references/citations).
 
 ### CI paper-build check
@@ -36,7 +36,7 @@ directory on every pull request and every push to `main`, then runs
 `scripts/check_paper_build.py` against the build log and the PDF. It fails on:
 
 - any unresolved `\ref` / `\cite` (0 required),
-- a page count outside the accepted window (20–26; the accepted PDF sits
+- a page count outside the accepted window (20–27; the accepted PDF sits
   inside it),
 - more than 5 overfull hboxes wider than 20pt (the accepted paper has 4:
   131.86pt, 165.63pt, 158.24pt and 73.14pt),
@@ -68,7 +68,7 @@ cd ..
 python scripts/check_paper_build.py \
   --log arxiv_submission/arxiv_main.log \
   --pdf arxiv_submission/arxiv_main.pdf \
-  --min-pages 20 --max-pages 26 --max-overfull 5 --overfull-pt 20
+  --min-pages 20 --max-pages 27 --max-overfull 5 --overfull-pt 20
 ```
 
 ## Provenance of the reported results (CityLearn v3.8.1)

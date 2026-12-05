@@ -38,8 +38,8 @@
     {
       "key": "be_coverage_and_acceptance",
       "kind": "rendered",
-      "old": "The three misses are content failures, not parse failures: one left the defect unchanged, one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
-      "approved": "The three misses are content failures, not parse failures: one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+      "old": "The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+      "approved": "The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
       "render": "the miss-mode counts (three; one/one/one) rendered from the headline's per-cell records, spelled as words",
       "anchor_before": "and not autonomous strategy improvement."
     },
@@ -56,7 +56,7 @@
       "kind": "rendered",
       "old": null,
       "approved": "The earlier arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope.",
-      "anchor_before": "The three misses are content failures, not parse failures: one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic."
+      "anchor_before": "The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic."
     },
     {
       "key": "lightning_outcome",

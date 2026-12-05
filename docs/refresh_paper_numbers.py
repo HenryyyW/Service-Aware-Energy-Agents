@@ -2347,14 +2347,36 @@ def render_miss_mode_sentence(headline: dict) -> str:
         if c.get("arm") == headline_arm and c.get("verdict") == "not_repaired"
     ]
     modes = [
-        ("defect unchanged", "one left the defect unchanged"),
-        ("wrong direction", "one moved it the wrong way"),
-        ("insufficient magnitude", "one moved it too little"),
+        ("defect unchanged", "left the defect unchanged"),
+        ("wrong direction", "moved it the wrong way"),
+        ("insufficient magnitude", "moved it too little"),
     ]
-    mode_clause = ", ".join(
-        text for name, text in modes if any(c.get("miss_mode") == name for c in misses)
-    )
-    head = "miss is" if len(mode_clause.split(", ")) == 1 else "misses are"
+    # per-mode COUNTS derived from the records (never typed), with the loud
+    # failure the Project Partner asked for: a run whose miss modes do not
+    # decompose into the recorded taxonomy would otherwise silently render
+    # fewer modes than misses, and the gate must report that instead
+    counts = {
+        name: sum(1 for c in misses if c.get("miss_mode") == name) for name, _ in modes
+    }
+    if sum(counts.values()) != len(misses):
+        observed = sorted({str(c.get("miss_mode")) for c in misses})
+        return (
+            "RENDER-FAILED: the per-cell miss modes "
+            f"{observed} do not decompose into the recorded taxonomy for "
+            f"{len(misses)} misses"
+        )
+    parts = [
+        (f"{_words(counts[name])} {text}" if counts[name] > 1 else f"one {text}")
+        for name, text in modes
+        if counts[name] > 0
+    ]
+    if len(parts) > 1:
+        mode_clause = " and ".join([", ".join(parts[:-1]), parts[-1]])
+    elif parts:
+        mode_clause = parts[0]
+    else:
+        mode_clause = "none"
+    head = "miss is" if len(misses) == 1 else "misses are"
     return (
         f"The {_words(len(misses))} {head} content failures, not parse "
         f"failures: {mode_clause}. A repair scores when the patched controller "

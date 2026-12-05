@@ -34,7 +34,10 @@ def main() -> int:
     approval = json.loads(APPROVAL.read_text())
     # idempotent: an entry already registered is replaced, never duplicated
     tex_now = (ROOT / "arxiv_submission" / "arxiv_main.tex").read_text()
-    tex_now_flat = " ".join(tex_now.split())
+
+    def norm(text: str) -> str:
+        return " ".join(text.split())
+
     lightning = approval.get("lightning") or {}
     arm_name = headline.get("paper_claim_arm", "llm")
     arm = headline["arms"][arm_name]
@@ -82,17 +85,22 @@ def main() -> int:
     #    paper carries now, found in the tex by its own prefix (never the
     #    previous run's approved text, which the file may already carry)
     per_leg = [s for s in approval["sentences"] if s["key"] == "d_model_disclosure"][0]
-    m = re.search(
-        r"The\s+nine-defect\s+code-repair\s+benchmark's\s+agent\s+arm.*?"
-        r"hostile-proposer\s+leg\.",
-        tex_now,
-        flags=re.S,
-    )
-    if not m:
-        print("[refuse] the per-leg sentence the paper carries was not found",
-              file=sys.stderr)
-        return 2
-    per_leg["old"] = " ".join(m.group(0).split())
+    if norm(lightning["per_leg_sentence_new"]) not in norm(tex_now):
+        # the swap is not applied yet: the sentence the paper carries is the
+        # old text for the swap
+        m = re.search(
+            r"The\s+nine-defect\s+code-repair\s+benchmark's\s+agent\s+arm.*?"
+            r"hostile-proposer\s+leg\.",
+            tex_now,
+            flags=re.S,
+        )
+        if not m:
+            print(
+                "[refuse] the per-leg sentence the paper carries was not found",
+                file=sys.stderr,
+            )
+            return 2
+        per_leg["old"] = " ".join(m.group(0).split())
     per_leg["approved"] = lightning["per_leg_sentence_new"]
 
     def register(entry: dict) -> None:
@@ -105,9 +113,9 @@ def main() -> int:
 
     # 3) the laguna arm beside it, in the repair-loop section (inserted after
     #    the miss-mode/acceptance sentence, which the apply writes first)
-    be = [
-        s for s in approval["sentences"] if s["key"] == "be_coverage_and_acceptance"
-    ][0]
+    be = [s for s in approval["sentences"] if s["key"] == "be_coverage_and_acceptance"][
+        0
+    ]
     register(
         {
             "key": "lightning_laguna_beside",
