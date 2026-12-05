@@ -2,7 +2,7 @@
   "schema_version": 1,
   "plan_id": "code_repair_remeasure_2026-12-05",
   "status": "prepared - awaiting Backend A's coverage commit and the PM GO; no LLM calls spent",
-  "reviewed_commit": "4250014a1d7dc7e0e10a95e0e8ee0f8e1e5c1e2a3",
+  "reviewed_commit": "4250014fb6ead4e86a6443323f16966aaaefb1aa",
   "reviewed_commit_note": "origin/main at plan time; carries the parser completion line (ce987e8, 56d7515, 07fa665, ad15413) that was open when the recorded 5/9 run executed",
   "runner": "experiments/run_code_repair.py",
   "task_list": "experiments/code_repair_tasks.py",
@@ -12,11 +12,26 @@
   "analysis": "docs/reviewer_response/code_repair_analysis.py",
   "results_of_record": "docs/reviewer_response/code_repair_results.md (converting-contract section: LLM arm 5/9, comparator 0/9, 44 calls, 0 errors, 10/10 loop/driver agreement)",
   "tasks": {
-    "measured": ["task_1_ev_deadline_soc", "task_2_ev_urgent_power", "task_3_battery_soc_floor", "task_4_import_limit", "task_5_export_limit", "task_6_voltage_response", "task_7_line_loading_response", "task_8_flex_deadline", "task_9_overcharge_spike"],
-    "negative_control": ["task_10_NEG_redispatch_removed"],
+    "measured": [
+      "task_1_ev_deadline_soc",
+      "task_2_ev_urgent_power",
+      "task_3_battery_soc_floor",
+      "task_4_import_limit",
+      "task_5_export_limit",
+      "task_6_voltage_response",
+      "task_7_line_loading_response",
+      "task_8_flex_deadline",
+      "task_9_overcharge_spike"
+    ],
+    "negative_control": [
+      "task_10_NEG_redispatch_removed"
+    ],
     "negative_control_rule": "keep=True is a valid honest-failure cell and is never counted as a repair"
   },
-  "arms": ["deterministic", "llm"],
+  "arms": [
+    "deterministic",
+    "llm"
+  ],
   "model": {
     "id": "poolside/laguna-xs-2.1",
     "provider": "NVIDIA NIM",
@@ -39,7 +54,11 @@
     "not_met": "the measured number is reported as measured and one sentence on transformation coverage is added"
   },
   "quarantine": {
-    "triggers": ["llm_backend_errors > 2", "required telemetry or a criterion (a)-(f) not recorded", "unrecorded controller crash in the before/after sandbox"],
+    "triggers": [
+      "llm_backend_errors > 2",
+      "required telemetry or a criterion (a)-(f) not recorded",
+      "unrecorded controller crash in the before/after sandbox"
+    ],
     "rule": "quarantined cells are published per cell and excluded from headline stats; never deleted, never silently re-run",
     "invalid_state": "labelled invalid, kept, never cited",
     "pooling": "epochs and arms are never pooled"
@@ -48,9 +67,15 @@
     "llm_calls_deterministic_arm": 0,
     "llm_calls_llm_arm_recorded": 44,
     "llm_calls_llm_arm_worst_case": 60,
-    "wall_clock_estimate_hours": [2.5, 3.5],
+    "wall_clock_estimate_hours": [
+      2.5,
+      3.5
+    ],
     "wall_clock_basis": "derived from the call accounting and the recorded sandbox figures (unit tests 3.7 s, before/after 24-step simulation); no per-cell wall-clock was recorded for the 5/9 run",
-    "disk_estimate_mb": [100, 300],
+    "disk_estimate_mb": [
+      100,
+      300
+    ],
     "disk_note": "home is at 23G of the 25G plan; nothing was deleted to make room"
   },
   "prerequisites": [
