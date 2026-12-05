@@ -88,3 +88,29 @@ result is seen.
 - The paper's code-repair clause currently says "a hosted model in the loop"
   and names no model; the proposed model-change disclosure is in the Partner's
   approval queue, not in the paper.
+---
+
+## Dated addendum (2026-12-05): the laguna record this arm is measured against
+
+The laguna arm of the 9-defect code-repair benchmark has now been **measured
+twice**, and both numbers stay published:
+
+- **the prior run of record: 5 of 9 measured repairs kept** (recorded in
+  `docs/reviewer_response/code_repair_results.md`; its per-cell artifacts are
+  gone from disk, so that document is its record);
+- **the 2026-12-05 re-measurement on commit 8c00c34e: 6 of 9 measured repairs
+  kept** (`docs/reviewer_response/code_repair_results_2026-12-05.md`, headline
+  `code_repair_results.json`): task_1, task_2, task_4, task_5, task_7 and
+  task_8 kept (task_8's conversion failure is closed), task_3 defect
+  unchanged, task_6 wrong direction, task_9 insufficient magnitude; 37 backend
+  calls, 0 backend errors, loop/driver agreement 10 of 10; deterministic
+  comparator 0 of 9 with 2 of 9 executable atomic transformation coverage.
+
+The pre-registered bar is unchanged at **>= 7 of 9**, and it is **not met**
+under either laguna run. The acceptance rule for the lightning arm keeps the
+shape recorded above: >= 7 of 9 -> the paper's headline number is regenerated
+by the refresh mechanism; < 7 of 9 -> the measured number plus one
+transformation-coverage sentence. No arm may be discarded, cherry-picked,
+pooled or re-run until it wins: the lightning arm's number is published beside
+both laguna numbers whichever way it lands, and the paper reports that as
+measured.
