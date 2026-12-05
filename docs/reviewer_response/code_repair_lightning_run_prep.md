@@ -52,16 +52,15 @@ two-model allowlist)` (verified by importing the runner with the lightning env
 and calling `enforce_authorized_llm(intended=NIM_MODEL, endpoint=NIM_ENDPOINT)`).
 Anything else aborts before a call.
 
-## The one envelope difference to decide (Project Partner)
+## Timeout decision (ruled by the Project Partner, 2026-12-05)
 
-The product path's per-call HTTP timeout defaults to **240 s**
-(`src/agents/backend/api.py` `DEFAULT_TIMEOUT_S`, overridable by `LLM_TIMEOUT_S`);
-the lightning pre-registration says 300 s. The preflight's slowest conversion
-took 129.1 s, so both fit, but the launch command above sets
-`LLM_TIMEOUT_S=300` to match the pre-registered envelope. The alternative is to
-leave the 240 s default (byte-identical behaviour to the laguna run) and accept
-that a slower call is recorded as one backend error in that cell. No code change
-is needed either way.
+The launch uses **`LLM_TIMEOUT_S=300`**. Reasons of record: it matches the
+lightning pre-registration, it matches the `timeout_s=300` the laguna run
+actually used (so the two arms stay comparable), and the preflight's slowest
+conversion took 129.1 s, so a 300 s ceiling cannot truncate a normal call. The
+240 s product default (`src/agents/backend/api.py` `DEFAULT_TIMEOUT_S`) stays
+untouched - no code change for this. The run's provenance must record that the
+per-call timeout was 300 s via `LLM_TIMEOUT_S`.
 
 ## After the run (already prepared)
 

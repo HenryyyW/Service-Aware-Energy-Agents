@@ -54,3 +54,15 @@ their numbers move, through the derived literals.
    carry both numbers?
 2. Does the 383 release bundle keep its provenance sentence as "the record of
    the laguna code-repair run" once lightning is the arm of record?
+
+## How it goes out with the results
+
+The two sentences above are prepared so that the post-run report carries them
+together with the results: the dated results document, the regenerated headline
+(both arms unpooled, the laguna arm's block beside the lightning arm's), the
+per-cell table with the miss-mode column, and this wording applied through
+`refresh_paper_numbers.py --apply-wording`, followed by a refresh check that
+must report 0 mismatches. The laguna arm stays published at its own numbers
+(6 of 9 from the 2026-12-05 re-measurement, 5 of 9 from the prior run of
+record) whatever lightning scores; the arms are never pooled and the choice was
+fixed before the run.
