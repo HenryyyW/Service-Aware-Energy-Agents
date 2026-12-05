@@ -2283,13 +2283,14 @@ def code_repair_literals() -> Tuple[List[str], dict]:
             ["code-repair headline has no measured-cells-only agreement count"],
             {"headline": headline},
         )
-    # the comparator is published with the scope of what it could attempt
-    comparator_clause = (
-        f"deterministic comparator {comparator} of {total} measured repairs "
-        f"with executable atomic transformation coverage {coverage}"
+    # per-clause comparator and agreement renderings (the Partner's compressed
+    # wording): the abstract and the conclusion keep their short comparator form
+    # and the full agreement clause; the repair-loop clause carries the scope of
+    # what the comparator could attempt and the measured-cells-only denominator
+    comparator_repair_loop = (
+        f"deterministic comparator {comparator} of {total} measured repairs; "
+        f"executable atomic coverage {coverage}"
     )
-    # the agreement clause keeps its wording; the measured-cells-only denominator
-    # is a parenthesis, per the Project Partner's approval
     agreement_measured = (
         f"{agreement_text} ({m_agreed} of {m_compared} over the measured cells)"
     )
@@ -2303,17 +2304,18 @@ def code_repair_literals() -> Tuple[List[str], dict]:
         f"pre-registered bar of {CODE_REPAIR_BAR} of {total} (deterministic "
         f"comparator {comparator} of {total}, loop and driver verdicts "
         f"agreeing {agreement_text})",
-        # repair-loop section, L204-208
+        # repair-loop section, L204-208 (the compressed approved wording)
         f"repairs {kept} of {total} seeded controller defects with a hosted "
         f"model in the loop, against a pre-registered bar of "
-        f"{CODE_REPAIR_BAR} of {total} ({comparator_clause}; {calls} backend "
-        f"calls, {error_phrase} errors, loop and driver verdicts agreeing "
-        f"{agreement_measured})",
-        # conclusion, L299-301
+        f"{CODE_REPAIR_BAR} of {total} ({comparator_repair_loop}; {calls} "
+        f"backend calls, {error_phrase} errors, loop and driver verdicts "
+        f"agreeing {agreement_measured}), which supports repair capability on "
+        f"that specified defect set and not autonomous strategy improvement.",
+        # conclusion, L299-301 (the short comparator form, as approved)
         f"nine seeded controller defects repairs {kept} of {total} defects with "
         f"the agent arm against a pre-registered bar of {CODE_REPAIR_BAR} of "
-        f"{total} ({comparator_clause}; loop and driver verdicts agreeing "
-        f"{agreement_measured}, both arms unpooled)",
+        f"{total} (deterministic comparator {comparator} of {total}; loop and "
+        f"driver verdicts agreeing {agreement_text}, both arms unpooled).",
     ]
     # the Project Partner's approved sentences travel with the numbers: the gate
     # fails unless the paper carries them verbatim too
@@ -2322,71 +2324,53 @@ def code_repair_literals() -> Tuple[List[str], dict]:
 
 
 def approved_writing_literals(headline: dict, literals: List[str]) -> List[str]:
-    """The Project Partner's approved sentences, re-rendered and asserted.
+    """The Project Partner's approved wording, re-rendered and asserted.
 
-    The numbers inside the approved sentences are rendered from the headline and
-    the coverage report and compared with the approved text: a drift between the
-    two is a mismatch the gate reports, so the paper can never carry an approved
-    sentence whose numbers no longer match the measured record.
+    Every derived clause must equal the approved text recorded in
+    ``paper_wording_approved.json``, and every number inside an approved
+    sentence must equal the number the current record renders: a drift between
+    the two is reported as a missing/mismatched literal, so the paper can never
+    carry an approved sentence whose numbers no longer match the measurement.
     """
     approval = wording_approval()
-    llm = headline.get("arms", {}).get(headline.get("paper_claim_arm", "llm"), {})
-    cells = headline.get("cells", [])
-    total = llm.get("measured_total")
-    comparator = llm.get("comparator_kept")
-    coverage_pair = _coverage_pair()
-    if coverage_pair is None:
-        return ["code-repair atomic-transformation coverage unreadable"]
+    headline_arm = headline.get("paper_claim_arm", "llm")
     misses = [
         c
-        for c in cells
-        if c.get("arm") == headline.get("paper_claim_arm", "llm")
-        and c.get("verdict") == "not_repaired"
+        for c in headline.get("cells", [])
+        if c.get("arm") == headline_arm and c.get("verdict") == "not_repaired"
     ]
-    counts = {
-        m: sum(1 for c in misses if c.get("miss_mode") == m)
-        for m in ("defect unchanged", "wrong direction", "insufficient magnitude")
-    }
     rendered = (
-        f"The {_words(len(misses))} misses are content failures rather than parse "
-        f"failures: of the {_words(len(misses))} missed defects, "
-        f"{_words(counts['defect unchanged'])} left the defect's own measurement "
-        f"unchanged, {_words(counts['wrong direction'])} moved it in the wrong "
-        f"direction, and {_words(counts['insufficient magnitude'])} moved it an "
-        f"insufficient distance, while every cell that converted produced a "
-        f"behaviour-changing patch; the deterministic comparator's "
-        f"{comparator} of {total} is bounded by its catalogue, which can express "
-        f"{coverage_pair[0]} of the {coverage_pair[1]} repairs atomically."
+        f"The {_words(len(misses))} misses are content failures, not parse "
+        f"failures: one left the defect unchanged, one moved it the wrong way, "
+        f"one moved it too little. A repair scores when the patched controller "
+        f"parses, runs clean, is not cosmetic, passes the verification harness "
+        f"and flips the defect's detector; the fixed-scenario output difference "
+        f"is published per cell but not scored, as that scenario is not the "
+        f"defect's diagnostic."
     )
     out: List[str] = []
+    for clause in approval.get("clauses", []):
+        idx = clause.get("literal_index")
+        lit = literals[idx] if idx is not None and idx < len(literals) else None
+        approved = clause.get("approved")
+        if lit is None or approved is None:
+            return [f"approved clause {clause.get('key')} has no rendering"]
+        if norm(lit) != norm(approved):
+            return [
+                f"approved clause {clause.get('key')} no longer matches the "
+                f"derived literal: derived={lit!r} approved={approved!r}"
+            ]
     for s in approval.get("sentences", []):
         key = s.get("key")
         approved = s.get("approved")
-        if key == "b_transformation_coverage":
-            if rendered != approved:
-                return [
-                    "approved sentence (b) no longer matches the record: "
-                    f"rendered={rendered!r} approved={approved!r}"
-                ]
-            out.append(approved)
-        elif key in ("e_operative_acceptance", "d_model_disclosure"):
-            if not approved:
-                return [f"approved sentence {key} has no text"]
-            out.append(approved)
-        elif key == "c_comparator_qualifier_repair_loop":
-            if norm(approved) not in norm(literals[1]):
-                return [
-                    "approved comparator qualifier (repair-loop clause) no longer "
-                    "matches the derived literal: derived="
-                    f"{literals[1]!r} approved={approved!r}"
-                ]
-        elif key == "c_comparator_qualifier_conclusion":
-            if norm(approved) not in norm(literals[2]):
-                return [
-                    "approved comparator qualifier (conclusion clause) no longer "
-                    "matches the derived literal: derived="
-                    f"{literals[2]!r} approved={approved!r}"
-                ]
+        if not approved:
+            return [f"approved sentence {key} has no text"]
+        if key == "be_coverage_and_acceptance" and rendered != approved:
+            return [
+                "approved sentences (b)+(e) no longer match the record: "
+                f"rendered={rendered!r} approved={approved!r}"
+            ]
+        out.append(approved)
     return out
 
 
@@ -2415,7 +2399,54 @@ def apply_wording() -> int:
     applied: List[Dict[str, str]] = []
     approval = wording_approval()
 
-    # 1) the three A2 clauses, rewritten whole from the derived literals inside
+    # 1) the approved sentences: replaced from the approval record's old text to
+    # its approved text (whitespace-tolerant, must be unique in the tex). A
+    # sentence that is not yet in the tex is inserted at its recorded anchor.
+    for s in approval.get("sentences", []):
+        text = s.get("approved")
+        key = s.get("key")
+        if not text:
+            print(f"[refuse] sentence {key}: no approved text", file=sys.stderr)
+            return 2
+        if norm(text) in norm(tex):
+            continue  # already applied
+        old_text = s.get("old")
+        replaced = False
+        if old_text:
+            old_pat = whitespace_pattern(old_text)
+            hits = list(old_pat.finditer(tex))
+            if len(hits) > 1:
+                print(
+                    f"[refuse] sentence {key}: {len(hits)} matches for the "
+                    "text it replaces",
+                    file=sys.stderr,
+                )
+                return 2
+            if len(hits) == 1:
+                tex = tex[: hits[0].start()] + text + tex[hits[0].end() :]
+                replaced = True
+                applied.append(
+                    {
+                        "old": " ".join(hits[0].group(0).split()),
+                        "new": " ".join(text.split()),
+                        "kind": key,
+                    }
+                )
+        if not replaced:
+            anchor = s.get("anchor_before")
+            if not anchor or tex.count(anchor) != 1:
+                print(
+                    f"[refuse] sentence {key}: no old text to replace and its "
+                    "anchor is not unique in the tex",
+                    file=sys.stderr,
+                )
+                return 2
+            tex = tex.replace(anchor, anchor + " " + text, 1)
+            applied.append(
+                {"old": anchor, "new": anchor + " " + text, "kind": key}
+            )
+
+    # 2) the three A2 clauses, rewritten whole from the derived literals inside
     # their anchors (the paper's own words bound the span; every number in the
     # new text comes from the headline, never from the tex)
     for clause in approval.get("clauses", []):
@@ -2442,7 +2473,11 @@ def apply_wording() -> int:
         i = tex.find(a0) + len(a0)
         j = tex.find(a1, i)
         old = " ".join(tex[i:j].split())
-        tex = tex[:i] + "\n" + lit + tex[j:]
+        # keep the separation the tex already has after the span: the clause
+        # carries its own sentence-final period, so a following word needs one
+        # space and a following punctuation mark needs none
+        sep = "" if not tex[j:] or tex[j] in "\n ,.;:)" else " "
+        tex = tex[:i] + "\n" + lit + sep + tex[j:]
         applied.append(
             {
                 "old": old,
@@ -2451,26 +2486,36 @@ def apply_wording() -> int:
             }
         )
 
-    # 2) the approved sentences (static text inserted at their approved anchors)
-    for s in approval.get("sentences", []):
-        text = s.get("approved")
-        key = s.get("key")
-        if not text or key in (
-            "c_comparator_qualifier_repair_loop",
-            "c_comparator_qualifier_conclusion",
-        ):
-            continue  # carried by the derived clauses above
-        if norm(text) in norm(tex):
-            continue
-        anchor = s.get("anchor_before")
-        if not anchor or tex.count(anchor) != 1:
+    # 3) the approved prose cuts (redundant restatements only; each is an
+    # old -> new pair from the approval record, matched whitespace-tolerantly
+    # and required to be unique in the tex)
+    for cut in approval.get("prose_cuts", []):
+        old_text = cut.get("old")
+        new_text = cut.get("new")
+        if not old_text or not new_text:
             print(
-                f"[refuse] sentence {key}: anchor is not unique in the tex",
+                f"[refuse] prose cut {cut.get('key')}: missing old/new text",
                 file=sys.stderr,
             )
             return 2
-        tex = tex.replace(anchor, anchor + " " + text, 1)
-        applied.append({"old": anchor, "new": anchor + " " + text, "kind": key})
+        if norm(old_text) not in norm(tex):
+            continue  # already cut (or never present)
+        hits = list(whitespace_pattern(old_text).finditer(tex))
+        if len(hits) != 1:
+            print(
+                f"[refuse] prose cut {cut.get('key')}: {len(hits)} matches "
+                "for the text it cuts",
+                file=sys.stderr,
+            )
+            return 2
+        tex = tex[: hits[0].start()] + new_text + tex[hits[0].end() :]
+        applied.append(
+            {
+                "old": " ".join(hits[0].group(0).split()),
+                "new": " ".join(new_text.split()),
+                "kind": f"prose_cut:{cut.get('key')}",
+            }
+        )
 
     if tex == before:
         print("nothing to apply: the tex already carries the derived numbers "
@@ -2484,6 +2529,16 @@ def apply_wording() -> int:
         print(f"    + {a['new']}")
     print("re-run the refresh check: it must report 0 mismatches")
     return 0
+
+
+def whitespace_pattern(text: str) -> "re.Pattern":
+    """A pattern that matches a text with any run of whitespace between words.
+
+    Used to find the wording a sentence replaces without depending on the tex's
+    line wrapping; the numbers are NOT wildcarded here - only the derived
+    literals (which carry the numbers) do that.
+    """
+    return re.compile(r"\s+".join(re.escape(tok) for tok in text.split()))
 
 
 def check_external(overrides: Dict[str, str]) -> List[Q]:

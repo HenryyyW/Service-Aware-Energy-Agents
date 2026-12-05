@@ -194,15 +194,10 @@ on each step. Scenario E injects PV inverter, battery, EV-charger and sensor
 failures at severity 1.0 plus a grid-service limit reduction, in 150 runs
 across all three regime legs. Identification at the grid level is
 \emph{empty} --- power flow converges in every step of all 150 runs with zero
-voltage, line and transformer violations and zero re-dispatches, so no
-controller observes the failures and detection is configuration-oracle only.
+voltage, line and transformer violations and zero re-dispatches, so detection is configuration-oracle only.
 Localisation is oracle-side only, by construction of the injection. Repair is
-\emph{measured and sub-bar}: the commissioned code-repair benchmark --- an
-instrumented planner/coder/executor/verifier/reporter loop whose executor runs
-the patched controller against the real test suite ---
-repairs 6 of 9 seeded controller defects with a hosted model in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs with executable atomic transformation coverage 2 of 9; 37 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair
-capability on that specified defect set and not autonomous strategy
-improvement. The three misses are content failures rather than parse failures: of the three missed defects, one left the defect's own measurement unchanged, one moved it in the wrong direction, and one moved it an insufficient distance, while every cell that converted produced a behaviour-changing patch; the deterministic comparator's 0 of 9 is bounded by its catalogue, which can express 2 of the 9 repairs atomically. A repair is scored when the patched controller parses, runs clean, is non-cosmetic, passes the verification harness and flips the defect's own detector; output differences on a fixed comparison scenario are published per cell but are not part of the score, because that scenario is not the defect's diagnostic. No grid-level violations were observed in these runs; service
+\emph{measured and sub-bar}: the code-repair benchmark --- an instrumented loop whose executor runs the patched controller against the real test suite ---
+repairs 6 of 9 seeded controller defects with a hosted model in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 37 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement. The three misses are content failures, not parse failures: one left the defect unchanged, one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic. No grid-level violations were observed in these runs; service
 impacts (EV undelivered energy, load completion, battery availability) require
 separate evaluation and are reported as planned work. We claim no detection and
 no recovery for any failure type.
@@ -292,7 +287,7 @@ A five-agent loop iteratively repairs controller code:
 The loop runs for max 3 iterations or until \texttt{violations\_resolved=true}.
 \textbf{Scope statement:} the loop's strategy-modification component is
 measured at its benchmark level, not assumed: a two-arm benchmark against
-nine seeded controller defects repairs 6 of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs with executable atomic transformation coverage 2 of 9; loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells), both arms unpooled). The
+nine seeded controller defects repairs 6 of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled). The
 sub-bar result is reported rather than resolved; what the paper additionally
 measures is the runtime verification layer that guards LLM \emph{dispatch
 proposals} at every step (Sections~\ref{sec:m2a} and~\ref{sec:m2b}).
@@ -1152,7 +1147,7 @@ NIM (\texttt{https://integrate.api.nvidia.com/v1}), temperature 0,
 hostile-proposer leg uses \texttt{poolside/laguna-xs-2.1} on the same endpoint,
 with the digest, prompt
 hashes, temperature and seed in each manifest sufficient to re-run the same
-proposer. The nine-defect code-repair benchmark's agent arm of record also ran on \texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token completion budget (the 383 release bundle remains that run's record of provenance), so the code-repair arm's model of record is a separate leg from both the M2a screen and the M2b hostile-proposer leg, and any further arm's results are published beside it with their own numbers. \texttt{failed\_runs.json} is empty
+proposer. The nine-defect code-repair benchmark's agent arm ran on \texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token budget (383 bundle: its provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg. \texttt{failed\_runs.json} is empty
 wherever a matrix completed.
 
 \textbf{Determinism evidence.} (1) \emph{Same-seed bit-identity}: every run of a

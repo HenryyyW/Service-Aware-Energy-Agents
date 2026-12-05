@@ -111,7 +111,9 @@ def main() -> int:
     ap.add_argument(
         "--out",
         type=Path,
-        default=ROOT / "docs" / "reviewer_response"
+        default=ROOT
+        / "docs"
+        / "reviewer_response"
         / "code_repair_transformation_coverage.json",
     )
     args = ap.parse_args()

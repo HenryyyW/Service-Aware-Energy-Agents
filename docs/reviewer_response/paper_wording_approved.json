@@ -1,73 +1,75 @@
 {
   "approval": {
     "by": "Project Partner",
-    "message_id": "ced7fc34-c683-409b-9b7f-630257c63f66",
+    "message_id": "745e16fa-0c1f-48cb-9a89-ea5733516751",
     "date": "2026-12-05",
-    "scope": "the A2 code-repair claim: the number refresh (a) through the derived literals, the transformation-coverage sentence (b), the comparator-qualifier clause (c), the operative-acceptance clause (e), the model-change disclosure note (d) at the per-leg model-of-record passage, and the measured-cells-only parenthetical on the agreement clause. No figure, table, or other leg's model literal may be touched.",
-    "not_approved": "starting the full lightning arm, pushing or merging, any re-run of the other laguna legs"
+    "scope": "compressed revision of the A2 code-repair wording: the number refresh (a) through the derived literals, the comparator qualifier (c), the transformation-coverage and operative-acceptance sentences (b)+(e), and the model-change disclosure (d) at the per-leg model-of-record passage. The compression keeps every substantive element (the 6-of-9 number, the comparator 0 of 9 with atomic coverage 2 of 9, the three miss modes, the operative acceptance definition with the reason the fixed-scenario difference is not scored, the model of record with its 383 provenance and its being a separate leg) and drops only restatement. No figure, table, or other leg's model literal may be touched; no CI page window or overfull budget may be widened.",
+    "not_approved": "starting the full lightning arm, pushing or merging, any re-run of the other laguna legs, widening the CI page window or the overfull budget"
   },
   "provenance_of_numbers": {
-    "headline": "docs/reviewer_response/code_repair_results.json (measured_kept, measured_total, backend_calls, backend_errors, loop_driver_agreement_measured, comparator_kept, per-cell miss modes)",
+    "headline": "docs/reviewer_response/code_repair_results.json (measured_kept, measured_total, backend_calls, backend_errors, loop_driver_agreement, loop_driver_agreement_measured, comparator_kept, per-cell miss modes)",
     "coverage": "docs/reviewer_response/code_repair_transformation_coverage.json (executable atomic transformation coverage of the deterministic catalogue)",
     "runner_settings": "experiments/run_code_repair.py at commit 8c00c34 (temperature 0.2, seed 42, max_tokens 4096, NIM endpoint)"
   },
-  "sentences": [
-    {
-      "key": "b_transformation_coverage",
-      "kind": "rendered",
-      "approved": "The three misses are content failures rather than parse failures: of the three missed defects, one left the defect's own measurement unchanged, one moved it in the wrong direction, and one moved it an insufficient distance, while every cell that converted produced a behaviour-changing patch; the deterministic comparator's 0 of 9 is bounded by its catalogue, which can express 2 of the 9 repairs atomically.",
-      "anchor_before": "and not autonomous strategy\nimprovement.",
-      "render": "counts of the miss modes and the atomic coverage, with the counts spelled as words as the approved sentence spells them"
-    },
-    {
-      "key": "c_comparator_qualifier_repair_loop",
-      "kind": "rendered",
-      "approved": "bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs with executable atomic transformation coverage 2 of 9; 37 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells))",
-      "anchor_before": "bar of 7 of 9 (deterministic comparator 0 of 9;",
-      "anchor_after": "loop and driver verdicts agreeing 10 of 10), which supports repair",
-      "render": "comparator kept/total, atomic coverage, backend calls/errors and the measured-cells-only agreement counts"
-    },
-    {
-      "key": "c_comparator_qualifier_conclusion",
-      "kind": "rendered",
-      "approved": "against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs with executable atomic transformation coverage 2 of 9; loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells), both arms unpooled)",
-      "anchor_before": "against a pre-registered\nbar of 7 of 9 (deterministic comparator 0 of 9;",
-      "anchor_after": "loop and driver verdicts agreeing 10 of 10, both arms unpooled). The",
-      "render": "comparator kept/total, atomic coverage and the measured-cells-only agreement counts"
-    },
-    {
-      "key": "e_operative_acceptance",
-      "kind": "static",
-      "approved": "A repair is scored when the patched controller parses, runs clean, is non-cosmetic, passes the verification harness and flips the defect's own detector; output differences on a fixed comparison scenario are published per cell but are not part of the score, because that scenario is not the defect's diagnostic.",
-      "anchor_before": "the deterministic comparator's 0 of 9 is bounded by its catalogue, which can express 2 of the 9 repairs atomically.",
-      "render": "no number; the approved text verbatim"
-    },
-    {
-      "key": "d_model_disclosure",
-      "kind": "static",
-      "approved": "The nine-defect code-repair benchmark's agent arm of record also ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token completion budget (the 383 release bundle remains that run's record of provenance), so the code-repair arm's model of record is a separate leg from both the M2a screen and the M2b hostile-proposer leg, and any further arm's results are published beside it with their own numbers.",
-      "anchor_before": "with the digest, prompt\nhashes, temperature and seed in each manifest sufficient to re-run the same\nproposer.",
-      "render": "model id, endpoint and settings read from experiments/run_code_repair.py at the reviewed commit; no relabelling of the P1 authoring leg, the M2b hostile-proposer leg or the recovery-pilot case study, which really ran on laguna and are not re-run here"
-    }
-  ],
   "clauses": [
     {
       "key": "a2_abstract",
       "literal_index": 0,
       "start_anchor": "a two-arm benchmark of the five-agent repair loop",
-      "end_anchor": ", a component result we report at its measured level"
+      "end_anchor": ", a component result we report at its measured level",
+      "approved": "repairs 6 of 9 seeded controller defects against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts agreeing 10 of 10)"
     },
     {
       "key": "a2_repair_loop",
       "literal_index": 1,
       "start_anchor": "the patched controller against the real test suite ---",
-      "end_anchor": ", which supports repair"
+      "end_anchor": " The three misses are content failures",
+      "approved": "repairs 6 of 9 seeded controller defects with a hosted model in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 37 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement."
     },
     {
       "key": "a2_conclusion",
       "literal_index": 2,
       "start_anchor": "not assumed: a two-arm benchmark against",
-      "end_anchor": ". The\nsub-bar result is reported rather than resolved"
+      "end_anchor": "The\nsub-bar result is reported rather than resolved",
+      "approved": "nine seeded controller defects repairs 6 of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled)."
+    }
+  ],
+  "sentences": [
+    {
+      "key": "be_coverage_and_acceptance",
+      "kind": "rendered",
+      "old": "The three misses are content failures rather than parse failures: of the three missed defects, one left the defect's own measurement unchanged, one moved it in the wrong direction, and one moved it an insufficient distance, while every cell that converted produced a behaviour-changing patch; the deterministic comparator's 0 of 9 is bounded by its catalogue, which can express 2 of the 9 repairs atomically. A repair is scored when the patched controller parses, runs clean, is non-cosmetic, passes the verification harness and flips the defect's own detector; output differences on a fixed comparison scenario are published per cell but are not part of the score, because that scenario is not the defect's diagnostic.",
+      "approved": "The three misses are content failures, not parse failures: one left the defect unchanged, one moved it the wrong way, one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+      "render": "the miss-mode counts (three; one/one/one) rendered from the headline's per-cell records, spelled as words",
+      "anchor_before": "and not autonomous strategy\nimprovement."
+    },
+    {
+      "key": "d_model_disclosure",
+      "kind": "static",
+      "old": "The nine-defect code-repair benchmark's agent arm of record also ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token completion budget (the 383 release bundle remains that run's record of provenance), so the code-repair arm's model of record is a separate leg from both the M2a screen and the M2b hostile-proposer leg, and any further arm's results are published beside it with their own numbers.",
+      "approved": "The nine-defect code-repair benchmark's agent arm ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token budget (383 bundle: its provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg.",
+      "anchor_before": "with the digest, prompt\nhashes, temperature and seed in each manifest sufficient to re-run the same\nproposer.",
+      "render": "no number; model id, endpoint and settings read from experiments/run_code_repair.py at the reviewed commit; no relabelling of the P1 authoring leg, the M2b hostile-proposer leg or the recovery-pilot case study"
+    }
+  ],
+  "prose_cuts": [
+    {
+      "key": "repair_loop_agent_list",
+      "why": "the five agents are enumerated with their roles in the conclusion's loop description; the repair-loop sentence keeps only that it is an instrumented loop whose executor runs the real test suite",
+      "old": "an instrumented planner/coder/executor/verifier/reporter loop whose executor runs the patched controller against the real test suite",
+      "new": "an instrumented loop whose executor runs the patched controller against the real test suite"
+    },
+    {
+      "key": "detection_restatement",
+      "why": "'detection is configuration-oracle only' already states that no controller observes the failures; the evidence sentence in front of it (zero violations, zero re-dispatches) carries the finding",
+      "old": "so no controller observes the failures and detection is configuration-oracle only.",
+      "new": "so detection is configuration-oracle only."
+    },
+    {
+      "key": "commissioned",
+      "why": "'commissioned' is a descriptor, not a claim; the benchmark's identity is carried by the sentence",
+      "old": "the commissioned code-repair benchmark",
+      "new": "the code-repair benchmark"
     }
   ]
 }
