@@ -15,6 +15,7 @@ type RunState = {
   controller_type?: string;
   evCompletionRate?: number | null;
   avgEvSocAtDeparture?: number | null;
+  effective_timestep_minutes?: number | null;
 };
 
 const STATUS_COPY: Record<string, { glyph: string; label: string }> = {
@@ -97,6 +98,14 @@ export function ScenarioDetailPage() {
             controller_type: latestRun.controller_type,
             evCompletionRate: latestRun.service_metrics?.ev_completion_rate ?? null,
             avgEvSocAtDeparture: latestRun.service_metrics?.avg_ev_soc_at_departure ?? null,
+            // Read the resolved effective timestep from the run record
+            // (scenario_config.effective_timestep_minutes first, then the
+            // flat effective_timestep_minutes field as a fallback, mirroring
+            // ReportPage). Never silently fall back to the configured step.
+            effective_timestep_minutes:
+              (latestRun as any)?.scenario_config?.effective_timestep_minutes ??
+              (latestRun as any).effective_timestep_minutes ??
+              null,
           });
           if (latestRun.status === 'completed') {
             try {
@@ -257,9 +266,12 @@ export function ScenarioDetailPage() {
           </h1>
           <p className="text-caption text-text-muted">
             {buildings.length} building{buildings.length === 1 ? '' : 's'} ·{' '}
-            {(run as any)?.scenario_config?.effective_timestep_minutes ??
-              config.timestep_minutes}
-            min steps · seed {config.random_seed}
+            {run && run.effective_timestep_minutes != null
+              ? `${run.effective_timestep_minutes} min steps`
+              : run
+                ? 'step size unknown'
+                : `${config.timestep_minutes} min steps`}
+            · seed {config.random_seed}
           </p>
         </div>
         <div className="flex items-center gap-2">
