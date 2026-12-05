@@ -86,6 +86,16 @@
       "bar_met": "The pre-registered bar of 7 of 9 is met.",
       "bar_not_met": "The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved."
     },
-    "operative_acceptance_clause": "A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic."
+    "operative_acceptance_clause": "A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+    "conclusion_outcome_entry": {
+      "old": "The sub-bar result is reported rather than resolved;",
+      "new": "The pre-registered bar of 7 of 9 is met.",
+      "rule": "applied only when the measured kept count is >= 7; when it is < 7 the existing sentence stays and nothing is written there",
+      "answers_of_record": {
+        "abstract": "lightning's number only; laguna's 6 of 9 beside it in the repair-loop section and the per-leg passage; the conclusion carries lightning's number plus the outcome sentence",
+        "bundle_383": "kept as the record of the laguna code-repair run, not re-labelled; lightning's provenance is its own run manifest (model digest, max_tokens, endpoint, timeout 300 s, prompt hashes)",
+        "below_bar": "the conclusion keeps 'The sub-bar result is reported rather than resolved' exactly as it is"
+      }
+    }
   }
 }

@@ -87,12 +87,28 @@ nothing in the conclusion.)
 4. The laguna arm stays published at its own numbers whatever lightning
    scores; the arms are never pooled and the choice was fixed before the run.
 
-## Open questions for the Project Partner (do not self-answer)
+## Answers of record (Project Partner, 2026-12-05)
 
-1. Does the abstract keep lightning's number with laguna's number in the
-   detailed clauses only (as above), or does the abstract carry both?
-2. Does the 383 release bundle keep its provenance sentence as "the record of
-   the laguna code-repair run" once lightning is the arm of record?
-3. If lightning scores below the bar, does the conclusion's existing
-   "sub-bar result is reported rather than resolved" stay as the outcome
-   sentence (as assumed above)?
+1. **Abstract**: lightning's number only. One model of record in the abstract;
+   laguna's 6 of 9 sits beside it in the repair-loop section and in the per-leg
+   model-of-record passage; the conclusion carries lightning's number plus the
+   outcome sentence.
+2. **383 bundle**: keep it as the record of the laguna code-repair run and do
+   not re-label it. Lightning's provenance is its own run manifest (model
+   digest, max_tokens, endpoint, timeout 300 s, prompt hashes).
+3. **Below the bar**: the not-met path keeps the conclusion's existing "The
+   sub-bar result is reported rather than resolved" exactly as it is. The
+   bar-met path must NOT keep it, so the wording set carries one more entry
+   (below) that replaces that stale sentence with the bar-met variant, so the
+   conclusion never says "sub-bar" after the bar is met. The repair-loop
+   section keeps exactly one of the two outcome sentences.
+
+## The bar-met-only entry (applies only when the bar is met)
+
+Conclusion, replaces the existing sentence:
+> old: `The sub-bar result is reported rather than resolved;`
+> new: `The pre-registered bar of 7 of 9 is met.`
+
+The apply therefore selects the outcome sentence pair from the measured number:
+`bar >= 7` -> the not-met stale sentence is replaced; `bar < 7` -> it stays and
+nothing is written there.
