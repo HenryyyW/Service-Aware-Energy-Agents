@@ -116,6 +116,16 @@ def _format_metrics_table(metrics: dict) -> list:
     return [{"metric": k, "value": v} for k, v in metrics.items()]
 
 
+def _format_pv_self_consumption(energy_metrics: dict) -> str:
+    """Render the ratio, preserving an explicit zero-generation no-record."""
+    ratio = energy_metrics.get(
+        "pv_self_consumption_ratio", energy_metrics.get("pv_self_consumption")
+    )
+    if ratio is None:
+        return "N/A (zero PV generation)"
+    return f"{ratio:.2%}"
+
+
 def _generate_report(run: dict) -> str:
     """Generate markdown report from run data."""
     # Extract scenario config from run data
@@ -185,7 +195,7 @@ def _generate_report(run: dict) -> str:
                 f"| Grid Import | {em.get('grid_import_kwh', 0):.2f} kWh |",
                 f"| Grid Export | {em.get('grid_export_kwh', 0):.2f} kWh |",
                 f"| Peak Demand | {em.get('peak_demand_kw', 0):.2f} kW |",
-                f"| PV Self-Consumption | {em.get('pv_self_consumption', 0):.2%} |",
+                f"| PV Self-Consumption | {_format_pv_self_consumption(em)} |",
                 f"| PV Generation | {em.get('pv_generation_kwh', 0):.2f} kWh |",
                 f"| PV Curtailment | {em.get('pv_curtailment', 0):.2f} kWh |",
                 f"| Battery Throughput | {em.get('battery_throughput_kwh', 0):.2f} kWh |",
