@@ -203,7 +203,7 @@ async def _run_simulation_background(
     run_id: str,
     scenario: ScenarioConfig,
     controller_type: str,
-    max_steps: int,
+    max_steps: Optional[int],
     random_seed: int,
     start_step: int = 0,
     parameters: Optional[Dict[str, Any]] = None,
@@ -238,14 +238,25 @@ async def _run_simulation_background(
         _couplers[run_id] = coupler
         _controllers[run_id] = controller
 
-        # Reset with seed
+        # Reset with seed. The adapter has now resolved the dataset-native
+        # timestep, so an omitted max_steps can be resolved on the real basis
+        # (hourly data => 168, not the 672 a 15-minute YAML would suggest).
         observations = coupler.reset(random_seed)
+        if max_steps is None:
+            max_steps = _resolve_default_max_steps(coupler.scenario_config)
+        _runs[run_id]["max_steps"] = max_steps
+        _runs[run_id]["total_steps"] = max_steps
 
         # Run simulation loop
         for step in range(start_step, max_steps):
             if _runs[run_id].get("cancelled", False):
                 _runs[run_id]["status"] = "cancelled"
                 _runs[run_id]["stage"] = "cancelled"
+                _runs[run_id]["end_time"] = datetime.utcnow().isoformat()
+                # A cancelled run still describes the steps it actually ran:
+                # persist the partial trajectory with the same step contract.
+                _record_run_trajectories(run_id, coupler)
+                set_run(run_id, _runs[run_id])
                 return
 
             # Update stage and progress
@@ -430,18 +441,7 @@ async def _run_simulation_background(
 
         # Persist trajectories for cross-process access (verifier needs them)
         # Use the shared converter so stored format matches GET /trajectories endpoint
-        if hasattr(coupler, "co_sim_history") and coupler.co_sim_history:
-            effective_timestep = getattr(
-                coupler.scenario_config, "effective_timestep_minutes", None
-            ) or getattr(coupler.scenario_config, "timestep_minutes", 15)
-            trajectories = _convert_trajectories_to_json(
-                coupler.co_sim_history, effective_timestep
-            )
-            # The trajectory record and the metrics are the same steps by
-            # construction; stamp both counts before persisting either.
-            _runs[run_id]["steps_executed"] = len(coupler.co_sim_history)
-            set_trajectories(run_id, trajectories)
-            _persist_run_artifacts(run_id, _runs[run_id], trajectories)
+        _record_run_trajectories(run_id, coupler)
 
     except Exception as e:
         _runs[run_id]["status"] = "failed"
@@ -466,16 +466,8 @@ async def _run_simulation_background(
         set_run(run_id, _runs[run_id])
 
         # Persist trajectories even on failure if available
-        if coupler is not None and getattr(coupler, "co_sim_history", None):
-            effective_timestep = getattr(
-                coupler.scenario_config, "effective_timestep_minutes", None
-            ) or getattr(coupler.scenario_config, "timestep_minutes", 15)
-            trajectories = _convert_trajectories_to_json(
-                coupler.co_sim_history, effective_timestep
-            )
-            _runs[run_id]["steps_executed"] = len(coupler.co_sim_history)
-            set_trajectories(run_id, trajectories)
-            _persist_run_artifacts(run_id, _runs[run_id], trajectories)
+        if coupler is not None:
+            _record_run_trajectories(run_id, coupler)
 
 
 @router.post("/simulations", response_model=SimulationRun, status_code=201)
@@ -496,17 +488,16 @@ async def create_simulation(
 
     scenario = _scenarios[request.scenario_id]
     # Top-level fields take priority; parameters dict is fallback for backward
-    # compat. None means "full episode"; resolve it from the scenario's period
-    # instead of assuming a quarter-hour dataset (672 quarter-hours = a week,
-    # but 672 hourly steps = four weeks, which overruns the hourly dataset).
+    # compat. None means "full episode" and is resolved inside the background
+    # task AFTER the adapter resolves the dataset-native timestep - a 15-minute
+    # YAML on hourly data must yield 168 steps, not the 672 quarter-hours a
+    # pre-adapter default would assume.
     requested_max_steps = request.max_steps
     if requested_max_steps is None and request.parameters:
         requested_max_steps = request.parameters.get("max_steps")
-    max_steps = (
-        int(requested_max_steps)
-        if requested_max_steps
-        else _resolve_default_max_steps(scenario)
-    )
+    if requested_max_steps is not None:
+        requested_max_steps = int(requested_max_steps)
+    max_steps = requested_max_steps
     random_seed = request.random_seed or (
         request.parameters.get("random_seed", scenario.random_seed)
         if request.parameters
@@ -772,6 +763,25 @@ def _persist_run_artifacts(run_id: str, run: dict, trajectories: list) -> None:
         encoding="utf-8",
     )
     set_run(run_id, run)
+
+
+def _record_run_trajectories(run_id: str, coupler) -> None:
+    """Persist trajectories and stamp the step counts from one history.
+
+    Used on completion, failure and cancellation so every terminal state has
+    the same trajectory/steps contract.
+    """
+    if not getattr(coupler, "co_sim_history", None):
+        return
+    effective_timestep = getattr(
+        coupler.scenario_config, "effective_timestep_minutes", None
+    ) or getattr(coupler.scenario_config, "timestep_minutes", 15)
+    trajectories = _convert_trajectories_to_json(
+        coupler.co_sim_history, effective_timestep
+    )
+    _runs[run_id]["steps_executed"] = len(coupler.co_sim_history)
+    set_trajectories(run_id, trajectories)
+    _persist_run_artifacts(run_id, _runs[run_id], trajectories)
 
 
 @router.get("/simulations/{run_id}/trajectories")
@@ -1264,7 +1274,8 @@ async def resume_simulation(run_id: str, background_tasks: BackgroundTasks):
             )
 
     scenario = _scenarios[scenario_id]
-    max_steps = run.get("max_steps", 672)
+    # None = full episode, re-resolved after adapter initialization on resume.
+    max_steps = run.get("max_steps")
     random_seed = run.get("random_seed", scenario.random_seed)
     controller_type = run.get("controller_type", "rule_based")
     current_step = run.get("current_step", 0)
