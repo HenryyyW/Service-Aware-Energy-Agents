@@ -101,6 +101,65 @@ one cell in flight, retry policy for contaminated cells unchanged. Zero-call
 resolution evidence: the guard line plus `plan=m2b cells=60 (llm=60)
 cool-down=60.0s max-retries=1`, preflight OK against the reviewed head.
 
+## Leg 1 (P1 authoring) — RUN COMPLETE, CONTAMINATED, NOT USABLE
+
+Ran to completion on 2026-12-06 (detached, `--items 16 --iterations 3`, model
+`nvidia/nemotron-3.5-lightning-30b-a3b`, budget 32768, timeout 300 s, the guard
+line printed at launch). **Measured: 17 planner calls across the 16 items,
+~21 minutes, < 1 MB. The deterministic scorer gives 3 of 16 items passing, 0
+domains covered, 3 of 4 rejection items, the acceptance bar FAILED.**
+
+**The result is contaminated by an infrastructure defect, not by the model**: 12
+of the 16 items failed with the identical exception `reward_version must be
+integer 2, got None`, raised by `experiments/run_experiment.py::
+_citylearn_manifest_metadata` while the NL→config validation path writes the
+manifest for a scenario whose reward function is
+`citylearn.reward_function.IndependentSACReward` — CityLearn 3.8.1 exposes no
+`version` attribute on that class (verified: `hasattr(IndependentSACReward,
+"version")` is False while `Electric_Vehicles_Reward_Function` has one). The
+recorded 14-of-16 batch was measured under CityLearn 3.0.2, where the strict
+metadata block is skipped. The scorer's own report
+(`/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/p1/p1_score_report_lightning.json`)
+is the record; C5 reads UNCHECKED for the complete items because there is no
+live-API runtime record. **Nothing from this leg goes into the paper.**
+
+## Leg 2 (recovery-pilot case study) — RUN COMPLETE, CONTAMINATED BY A BUDGET DEFECT
+
+Same command as the plan, one cell. **Measured: 24 calls, 0 backend errors,
+0 rate-limit events, 280.4 s wall-clock, the runner's verdict CONTAMINATED on
+both the first attempt and the retry.** Per-cell numbers (durable copy in
+`lightning_legs/case_study/quarantined_cell/`): 24 raw parse failures, 24
+fallback steps, first-attempt validity 0.0, 30,613 prompt tokens, 12,288
+completion tokens (= 512 per call), latency p50 3.2 s, cost 168.32 USD.
+
+Diagnosis, from the recorded legs' own manifests (not speculation): the recorded
+M2a lightning leg's cells averaged **7,675 completion tokens per call at ~80 s
+p50** and parsed 100% of first attempts; the recorded recovery cell of this very
+run id made **48 calls in 6,391 s and classified CLEAN** (cost 417.94). This
+run's calls each returned **512 completion tokens in ~3.2 s** — 512 is exactly
+the `SAEA_LLM_NUM_PREDICT` value the archived runner sets and
+`src/controllers/llm_agent.py:374` reads as the api path's completion budget, so
+the reasoning model's answer was truncated before the action array and every
+step fell back to the deterministic dispatch. The fork's `SCREEN_LLM_MAX_TOKENS`
+env is read by nothing on the api path (api.py does not read it), which is why
+setting it to 32768 changed nothing.
+
+**Consequence: leg 3 (M2b, 60 cells, 1,440 calls) is NOT launched.** Every one
+of those calls would repeat the same 512-token truncation and produce another
+contaminated leg — a settings defect burned through the authorised envelope, not
+a measured model result. The launch waits for the Project Partner's decision on
+the per-call completion budget that reproduces the recorded legs (the recorded
+cells' own numbers say ~8k). No model, envelope, criterion or acceptance is
+changed by that decision; only the request budget is.
+
+## Corrected sizes (measured, from the two legs that ran)
+
+| Leg | Hosted calls | Wall-clock | Disk |
+|---|---|---|---|
+| P1 (16 items × ≤3 iterations) | **17** | **~21 min** | < 1 MB |
+| Recovery-pilot case study (1 cell) | **24** | **280 s** | ~1.9 MB (the quarantine copy) |
+| M2b (60 cells) | 1,440 | would be ~30 h at the recorded legs' per-cell pace (the recorded recovery cell alone took 6,391 s) | ~53–68 MB |
+
 ## Sized cost (measured where the 383 bundle carries the measurement)
 
 Basis: the 383 bundle's **M2a leg is already a lightning re-run** and its records
