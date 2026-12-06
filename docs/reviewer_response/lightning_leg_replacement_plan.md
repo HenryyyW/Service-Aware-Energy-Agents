@@ -173,6 +173,66 @@ Evidence: `lightning_legs/p1/probe_lightning_v3/` (16 items + summary),
 `p1_lightning_v3.log`, `p1_lightning_v3.status`,
 `p1_score_report_lightning_v3.json`, `c5_runtime_lightning_v3.json`.
 
+### The QA control (2026-12-06, 14:59–15:02, `laguna_control`)
+
+Same 16-item corpus, same code, same 32768-token budget, same 300 s timeout,
+one model changed (`poolside/laguna-xs-2.1`): **15 of 16 item-level
+successes, 8 of 8 domains, 4 of 4 rejection items, the acceptance bar PASS**;
+the only failing item is c09, which fails in the lightning leg too. The
+harness is therefore sound, and lightning's lower authoring number is a model
+property, not a harness artefact. The control is a QA record only; the paper
+names one model and cites neither the control's numbers nor its model.
+
+## The paper's state after legs 1 and 2 (2026-12-06, 17:52 UTC)
+
+Branch `chore/code-repair-lightning-run`, commit `bc73334`. The tex carries the
+measured authoring numbers and the single-model wording; the M2b numbers are
+still the recorded leg's and are replaced when the M2b leg lands.
+
+| Paper place | Change | Checked by |
+|---|---|---|
+| abstract | 12 of 16, 7 of 8 domains, two of four rejection items, the pre-set acceptance **not met**; the four failing items named by reference | `p1.authoring.abstract` |
+| contribution (4) | the same three counts; the single-batch caveat kept; the bar not met | `p1.authoring.contribution` |
+| Section `sec:authoring` | the result sentence, the four named failures, the adjacent-re-run clause's non-applicability, the model of record (lightning), and the now-false "it is not the model of the M2a screen" clause deleted | `p1.authoring.section` |
+| limitations (weather item) | coverage is 7 of 8 domains | `p1.authoring.limitations` |
+| Section `sec:m2b` | the leg's model is lightning and the leg runs on the repaired time base, so its 24-step cells are comparable with the M2a screen's reference cells | `m2b.model_identity` |
+| reproducibility (per-leg passage) | the M2b leg's model literal is lightning | `m2b.model_identity` |
+| limitations (LLM proposer) | the M2b study uses the same model on the same endpoint | — |
+| case study | the host model is lightning; the false "the M2a screen's model of record is different" clause deleted | — |
+| reproducibility (code-repair passage) | the comparator is named in the intro (the paper's ONE model literal for it) instead of a second time; the provenance, the unpooled promise and the 6-of-9 number all survive | `external.code_repair` + the approved-wording gate |
+
+**Build and refresh (measured, this branch):** 26 pages (window [20, 26]), 0
+undefined references, 5 overfull hboxes wider than 20 pt (budget 5), refresh
+**113 quantities / 111 reproduced / 0 mismatched / both external OK** with the
+P1 group (4 new quantities) derived from the leg's own scorer report.
+
+**The one cut made for the page budget** is pure redundancy: the appendix's
+paragraph about the two stale `CONTAMINATED` rows was a verbatim duplicate of
+the table caption's sentence and was removed; the statement survives in the
+caption. No caveat, disclosure, scope statement, denominator or number was
+cut.
+
+Two lightning literals are broken with `\allowbreak` (the model id is 36
+characters and unbreakable otherwise); the refresh normalises break hints
+away, so the checked literal is unchanged.
+
+### The M2b numbers: what changes when the leg lands
+
+The refresh derives every M2b number from the leg's own cells; the paper's
+prose around them is updated with the derived values and the refresh must
+report 0 mismatches again. The affected places: the abstract's hostile-
+proposer sentence, the `sec:m2b` headline result, the appendix table rows
+(cost, unsafe acceptance, verified zero, overlap, reference cells), the
+appendix caption's stale-row sentence (this leg has one quarantined attempt,
+not two), the conclusion's M2b restatement, and the case study's cell costs.
+
+The reference basis is no longer assumed: the leg's cells record
+`effective_timestep_minutes = 60`, the same basis as the M2a screen's
+reference cells, so the refresh pairs the two and says so in the report. The
+case study's cell is read from the overlay root, so the case-study numbers
+come from the M2b leg's own copy of that cell (the leg-2 run is an independent
+replicate of the same cell, kept as its own record).
+
 ## Leg 2 (recovery-pilot case study) — RUN COMPLETE, CONTAMINATED BY A BUDGET DEFECT
 
 Same command as the plan, one cell. **Measured: 24 calls, 0 backend errors,

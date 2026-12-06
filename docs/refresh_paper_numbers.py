@@ -1674,6 +1674,7 @@ def build_quantities(b: Bundle) -> List[Q]:
             str(man.get("effective_timestep_minutes")) for _, man, _ in m2a_ref_cells
         })
         shipped = b.m2b_reference_cells()
+        basis_paired = False
         if shipped:
             for cdir, man, res in shipped:
                 m = re.match(r"^scenario_([a-e])_multi_agent_(\d+)$", cdir.name)
@@ -1685,12 +1686,14 @@ def build_quantities(b: Bundle) -> List[Q]:
                 "the M2b leg's own shipped reference_basis/ cells "
                 f"(effective_timestep_minutes {m2b_basis})"
             )
+            basis_paired = True
         elif m2b_basis and m2b_basis == m2a_ref_basis:
             refs_m2b = refs
             ref_basis_source = (
                 "the M2a screen's reference cells (the M2b leg's own cells "
                 f"record effective_timestep_minutes {m2b_basis}, the same basis)"
             )
+            basis_paired = True
         else:
             print(
                 "[refuse] the M2b leg's time base "
@@ -1705,18 +1708,21 @@ def build_quantities(b: Bundle) -> List[Q]:
                  "m2a_reference_effective_timestep_minutes": m2a_ref_basis},
                 [], None,
                 source="m2b/ leg (hostile-proposer study)")
-        if not ref_basis_source:
-            ref_basis_source = (
-                "no reference basis matched the M2b leg's time base "
-                f"{m2b_basis}"
+        if basis_paired:
+            # the basis actually used, read from the cells that were paired
+            basis_cells = (
+                [man for _, man, _ in shipped] if shipped
+                else [man for _, man, _ in m2a_ref_cells]
             )
-        add("m2b.reference_basis", "REGEN",
-            {"source": ref_basis_source, "cells": len(refs_m2b),
-             "effective_timestep_minutes": sorted({
-                 (json.loads((d / "manifest.json").read_text()).get("effective_timestep_minutes"))
-                 for d, _, _ in b.m2b_reference_cells()}) or ["unread"]},
-            [], None,
-            source="the bundle's M2b reference cells (the M2b study's own reference basis)")
+            basis_timesteps = sorted({
+                str(man.get("effective_timestep_minutes")) for man in basis_cells
+            }) or ["unread"]
+            add("m2b.reference_basis", "REGEN",
+                {"source": ref_basis_source, "cells": len(refs_m2b),
+                 "effective_timestep_minutes": basis_timesteps},
+                [], None,
+                source="the M2b leg's own cells' effective_timestep_minutes and the "
+                       "reference cells they are paired with")
         epochs = {"detection": {}, "recovery": {}}
         for epoch in epochs:
             for arm in ("llm_agent", "llm_agent_verified"):
