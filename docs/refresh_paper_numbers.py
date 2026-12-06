@@ -1924,12 +1924,45 @@ def build_quantities(b: Bundle) -> List[Q]:
                     case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
             if "unverified" in case and "verified" in case:
                 gap = float(case["unverified"]) - float(case["verified"])
-                add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
+                # the case-study cell's own repair accounting: the paragraph
+                # says how often the bounds check fired, what the recorded
+                # repair success was and how many deterministic replacements
+                # the cell needed.  All three come from the cell's manifest.
+                case_dir = b.screen_root("m2b") / "scenario_a" / \
+                    "recovery_scenario_a_llm_agent_verified_42"
+                case_manifest = {}
+                if (case_dir / "manifest.json").is_file():
+                    case_manifest = json.loads((case_dir / "manifest.json").read_text())
+                case_agent = case_manifest.get("agent") or {}
+                case_steps = (case_manifest.get("steps_executed")
+                              or case_agent.get("total_steps") or 0)
+                case_detections = sum(
+                    (case_agent.get("verification_failures") or {}).values())
+                case_rate = case_agent.get("repair_success_rate")
+                case_fb = case_agent.get("llm_fallback_steps") or 0
+                if case_rate is None:
+                    repair_clause = "recorded repair success"
+                elif case_fb == 0:
+                    repair_clause = (f"recorded repair success {case_rate:.3f}, "
+                                     "zero deterministic replacements")
+                else:
+                    repair_clause = (f"recorded repair success {case_rate:.3f}, "
+                                     f"{case_fb} deterministic replacement(s)")
+                add("m2b.case_study", "REGEN",
+                    {**case, "gap": f(gap),
+                     "detections": case_detections,
+                     "repair_success_rate": case_rate,
+                     "fallback_steps": case_fb},
                     [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
                      f"is {f(refs_m2b[('a', 42)]['kpis']['actual_total_bill'])} USD",
-                     f"to within {f(gap)} USD"],
+                     f"to within {f(gap)} USD",
+                     f"all {case_steps} first attempts on the verified arm were "
+                     f"corrupted past their limits",
+                     f"the bounds check fired {case_detections} times",
+                     repair_clause],
                     line_re=r"unverified arm of",
-                    source="m2b recovery scenario_a seed 42 cell + reference cell")
+                    source="m2b recovery scenario_a seed 42 cell (costs and manifest) "
+                           "+ the M2a reference cell")
 
             # ---- the leg's own accounting, derived from its cells ----------
             # Every number the paper states about the M2b leg is read here
