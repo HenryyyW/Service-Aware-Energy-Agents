@@ -80,6 +80,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import statistics
 import subprocess
@@ -278,10 +279,34 @@ def p_text(p: float) -> str:
 # ---------------------------------------------------------------------------
 
 
+# Screens whose cells live under <bundle>/<screen>/ and can be overlaid to a NEW
+# leg's own root (the lightning replacement legs), so the refresh can check a
+# bundle whose screen legs were re-run after the bundle of record was sealed.
+# Overlay sources, in order: --leg-root <screen>=<path> on the command line, then
+# SAEA_REFRESH_LEG_ROOT_<SCREEN> in the environment. The overlay changes only
+# WHERE a leg's cells are read from; every derivation is unchanged.
+SCREENS = ("m2a", "m2b", "m2a_contaminated", "ablation")
+LEG_ROOT_ENV = "SAEA_REFRESH_LEG_ROOT_{}"
+
+
+def leg_root_overlays(args_over: Optional[Dict[str, str]] = None) -> Dict[str, Path]:
+    out: Dict[str, Path] = {}
+    for screen in SCREENS:
+        env = os.environ.get(LEG_ROOT_ENV.format(screen.upper()), "")
+        if env.strip():
+            out[screen] = Path(env.strip())
+    for k, v in (args_over or {}).items():
+        if k not in SCREENS:
+            raise SystemExit(f"unknown screen {k!r}; expected one of {SCREENS}")
+        out[k] = Path(v)
+    return out
+
+
 class Bundle:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, leg_roots: Optional[Dict[str, Path]] = None):
         self.root = root
         self.tag = root.name
+        self.leg_roots: Dict[str, Path] = dict(leg_roots or {})
         self.legs: Dict[str, List[dict]] = {}
         self.summary: Dict[str, dict] = {}
         for leg in LEGS:
@@ -291,6 +316,11 @@ class Bundle:
             else:
                 self.legs[leg] = []
         self.missing: List[str] = [l for l, v in self.legs.items() if not v]
+
+    def screen_root(self, screen: str) -> Path:
+        """The root a screen's cells are read from: the overlay if one is set,
+        otherwise the bundle's own copy (the bundle of record, unchanged)."""
+        return self.leg_roots.get(screen, self.root / screen)
 
     # -- matrix leg ---------------------------------------------------------
     def leg(self, name: str) -> List[dict]:
@@ -360,7 +390,7 @@ class Bundle:
     def screen_cells(self, screen: str, pattern: str) -> List[Tuple[Path, dict, dict]]:
         """(dir, manifest, result) for cells whose directory name matches."""
         out = []
-        base = self.root / screen
+        base = self.screen_root(screen)
         if not base.is_dir():
             return out
         for d in sorted(p for p in base.glob("*/*")
@@ -381,7 +411,7 @@ class Bundle:
         bundle therefore ships the 15 reference cells the M2b study cites under
         ``m2b/reference_basis/`` (with their provenance in PROVENANCE.json).
         """
-        base = self.root / "m2b" / "reference_basis"
+        base = self.screen_root("m2b") / "reference_basis"
         if not base.is_dir():
             return []
         out = []
@@ -3026,6 +3056,10 @@ def main() -> int:
                          "(docs/reviewer_response/weather_probe_result.json by default)")
     ap.add_argument("--external", action="append", default=[],
                     help="name=path override for an external (non-bundle) source")
+    ap.add_argument("--leg-root", action="append", default=[],
+                    help="screen=<path> overlay: read a screen leg's cells from "
+                         "another root (the bundle's own copy is otherwise the "
+                         "bundle of record); repeatable")
     ap.add_argument("--recon-derive", action="store_true",
                     help="derive the §4.5 reconciliation hand-off from the bundle "
                          "(draft for the Engineer-B cross-check) and exit")
@@ -3076,7 +3110,25 @@ def main() -> int:
     if weather_probe_path.is_file():
         weather_probe_values = json.loads(weather_probe_path.read_text())
 
-    b = Bundle(bundle)
+    overlays = {}
+    for kv in args.leg_root:
+        if "=" not in kv:
+            raise SystemExit(f"--leg-root expects <screen>=<path>, got {kv!r}")
+        screen, _, path = kv.partition("=")
+        overlays[screen.strip()] = path.strip()
+    b = Bundle(bundle, leg_root_overlays(overlays))
+    if b.leg_roots:
+        print("[refresh] leg-root overlays: "
+              + ", ".join(f"{k}={v}" for k, v in sorted(b.leg_roots.items())))
+    # an overlay that points at an empty/absent root must not silently SKIP a
+    # leg: the check would pass on a leg that was never refreshed
+    for screen, path in sorted(b.leg_roots.items()):
+        cells = b.screen_cells(screen, "*")
+        if not cells:
+            print(f"[refuse] leg-root overlay {screen}={path} holds no cells "
+                  "(manifest.json + result.json); refusing to report a leg that "
+                  "was never re-run", file=sys.stderr)
+            return 2
 
     # ---- §4.5 reconciliation modes (independent of the number check) -------
     if args.recon_derive:

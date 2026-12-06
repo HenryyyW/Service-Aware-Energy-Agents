@@ -344,3 +344,49 @@ leg-2 attempt quarantined into the 381-era bundle was moved (not copied,
 not deleted) into the leg's own quarantine folder, so the 381 bundle keeps
 only its own records.
 
+## Refresh wiring for the new legs (prepared 2026-12-06, one command when they land)
+
+`docs/refresh_paper_numbers.py` gained a leg-root overlay so a screen leg can be
+read from a NEW root while the bundle of record stays untouched:
+
+```
+# the static map first: which literals move, and which need a wording entry
+PYTHONPATH=. python docs/reviewer_response/refresh_leg_dry_run.py --map
+
+# when a leg lands: the real check against the new leg's own root
+PYTHONPATH=. python docs/refresh_paper_numbers.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_383 \
+  --leg-root m2b=/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b \
+  --leg-root m2a=/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2a \
+  --revision WORKTREE --out docs/refresh_out/383_lightning_legs
+
+# and the same through the dry-run wrapper (it refuses an empty leg root)
+PYTHONPATH=. python docs/reviewer_response/refresh_leg_dry_run.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_383 \
+  --leg-root m2b=/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b
+```
+
+The overlay only changes WHERE a leg's cells are read from: every derivation,
+threshold and literal is unchanged, and the bundle of record is opened
+read-only. An overlay that points at a root with no cells is REFUSED (exit 2)
+rather than silently SKIPping the leg, so a leg that was never re-run cannot
+report green. The environment form
+(`SAEA_REFRESH_LEG_ROOT_M2B=<path>`) works too.
+
+Target after a leg lands and its wording entries are approved and applied:
+**109 quantities / 107 reproduced / 0 mismatched / both external quantities OK**
+(the same headline as today; the leg-root overlay adds no quantities).
+
+What the three legs move, in one line each:
+* **P1** — the authoring item counts (abstract, contribution (4), the authoring
+  result paragraph): **wording entries only** (the refresh has no P1 quantity);
+  the c07 weather probe is a refresh literal if the probe is re-run.
+* **case study** — the recovery-epoch cost row and the case-study costs
+  (refresh, `m2b.cost_rows` + `m2b.case_study`), the repair-success sentence
+  (wording), the M2b model literal (refresh, `m2b.model_identity`).
+* **M2b** — tab:m2b's four cost medians, unsafe acceptance, verified zero,
+  overlaps, reference cells (refresh), the model literal (refresh), and
+  contribution (3)'s + the conclusion's restatements and the reproducibility
+  statement (wording).
+
+Drafts for every wording entry: `docs/reviewer_response/lightning_leg_wording_drafts.md`.
