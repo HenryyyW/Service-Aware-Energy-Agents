@@ -1,0 +1,324 @@
+{
+  "corpus": "p1_nl_corpus",
+  "items": [
+    {
+      "id": "c01_buildings_residential",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c02_pv_rooftop",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c03_battery_arbitrage",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c04_ev_commuter",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "FAIL ['invented asset battery on 1 building(s) - not described in the NL for this item']",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": false,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c05_flexible_load",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c06_tariff_tou",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c07_weather",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c08_grid_ieee34",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c09_multi_domain_full",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "FAIL ['tariff: planned 1, expected 2']",
+        "C2_required_fields": "FAIL ['buildings[1].tariff.type']",
+        "C3_values_in_range": "FAIL ['energy_sharing.market_type invalid: None']",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": false,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c10_energy_sharing_market",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c11_simulation_window",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "c12_multi_building_mixed_types",
+      "kind": "complete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "plan_source": "llm",
+      "record_notes": [
+        "C4 source: pipeline record execution (success+power_flow_converged+energy_balance_ok+simulation_steps=10>0)",
+        "C5 source: runtime record",
+        "pipeline record verification.round_trip_valid=True is a SERIALIZATION round-trip (pydantic parse/dump/reparse), NOT the POST /scenarios API round-trip C5 requires - reported, not scored",
+        "pipeline manifest provenance: llm",
+        "planned by: llm"
+      ]
+    },
+    {
+      "id": "r01_missing_capacity",
+      "kind": "incomplete",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "record_notes": [
+        "validate-gate rejection sourced from the pipeline record (success=False with named errors)"
+      ]
+    },
+    {
+      "id": "r02_no_buildings",
+      "kind": "incomplete",
+      "criteria": {
+        "C1_plans_complete": "FAIL ['planned 1 buildings for an NL that gave none']",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "FAIL ['buildings[0].tariff.type invalid: None']",
+        "C4_simulates_clean": "FAIL",
+        "C5_round_trips": "UNCHECKED"
+      },
+      "pass": false,
+      "record_notes": [
+        "pipeline record shows success=True on a rejection-path item: the invalid artifact was produced/run"
+      ]
+    },
+    {
+      "id": "r03_out_of_range_soc",
+      "kind": "out_of_range",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "FAIL",
+        "C5_round_trips": "PASS"
+      },
+      "pass": false,
+      "record_notes": [
+        "pipeline record names other errors but not the expected field(s) ['battery.soc_min', 'battery.soc_max']: ['buildings']",
+        "validate-gate rejection sourced from the pipeline record (success=False with named errors)"
+      ]
+    },
+    {
+      "id": "r04_out_of_range_limit",
+      "kind": "out_of_range",
+      "criteria": {
+        "C1_plans_complete": "PASS",
+        "C2_required_fields": "PASS",
+        "C3_values_in_range": "PASS",
+        "C4_simulates_clean": "PASS",
+        "C5_round_trips": "PASS"
+      },
+      "pass": true,
+      "record_notes": [
+        "validate-gate rejection sourced from the pipeline record (success=False with named errors)"
+      ]
+    }
+  ],
+  "score": {
+    "items_passed": 12,
+    "items_total": 16,
+    "domains_covered": [
+      "battery",
+      "buildings",
+      "flexible_load",
+      "grid",
+      "pv",
+      "tariff",
+      "weather"
+    ],
+    "rejection_items_passed": 2,
+    "acceptance_bar": "FAIL",
+    "bar_rule": ">=14/16 items AND all 8 domains covered AND all 4 rejection items pass",
+    "configs_produced": 16,
+    "configs_missing": []
+  }
+}

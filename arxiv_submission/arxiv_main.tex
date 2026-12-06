@@ -116,17 +116,16 @@ proposals in all 15 verified cells (repair success 1.000). The agent's scenario-
 explicit acceptance standard rather than trust: a 16-item natural-language
 corpus with five criteria (complete-config planning, required fields,
 in-range values, clean simulation, API round-trip), scored on one clean
-full-16 batch on the final code --- 14 of 16 items are item-level successes,
-all 8 domains are covered, and the rejection-path items behave correctly
-(three of four inside the batch; the fourth, an out-of-range state of
-charge, on an adjacent re-run after one transient endpoint fallback in the
-batch, the fallback disclosed), so the overall pre-set acceptance (at least
-14 of 16 AND all 8 domains AND 4 of 4 rejections) is met. Two caveats are
-reported inside the batch rather than smoothed over: the weather domain
-passes on a synthetic Singapore weather file shipped with the artifacts and
-disclosed as synthetic, not measured; and one multi-domain item fails the
-value check at item level because the model emitted a self-consistent
-2~kW~$\times$~6~h~$=$~12~kWh triple against the described 6~kWh. The agent's autonomous strategy-modification component is
+full-16 batch on the final code --- 12 of 16 items are item-level successes,
+7 of 8 domains are covered, and two of the four rejection-path items behave
+correctly, so the overall pre-set acceptance (at least 14 of 16 AND all 8
+domains AND 4 of 4 rejections) is not met and is reported at its measured
+level. The four failing items are named in Section~\ref{sec:authoring}: an
+EV item invents an undescribed battery, the multi-domain item leaves one
+tariff and two required fields unset, and the two failing rejection-path
+items auto-correct the invalid description instead of naming the offending
+field. The weather domain passes on a synthetic Singapore weather file
+shipped with the artifacts and disclosed as synthetic, not measured. The agent's autonomous strategy-modification component is
 measured, not assumed: a two-arm benchmark of the five-agent repair loop
 repairs 6 of 9 seeded controller defects against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts agreeing 10 of 10), a component result we report at its measured level
 rather than as a platform claim; the repair component's earlier
@@ -221,10 +220,10 @@ silently auto-correcting them. A 16-item natural-language corpus with five crite
 planning, required fields, in-range values, clean simulation, API round-trip),
 including deliberately incomplete and out-of-range descriptions whose rejection
 must name the offending field. The authoring acceptance number is reported in
-Section~\ref{sec:authoring} at its measured level --- 14 of 16 item-level
-successes, all eight domains covered, with the single-batch caveat of
-Section~\ref{sec:authoring} (three of four rejection items inside the batch,
-the fourth on an adjacent re-run) --- and the paper claims no authoring number
+Section~\ref{sec:authoring} at its measured level --- 12 of 16 item-level
+successes, 7 of 8 domains covered, with the single-batch caveat of
+Section~\ref{sec:authoring} (two of four rejection items inside the batch,
+the pre-registered authoring bar not met) --- and the paper claims no authoring number
 the corpus has not produced. Weather is covered by a resolvable synthetic
 file, so this is configuration-generation acceptance on a 16-item corpus, not
 general natural-language-to-scenario capability, and not measured-weather
@@ -408,19 +407,22 @@ is at least 14 of 16 items, all eight domains covered, and all four rejection
 items behaving correctly.
 
 \textbf{Result (one clean full-16 batch on the final code, scored with the
-benchmark's own instruments): 14 of 16 items are item-level successes, all 8
-domains are covered, and three of the four rejection items behave correctly
-inside the batch. The single batch alone does not meet the overall pre-set
-acceptance bar (at least 14 of 16 items AND all 8 domains AND 4 of 4
-rejection items): the fourth rejection item, r03 (out-of-range state of
-charge), behaves correctly on an adjacent re-run of the same item, so the bar
-is met with that adjacent re-run included. Inside the batch one transient
-endpoint failure pushed r03 onto a fallback path; the fallback is disclosed
-here, and the re-run's validator names \texttt{battery.soc\_min} and
-\texttt{battery.soc\_max}. The item count is single-batch; the rejection count
-needs that one adjacent re-run. Two failures are likewise reported inside the
-batch rather than smoothed over. The weather domain (c07) passes because a
-Singapore weather file is now resolvable
+benchmark's own instruments): 12 of 16 items are item-level successes, 7 of 8
+domains are covered, and two of the four rejection items behave correctly
+inside the batch, so the overall pre-set acceptance bar (at least 14 of 16
+items AND all 8 domains AND 4 of 4 rejection items) is not met, and the
+number is reported as measured. The four failing items are named here: c04,
+the EV item, invents a battery the description does not mention (C1); c09,
+the multi-domain item, plans one tariff where two are described and leaves
+one building's tariff type and the energy-sharing market type unset
+(C1/C2/C3); r02, an incomplete description, is auto-corrected into one
+building instead of being rejected (C1/C3/C4); and r03, the out-of-range
+state of charge, is clipped into range instead of having
+\texttt{battery.soc\_min} and \texttt{battery.soc\_max} named (C4). No item
+met an endpoint failure, so the adjacent-re-run clause does not apply, and the
+item count is single-batch. The batch's remaining
+caveat is likewise reported rather than smoothed over. The weather domain (c07)
+passes because a Singapore weather file is now resolvable
 (\texttt{data/weather\_files/singapore.csv}, 8{,}760 hourly rows in CityLearn
 format): a synthetic tropical profile, not measured data, so the pass is
 reported as synthetic-data resolvability with the provenance disclosed
@@ -432,26 +434,15 @@ reported KPI is bit-identical ($177.41$ USD, $704.93$ kWh grid import,
 $29.21$ kW peak). The reason is the dataset's own EnergyPlus output: CityLearn
 takes the building load and PV series from the pre-computed energy simulation
 rather than from the weather file, so here the weather is an input to the
-simulator's weather state and not a driver of any reported KPI. And
-c09, the multi-domain scenario, fails at item level: the language model
-emitted a self-consistent
-$2\,\mathrm{kW}\times 6\,\mathrm{h}=12\,\mathrm{kWh}$ flexible-load energy
-triple against the described 6~kWh --- the residual variance the
-stated-energy prompt rule reduces but does not eliminate --- and the same
-generated config carries null tariff fields (both buildings'
-\texttt{export\_prices} and \texttt{demand\_charge}) that fail validation, so
-the value check, the clean-simulation check and the round-trip check all
-fail and c09 is counted as a failure: the item count is 14 of 16, not 16 of
-16.} Every
+simulator's weather state and not a driver of any reported KPI.} Every
 item's plan is agent-produced (planner provenance recorded per item as
 \texttt{llm}, with the rule-based keyword fallback never silently
 substituted), and the batch envelope records the hosting model and endpoint
---- \texttt{poolside/laguna-xs-2.1} on NVIDIA NIM
+--- \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on NVIDIA NIM
 (\texttt{https://integrate.api.nvidia.com/v1}) --- so the authoring result is
-reproducible against that hosted model; it is not the model of the M2a
-screen, which runs on \texttt{nvidia/nemotron-3.5-lightning-30b-a3b}
-(Section~\ref{sec:m2a}), so the two hosted-model scopes are stated
-separately. The measurements, the corpus,
+reproducible against that hosted model, the same model of record as the M2a
+screen and the M2b hostile-proposer study (Sections~\ref{sec:m2a} and
+\ref{sec:m2b}). The measurements, the corpus,
 and the scorer are released with the paper's artifacts.
 
 \subsection{Cost, Peak and Service}
@@ -981,10 +972,11 @@ contribute no number.
 \label{sec:m2b}
 
 Because the M2a proposer emits in-bounds proposals, the verification machinery
-never engages. The M2b leg is a separate leg on a separate hosted model
-(\texttt{poolside/laguna-xs-2.1} on NVIDIA NIM) and on the pre-repair time
-base; it is reported as such, and its absolute costs are not comparable with
-the matrix legs. The M2b study injects a deterministic corruption at the parsed
+never engages. The M2b leg is a separate leg on the same hosted model as the
+M2a screen: \texttt{nvidia/nemotron-3.5-\allowbreak lightning-30b-a3b} on NVIDIA NIM, run
+on the repaired time base, so its 24-step cells are directly comparable with
+the M2a screen's reference cells at the same (scenario, seed); its absolute
+costs are still not comparable with the matrix legs' full-horizon rows. The M2b study injects a deterministic corruption at the parsed
 proposal path (env flag \texttt{SAEA\_LLM\_HOSTILE=out\_of\_bounds}), scaling
 every first-attempt proposal past its device power limit, and runs two 30-cell
 pilots (5 scenarios $\times$ \{llm\_agent, llm\_agent\_verified\} $\times$ 3
@@ -1113,10 +1105,10 @@ hostile-proposer mode. The model and endpoint of record are named per leg: the
 M2a real-LLM arm uses \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on NVIDIA
 NIM (\texttt{https://integrate.api.nvidia.com/v1}), temperature 0,
 420\,s per-call timeout and a 32768-token completion budget, and the M2b
-hostile-proposer leg uses \texttt{poolside/laguna-xs-2.1} on the same endpoint,
-with the digest, prompt
+hostile-proposer leg uses \texttt{nvidia/nemotron-3.5-\allowbreak lightning-30b-a3b} on the
+same endpoint, with the digest, prompt
 hashes, temperature and seed in each manifest sufficient to re-run the same
-proposer. The code-repair benchmark's agent arm of record is \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run. \texttt{failed\_runs.json} is empty
+proposer. The code-repair benchmark's agent arm of record is \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the comparator arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the pre-registered comparator (Section~\ref{sec:intro}) kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run. \texttt{failed\_runs.json} is empty
 wherever a matrix completed.
 
 \textbf{Determinism evidence.} (1) \emph{Same-seed bit-identity}: every run of a
@@ -1193,9 +1185,9 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     \item \textbf{LLM proposer}: the M2a screen uses one hosted model
     (\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on NVIDIA NIM) at
     temperature 0 on a 24-step horizon, and the M2b hostile-proposer study uses
-    another (\texttt{poolside/laguna-xs-2.1}); the M2a null and the M2b result
-    are therefore specific to their own model--prompt--horizon combination and
-    are not cross-model claims. The lightning proposer is \emph{not} a
+    the same model on the same endpoint; the M2a null and the M2b result are
+    therefore specific to their own model--prompt--horizon combination and are
+    not cross-model claims. The lightning proposer is \emph{not} a
     deterministic function of its prompt even at temperature 0 with a fixed
     seed: one identical prompt, issued 16 times at the M2a completion budget,
     returned \textbf{4 distinct action payloads}
@@ -1269,7 +1261,7 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     ships with the CityLearn datasets in this environment (each dataset
     carries one weather.csv). The item is reported as passing on synthetic
     data with the provenance disclosed in the artifact's README, and the
-    authoring-acceptance coverage is all 8 domains accordingly; the weather
+    authoring-acceptance coverage is 7 of 8 domains accordingly; the weather
     token is a resolvable synthetic stand-in, not measured coverage, and the
     paired probe in Section~\ref{sec:authoring} shows it drives no reported
     KPI in this dataset.
@@ -1282,8 +1274,7 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
 
 The clearest single-cell view of the machinery is one cell of the recovery
 pilot (scenario A, seed 42, 24 steps, pool TOU, hosted model
-\texttt{poolside/laguna-xs-2.1}; the M2a screen's model of record is
-different, \texttt{nvidia/nemotron-3.5-lightning-30b-a3b}). The planner
+\texttt{nvidia/nemotron-3.5-lightning-30b-a3b}). The planner
 packages the observation (load, PV, battery SOC, EV arrival/departure, price)
 into the versioned dispatch prompt; the coder emits a JSON dispatch proposal;
 the executor applies it; the verifier checks asset shape and device power
@@ -1354,11 +1345,6 @@ than on the seeded defect set.
 
 \section{Hostile-Proposer Study: Definitions and Detail (M2b)}
 \label{app:m2b}
-
-The append-only runner manifest additionally shows two
-stale \texttt{CONTAMINATED} rows for detection-epoch verified cells from
-before the detection-epoch fail-safe rule landed; their restored artifacts
-classify CLEAN/fail-safe under the current rule.
 
 \begin{table}[htbp]
 \centering

@@ -144,6 +144,12 @@ def brace(value: float, digits: int = 0) -> str:
 
 
 def norm(text: str) -> str:
+    # LaTeX break hints typeset as nothing: \allowbreak is a zero-width
+    # penalty, and \allowbreak{} adds no space either.  They are stripped here
+    # so the paper can break a long model literal across lines (the literal is
+    # unbreakable otherwise) without changing the literal the checks look for.
+    text = re.sub(r"\\allowbreak\s*\{\}", "", text)
+    text = re.sub(r"\\allowbreak\s+", "", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -627,6 +633,130 @@ def stats_of(values: List[float]) -> Dict[str, float]:
 
 def ctrl_tex(controller: str) -> str:
     return controller.replace("_", "\\_")
+
+
+# ---------------------------------------------------------------------------
+# P1 scenario-authoring leg (the lightning replacement leg)
+# ---------------------------------------------------------------------------
+# The authoring leg's numbers are the deterministic scorer's output on the
+# leg's own item files. The report is supplied with --p1-report (or
+# SAEA_REFRESH_P1_REPORT); without it the group is reported SKIPped, never
+# silently OK. The domain and rejection-item denominators are read from the
+# corpus the leg ran and are cross-checked against the scorer's own bar rule,
+# so no denominator in the paper is typed.
+P1_CORPUS = REPO / "experiments" / "reference" / "p1_nl_corpus.json"
+P1_REPORT_ENV = "SAEA_REFRESH_P1_REPORT"
+p1_report_values: Optional[dict] = None
+
+_BAR_RULE_RE = re.compile(
+    r">=(\d+)/(\d+) items AND all (\d+) domains covered AND all (\d+) rejection items pass"
+)
+
+
+def p1_authoring_quantities(add) -> None:
+    """The authoring leg's counts, derived from the scorer's own report."""
+    source = ("the authoring leg's deterministic scorer report "
+              "(--p1-report / SAEA_REFRESH_P1_REPORT)")
+    if not p1_report_values:
+        add("p1.authoring", "SKIP",
+            {"note": "no P1 score report supplied",
+             "hint": "--p1-report <path> or " + P1_REPORT_ENV},
+            [], None, source=source)
+        return
+    score = p1_report_values.get("score") or {}
+    n = score.get("items_passed")
+    total = score.get("items_total")
+    doms = score.get("domains_covered") or []
+    rej = score.get("rejection_items_passed")
+    bar = score.get("acceptance_bar")
+    rule = score.get("bar_rule") or ""
+    items = p1_report_values.get("items") or []
+    failing = [i.get("id") for i in items if not i.get("pass")]
+    corpus = json.loads(P1_CORPUS.read_text())
+    domains_total = len({d for it in corpus["items"] for d in (it.get("domains") or [])})
+    rejection_total = sum(
+        1 for it in corpus["items"]
+        if (it.get("kind") or "") in ("incomplete", "out_of_range")
+    )
+    m = _BAR_RULE_RE.search(rule)
+    problems = []
+    if None in (n, total, rej) or bar is None:
+        problems.append(f"the score report is incomplete: {score}")
+    if not m:
+        problems.append(f"the scorer's bar rule is unreadable: {rule!r}")
+    else:
+        threshold, rule_items, rule_domains, rule_rejections = (
+            int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        )
+        if rule_items != len(corpus["items"]) or (
+            total is not None and rule_items != total
+        ):
+            problems.append(
+                f"the bar rule's item count ({rule_items}) does not match the "
+                f"corpus ({len(corpus['items'])}) or the report ({total})"
+            )
+        if rule_domains != domains_total:
+            problems.append(
+                f"the bar rule's domain count ({rule_domains}) does not match "
+                f"the corpus ({domains_total})"
+            )
+        if rule_rejections != rejection_total:
+            problems.append(
+                f"the bar rule's rejection count ({rule_rejections}) does not "
+                f"match the corpus ({rejection_total})"
+            )
+    if problems:
+        for p in problems:
+            print(f"[refuse] p1.authoring: {p}", file=sys.stderr)
+        add("p1.authoring", "SKIP", {"problems": problems}, [], None, source=source)
+        return
+    threshold, rule_items, rule_domains, rule_rejections = (
+        int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+    )
+    d = len(doms)
+    met = str(bar).upper() == "PASS"
+    bar_lit = "is met" if met else "is not met"
+    value = {
+        "items_passed": n, "items_total": total,
+        "domains_covered": d, "domains_total": domains_total,
+        "rejections_passed": rej, "rejections_total": rejection_total,
+        "bar": bar, "bar_threshold": threshold, "failing_items": failing,
+    }
+    # the abstract's phrasing of the bar
+    abstract_bar = (
+        f"at least {threshold} of {total} AND all {domains_total} domains AND "
+        f"{rejection_total} of {rejection_total} rejections"
+    )
+    # the authoring section's phrasing of the same bar
+    section_bar = (
+        f"at least {threshold} of {total} items AND all {domains_total} domains "
+        f"AND {rejection_total} of {rejection_total} rejection items"
+    )
+    add("p1.authoring.abstract", "REGEN", value,
+        [f"{n} of {total} items are item-level successes",
+         f"{d} of {domains_total} domains are covered",
+         f"{_words(rej)} of the {_words(rejection_total)} rejection-path items "
+         f"behave correctly",
+         bar_lit, abstract_bar],
+        line_re=r"scenario-authoring front door is held to", window=14,
+        source=source)
+    add("p1.authoring.contribution", "REGEN", value,
+        [f"{n} of {total} item-level successes",
+         f"{d} of {domains_total} domains covered",
+         f"{_words(rej)} of {_words(rejection_total)} rejection items inside the batch"],
+        line_re=r"The authoring acceptance number is reported in", window=10,
+        source=source)
+    add("p1.authoring.section", "REGEN", value,
+        [f"{n} of {total} items are item-level successes",
+         f"{d} of {domains_total} domains are covered",
+         f"{_words(rej)} of the {_words(rejection_total)} rejection items behave correctly",
+         bar_lit, section_bar],
+        line_re=r"Result \(one clean full-16 batch", window=18,
+        source=source)
+    add("p1.authoring.limitations", "REGEN", value,
+        [f"authoring-acceptance coverage is {d} of {domains_total} domains"],
+        line_re=r"Synthetic weather file \(authoring acceptance\)", window=12,
+        source=source)
 
 
 def build_quantities(b: Bundle) -> List[Q]:
@@ -1527,23 +1657,59 @@ def build_quantities(b: Bundle) -> List[Q]:
                 [], None, source="m2a base/repeat cell pairs")
 
         # ---- M2b hostile-proposer study ------------------------------------
-        # The M2b leg is on the 381 (pre-repair) time base, so its reference is
-        # the 381 multi_agent cells -- NOT the 383 lightning M2a leg's reference
-        # cells, which are on the repaired 60-minute effective basis.  The
-        # bundle ships them under m2b/reference_basis/; a bundle that does not
-        # (the 381 bundle itself) falls back to its own m2a leg, which is the
-        # same basis there.
+        # The reference basis is decided by the M2b leg's OWN time base, read
+        # from its cells' manifests -- never assumed.  A leg on the repaired
+        # 60-minute effective basis is paired with the M2a screen's reference
+        # cells (the same basis); a leg on the 381 pre-repair basis needs the
+        # 381 reference cells the bundle ships under m2b/reference_basis/.
+        # A leg whose basis matches neither is refused, not silently paired.
         refs_m2b = {}
-        ref_basis_source = "bundle m2b/reference_basis/ (381 basis, pre-repair)"
-        for cdir, man, res in b.m2b_reference_cells():
-            m = re.match(r"^scenario_([a-e])_multi_agent_(\d+)$", cdir.name)
-            if not m:
-                continue
-            kpi = json.loads((cdir / "kpis.json").read_text())
-            refs_m2b[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
-        if not refs_m2b:
+        ref_basis_source = ""
+        m2b_cells = b.screen_cells("m2b", "*")
+        m2b_basis = sorted({
+            str(man.get("effective_timestep_minutes")) for _, man, _ in m2b_cells
+        })
+        m2a_ref_cells = b.screen_cells("m2a", "*_multi_agent_*")
+        m2a_ref_basis = sorted({
+            str(man.get("effective_timestep_minutes")) for _, man, _ in m2a_ref_cells
+        })
+        shipped = b.m2b_reference_cells()
+        if shipped:
+            for cdir, man, res in shipped:
+                m = re.match(r"^scenario_([a-e])_multi_agent_(\d+)$", cdir.name)
+                if not m:
+                    continue
+                kpi = json.loads((cdir / "kpis.json").read_text())
+                refs_m2b[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
+            ref_basis_source = (
+                "the M2b leg's own shipped reference_basis/ cells "
+                f"(effective_timestep_minutes {m2b_basis})"
+            )
+        elif m2b_basis and m2b_basis == m2a_ref_basis:
             refs_m2b = refs
-            ref_basis_source = "bundle m2a/ reference cells (legacy bundle: same basis as its M2b leg)"
+            ref_basis_source = (
+                "the M2a screen's reference cells (the M2b leg's own cells "
+                f"record effective_timestep_minutes {m2b_basis}, the same basis)"
+            )
+        else:
+            print(
+                "[refuse] the M2b leg's time base "
+                f"{m2b_basis} matches neither its shipped reference_basis/ "
+                f"cells nor the M2a reference cells {m2a_ref_basis}; refusing "
+                "to pair a leg across time bases",
+                file=sys.stderr,
+            )
+            add("m2b.reference_basis", "SKIP",
+                {"note": "the M2b leg's time base matches no reference basis",
+                 "m2b_effective_timestep_minutes": m2b_basis,
+                 "m2a_reference_effective_timestep_minutes": m2a_ref_basis},
+                [], None,
+                source="m2b/ leg (hostile-proposer study)")
+        if not ref_basis_source:
+            ref_basis_source = (
+                "no reference basis matched the M2b leg's time base "
+                f"{m2b_basis}"
+            )
         add("m2b.reference_basis", "REGEN",
             {"source": ref_basis_source, "cells": len(refs_m2b),
              "effective_timestep_minutes": sorted({
@@ -1639,7 +1805,7 @@ def build_quantities(b: Bundle) -> List[Q]:
                 source="m2a multi_agent reference cells, seeds 42/123/456")
             case = {}
             for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
-                d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
+                d = b.screen_root("m2b") / "scenario_a" / f"recovery_scenario_a_{arm}_42"
                 if (d / "kpis.json").is_file():
                     case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
             if "unverified" in case and "verified" in case:
@@ -2125,6 +2291,9 @@ def build_quantities(b: Bundle) -> List[Q]:
     add("artifact.tag", "STATIC", {"bundle_tag": b.tag},
         [b.tag.replace("_", "\\_")], line_re=r"leg of record",
         source="bundle directory name; tex paths must name the bundle of record")
+
+    # -- the P1 scenario-authoring leg (the lightning replacement leg) --------
+    p1_authoring_quantities(add)
 
     return qs
 
@@ -3042,7 +3211,7 @@ weather_probe_values: Optional[dict] = None
 
 
 def main() -> int:
-    global probe_values, weather_probe_values
+    global probe_values, weather_probe_values, p1_report_values
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bundle", required=True, type=Path)
@@ -3054,6 +3223,10 @@ def main() -> int:
     ap.add_argument("--weather-probe-file", type=Path, default=None,
                     help="JSON with the paired weather-probe values "
                          "(docs/reviewer_response/weather_probe_result.json by default)")
+    ap.add_argument("--p1-report", type=Path, default=None,
+                    help="JSON with the P1 scenario-authoring leg's scorer report "
+                         "(docs/reviewer_response/p1_authoring_score_lightning.json "
+                         "by default; SAEA_REFRESH_P1_REPORT overrides)")
     ap.add_argument("--external", action="append", default=[],
                     help="name=path override for an external (non-bundle) source")
     ap.add_argument("--leg-root", action="append", default=[],
@@ -3109,6 +3282,19 @@ def main() -> int:
     )
     if weather_probe_path.is_file():
         weather_probe_values = json.loads(weather_probe_path.read_text())
+
+    # the P1 authoring leg's scorer report: the command line wins, then the
+    # environment, then the repo-resident copy of the leg's report
+    p1_report_path = args.p1_report or (
+        Path(os.environ[P1_REPORT_ENV]) if os.environ.get(P1_REPORT_ENV) else
+        REPO / "docs" / "reviewer_response" / "p1_authoring_score_lightning.json"
+    )
+    if p1_report_path.is_file():
+        p1_report_values = json.loads(p1_report_path.read_text())
+        print(f"[refresh] P1 authoring report: {p1_report_path}")
+    else:
+        print(f"[warn] no P1 authoring score report at {p1_report_path}; "
+              "the p1.authoring group is reported SKIPped", file=sys.stderr)
 
     overlays = {}
     for kv in args.leg_root:
