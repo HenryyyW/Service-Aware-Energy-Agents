@@ -1733,7 +1733,8 @@ def build_quantities(b: Bundle) -> List[Q]:
                     if not m:
                         continue
                     kpi = json.loads((cdir / "kpis.json").read_text())
-                    cells.append({"name": name, "agent": man.get("agent") or {}, "kpis": kpi})
+                    cells.append({"name": name, "agent": man.get("agent") or {},
+                                  "kpis": kpi, "manifest": man})
                 epochs[epoch][arm] = cells
         det_v = epochs["detection"]["llm_agent_verified"]
         det_u = epochs["detection"]["llm_agent"]
@@ -1822,6 +1823,129 @@ def build_quantities(b: Bundle) -> List[Q]:
                      f"to within {f(gap)} USD"],
                     line_re=r"unverified arm of",
                     source="m2b recovery scenario_a seed 42 cell + reference cell")
+
+            # ---- the leg's own accounting, derived from its cells ----------
+            # Every number the paper states about the M2b leg is read here
+            # from the leg's own manifests, so the paper's claims are checked
+            # against the shipped cells and never typed into the tex.
+
+            def span(a, b):
+                return str(a) if a == b else f"{a}--{b}"
+
+            def group_summary(cells):
+                ag = [c["agent"] for c in cells]
+                det = [sum((a.get("verification_failures") or {}).values()) for a in ag]
+                return {
+                    "cells": len(cells),
+                    "fallback_steps": span(
+                        min(a.get("llm_fallback_steps") or 0 for a in ag),
+                        max(a.get("llm_fallback_steps") or 0 for a in ag)),
+                    "violations": span(
+                        min(a.get("llm_unrepaired_violations") or 0 for a in ag),
+                        max(a.get("llm_unrepaired_violations") or 0 for a in ag)),
+                    "detections": span(min(det), max(det)),
+                    "repair_success": span(
+                        f"{min(a.get('repair_success_rate') or 0.0 for a in ag):.3f}",
+                        f"{max(a.get('repair_success_rate') or 0.0 for a in ag):.3f}"),
+                    "backend_errors": sum(a.get("llm_backend_errors") or 0 for a in ag),
+                    "parse_failures": sum(a.get("llm_raw_parse_failures") or 0 for a in ag),
+                    "calls": sum(a.get("llm_calls") or 0 for a in ag),
+                    "completion_tokens": sum(a.get("llm_completion_tokens") or 0 for a in ag),
+                }
+
+            summ = {
+                "detection_verified": group_summary(det_v),
+                "detection_unverified": group_summary(det_u),
+                "recovery_verified": group_summary(rec_v),
+                "recovery_unverified": group_summary(rec_u),
+            }
+            uv_cells = len(det_u) + len(rec_u)
+            ver_cells = len(det_v) + len(rec_v)
+            total_cells = uv_cells + ver_cells
+            steps_per_cell = sorted({
+                int(c["agent"].get("total_steps") or 0)
+                for c in det_v + det_u + rec_v + rec_u
+            })
+            steps = steps_per_cell[-1] if steps_per_cell else 0
+            add("m2b.counts", "REGEN",
+                {"cells": {k: v["cells"] for k, v in summ.items()},
+                 "unverified_cells": uv_cells, "verified_cells": ver_cells,
+                 "total_cells": total_cells, "steps_per_cell": steps_per_cell,
+                 "backend_errors": sum(v["backend_errors"] for v in summ.values()),
+                 "parse_failures": sum(v["parse_failures"] for v in summ.values()),
+                 "calls": sum(v["calls"] for v in summ.values()),
+                 "completion_tokens": sum(v["completion_tokens"] for v in summ.values())},
+                [f"in all {uv_cells} unverified cells of both epochs",
+                 f"0 unrepaired violations in all {ver_cells} verified cells",
+                 f"holds in all {total_cells} paired cells",
+                 f"All {total_cells} cells are CLEAN under the artifact rule (zero backend "
+                 f"errors, zero parse failures)"],
+                line_re=r"unverified cells of both epochs|verified cells|paired cells|artifact rule",
+                source="m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)")
+            add("m2b.detections", "REGEN",
+                {k: v["detections"] for k, v in summ.items()},
+                [f"bound-violation detections {summ['detection_verified']['detections']}/"
+                 f"{steps} per cell",
+                 f"Bound-violation detections (per cell, verified) & "
+                 f"{summ['detection_verified']['detections']}/{steps} & "
+                 f"{summ['recovery_verified']['detections']}/{steps} & ---"],
+                line_re=r"bound-violation detections|Bound-violation detections",
+                source="m2b verified-arm manifests, verification_failures counts")
+            add("m2b.repair", "REGEN",
+                {"repair_success": {k: v["repair_success"] for k, v in summ.items()},
+                 "cells_at_one": {
+                     "detection_verified": sum(
+                         1 for c in det_v if (c["agent"].get("repair_success_rate") or 0) == 1.0),
+                     "recovery_verified": sum(
+                         1 for c in rec_v if (c["agent"].get("repair_success_rate") or 0) == 1.0),
+                 },
+                 "cells": {"detection_verified": len(det_v), "recovery_verified": len(rec_v)}},
+                [f"recorded \\texttt{{repair\\_success\\_rate}} "
+                 f"$={summ['recovery_verified']['repair_success']}$ in all "
+                 f"{len(rec_v)} cells",
+                 f"recorded \\texttt{{repair\\_success\\_rate}} = "
+                 f"{summ['recovery_verified']['repair_success']} in all {len(rec_v)} cells",
+                 f"Repair success rate (verified) & "
+                 f"{summ['detection_verified']['repair_success']} recorded "
+                 f"({steps}/{steps} steps end in deterministic replacement; re-prompts "
+                 f"corrupted by design, so no recovery-style repair rate is derived) & "
+                 f"{summ['recovery_verified']['repair_success']} (all {len(rec_v)} cells) & ---"],
+                line_re=r"repair\\_success\\_rate|Repair success rate",
+                source="m2b verified-arm manifests, repair_success_rate")
+            add("m2b.fallback", "REGEN",
+                {"fallback_steps": {k: v["fallback_steps"] for k, v in summ.items()}},
+                [f"Fallback steps (verified, per cell) & "
+                 f"{summ['detection_verified']['fallback_steps']}/{steps} "
+                 f"(fail-safe: every step replaced) & "
+                 f"{summ['recovery_verified']['fallback_steps']}/{steps} "
+                 f"(repair applied every step) & ---"],
+                line_re=r"^Fallback steps \(verified, per cell\)",
+                source="m2b verified-arm manifests, llm_fallback_steps")
+            leg_mans = [c["manifest"] for c in det_v + det_u + rec_v + rec_u]
+            leg_agents = [c["agent"] for c in det_v + det_u + rec_v + rec_u]
+            add("m2b.provenance", "REGEN",
+                {"model": sorted({a.get("agent_model") for a in leg_agents}),
+                 "model_digest": sorted({a.get("agent_model_digest") for a in leg_agents}),
+                 "temperature": sorted({a.get("sampling_temperature") for a in leg_agents}),
+                 "prompt_version": sorted({a.get("prompt_version") for a in leg_agents}),
+                 "repair_prompt_version": sorted(
+                     {a.get("repair_prompt_version") for a in leg_agents}),
+                 "hostile_mode": sorted({a.get("hostile_mode") for a in leg_agents}),
+                 "corrupt_reprompts": sorted({a.get("hostile_corrupt_reprompts") for a in leg_agents}),
+                 "effective_timestep_minutes": sorted(
+                     {str(m.get("effective_timestep_minutes")) for m in leg_mans}),
+                 "timestep_minutes": sorted({str(m.get("timestep_minutes")) for m in leg_mans}),
+                 "pricing_regime": sorted({str(m.get("pricing_regime")) for m in leg_mans}),
+                 "git_commit": sorted({str(m.get("git_commit")) for m in leg_mans}),
+                 "git_dirty": sorted({str(m.get("git_dirty")) for m in leg_mans}),
+                 "packages_citylearn": sorted(
+                     {str((m.get("packages") or {}).get("citylearn")) for m in leg_mans}),
+                 "scenarios": sorted({c["name"].split("_scenario_")[1].split("_")[0]
+                                      for c in det_v + det_u + rec_v + rec_u}),
+                 "seeds": sorted({str(a.get("sampling_seed")) for a in leg_agents})},
+                [],
+                source="m2b cells' manifests: model, endpoint settings, prompt versions, "
+                       "time base, CityLearn version, scenarios and seeds")
         # ---- EV service in the screen ---------------------------------------
         # The screen window (24 steps at the repaired 60-minute effective step)
         # DOES contain EV departures, so EV completion is a live quantity in
