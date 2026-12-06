@@ -284,3 +284,63 @@ bundle.
 * Whether the P1 scorer's rubric verdicts move (they depend on the run).
 * Whether any new overfull box appears from the wording changes until the build
   is re-run — that is checked after each leg's wording is applied.
+
+## 2026-12-06 — three settings defects found, fixed and regression-covered
+
+Every leg that ran on 2026-12-06 was stopped by the harness before it could
+measure the model. Each defect is reproduced by evidence, and each fix is
+covered by a test. Commit `01ba7c9` on `chore/code-repair-lightning-run`.
+
+| # | Defect | Evidence | Fix |
+|---|---|---|---|
+| 1 | The manifest writer raised `reward_version must be integer 2, got None` before the first simulation step of every P1 item whose reward class is `IndependentSACReward` | CityLearn 3.8.1 gives that class no `version` attribute (`hasattr` → False) while `Electric_Vehicles_Reward_Function` has one. Reproduced with ZERO LLM calls: the recorded c03 config through `ConfigExecutorAgent.execute` → the same exception, 0 steps | `_citylearn_reward_version()` derives the release's reward contract version for an unversioned class (CityLearn 3.8.1 ships v2 only; v1 was removed in 3.8.1) and the reward CLASS NAME is recorded beside it, so the manifest pins the class and the contract. The other four version fields keep the strict rule; an ambiguous per-building set is still rejected |
+| 2 | The screen runner pinned the hosted completion budget to 512 tokens | The api path reads `SAEA_LLM_NUM_PREDICT` as its completion budget (`src/controllers/llm_agent.py:374`); `SAEA_LLM_MAX_TOKENS` is read by nothing on that path. Measured: 512 completion tokens per call, 24/24 parse failures, 24 fallback steps, validity 0.0 — against the recorded 383 lightning cell's ~7,964 completion tokens per call and validity 1.0 | the runner hands the selected `MAX_TOKENS` to `SAEA_LLM_NUM_PREDICT` and prints the resolved settings (model, max_tokens, timeout_s) next to the guard line |
+| 3 | The fork inherited the archived 381 manifest and quarantine paths | The 381 manifest holds the recorded laguna leg's rows under the same run ids (58 CLEAN, 9 CONTAMINATED); its attempt counter would make the resume logic skip cells this leg has never run, and this leg's rows would land inside the 381 archive | the leg's manifest, summary and quarantine live under the leg's own root; a cell whose every attempt is already in the leg's manifest is reported as SKIPPED, never passed over silently; every manifest row records the model, budget and timeout |
+
+Model-free verification (no hosted call):
+
+* the recorded c03 P1 config through the executor: `success=True`, 10 steps,
+  error `None`; the manifest it wrote records `reward_function:
+  IndependentSACReward`, `reward_version: 2` (int), the other four versions
+  `2`, `citylearn 3.8.1`;
+* the runner's dry run: the guard line, then `settings: model=nvidia/nemotron-3.5-lightning-30b-a3b
+  max_tokens=32768 timeout_s=300 completion_budget_env=SAEA_LLM_NUM_PREDICT`,
+  then `plan=m2b cells=60 (llm=60)`.
+
+Regression coverage: `tests/test_citylearn_writer_metadata.py` (unversioned
+class, ambiguous per-building set) and `tests/test_screen_leg_budget.py` (the
+per-cell model/budget/timeout and the per-leg manifest).
+
+### P1 remediation decision (Project Partner, 2026-12-06)
+
+The P1 leg is re-run on lightning with the fixed writer: the same 16-item
+corpus, ≤3 planner iterations, seed 42, temperature 0.1, budget 32768, timeout
+300 s — the settings of the first attempt, unchanged. A same-code laguna
+control (identical corpus, code and settings, model `poolside/laguna-xs-2.1`)
+is run as the QA check that the fixed harness still discriminates the way the
+recorded 14-of-16 batch did, and that the 3.0.2 → 3.8.1 environment change is
+not what moves the rubric. **The control is a QA artifact and is not cited in
+the paper**: the paper's P1 numbers are lightning's measured numbers, and the
+paper names one model.
+
+### Launch order after the fixes (one hosted stream at a time)
+
+The upstream free tier accepts ~3.4 successful requests/min, so the legs run
+strictly serially — a second concurrent stream would push cells into 429s and
+contaminate them.
+
+1. **Leg 2 (case study, 1 cell) — RUNNING** (detached; `case_study_lightning_v2.log`,
+   PID in `PID_v2.txt`). Acceptance: CLEAN = 24 calls, 0 backend errors, 0
+   fallback steps, first-attempt validity 1.0, and ~8k completion tokens per
+   call (the recorded legs' own numbers).
+2. **P1 lightning re-run** (16 items) → **P1 laguna control** (16 items).
+3. **Leg 3 (M2b, 60 cells, 1,440 calls, ~30 h)** — starts after 1 and 2,
+   detached.
+
+Nothing is deleted: the first attempt's evidence stays in
+`lightning_legs/p1/probe/`, `lightning_legs/case_study/quarantined_cell/` and
+`lightning_legs/case_study_contaminated/`. The lightning cell that the first
+leg-2 attempt quarantined into the 381-era bundle was moved (not copied,
+not deleted) into the leg's own quarantine folder, so the 381 bundle keeps
+only its own records.
+
