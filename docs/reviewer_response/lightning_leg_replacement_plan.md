@@ -1,0 +1,227 @@
+# Lightning replacement of the three laguna legs — preparation and run record
+
+Status: **PREPARED AND LAUNCHED (leg 1 running; legs 2 and 3 prepared, not
+started).** The user decided on 2026-12-06 that every laguna leg is replaced by
+lightning and that the paper names lightning for every result. No laguna leg
+stays as a result. This document is the single place the commands, the settings
+evidence, the measured sizes and the paper impact live; it is updated as each
+leg lands. Companion machine-readable copy: none needed — every number here is
+either a string match against the paper or a measurement quoted with its
+source.
+
+## The decision and its one exception
+
+* The paper names lightning for every result: the P1 authoring leg, the
+  recovery-pilot case study, the M2b hostile-proposer study.
+* **One exception, kept deliberately:** the code-repair section's compressed
+  laguna comparator sentence ("The pre-registered laguna comparator
+  (\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine
+  defects and driver criteria.") stays as it is. PR #111 (merged to main
+  d37865f) pre-registered that the laguna arm is published beside the lightning
+  arm and is not discarded, and deleting it after seeing the results would amend
+  a published pre-registration. The laguna record also stays in the artifacts
+  and in `docs/reviewer_response/code_repair_results_2026-12-05.md`.
+
+## Model selection today, per leg (what had to change)
+
+| Leg | Runner | Model selectable today? | Minimal change made (this branch, model/budget + guard only) |
+|---|---|---|---|
+| P1 authoring | `experiments/run_p1_probe.py` | **No** — the runner wired `AGENT_BACKEND` but the planner's own default (`ConfigPlannerAgent(model="poolside/laguna-xs-2.1")` in `src/agents/config_planner.py`) was what the pipeline actually used | `run_p1_probe.py` reads `P1_PLANNER_MODEL/MAX_TOKENS/TIMEOUT_S` (defaults unchanged: laguna / 4096 / 60 s) and forwards them; `config_planner.py` takes and uses `max_tokens`/`timeout_s`; `nl_config_pipeline.run_nl_to_config` accepts and forwards the selection; the runner enforces and prints the spend guard (commit `abfd90b`) |
+| Recovery-pilot case study + M2b | the screen runner | **Partially** — `AGENT_BACKEND=api:<MODEL>` is how the controller gets the model, and the archived runner pins `MODEL = "poolside/laguna-xs-2.1"`; the archive's sha256 is asserted by a test, so it stays untouched | `experiments/run_screen_leg.py`: a fork of the archived runner with five changes and nothing else — `SCREEN_LLM_MODEL/MAX_TOKENS/TIMEOUT_S` select the model/budget/timeout (defaults laguna / 4096 / 240 s, i.e. the old behaviour), the guard is enforced and printed, `--root` sets the output root, `--only` filters to run ids (single cells), and `--repo/--python` default to the reviewed tree and the venv with the transport patch (commit `2fe9c22`) |
+
+The spend guard's allowlist is unchanged in both changes; a model outside the
+two-model NIM allowlist aborts before any hosted call.
+
+## Launch commands and settings resolution (zero hosted calls)
+
+Common: the key file is my agent vault's `LLM_API_KEY` (an `nvapi-` NVIDIA key)
+passed through `SAEA_NIM_KEY_FILE`; the endpoint is
+`https://integrate.api.nvidia.com/v1`; the guard prints
+`[spend-guard] authorized model configured (NIM two-model allowlist)`.
+
+### Leg 1 — P1 scenario authoring (LAUNCHED)
+
+```
+cd /home/user/OpenBot/Shared/clver-codefix
+P1_PLANNER_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b \
+P1_PLANNER_MAX_TOKENS=32768 P1_PLANNER_TIMEOUT_S=300 \
+SAEA_NIM_KEY_FILE=/home/user/.config/OpenBot/agent-api-keys/.vault/agent-e3376cea-e4d7-4432-a6bf-42674b3a17f3/LLM_API_KEY \
+PYTHONPATH=. python experiments/run_p1_probe.py --items 16 --iterations 3 \
+  --out /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/p1/probe
+```
+
+Recorded-run settings reproduced: the 16-item corpus (12 complete, 2 incomplete,
+2 out_of_range — `experiments/reference/p1_nl_corpus.json`), ≤3 planner
+iterations per item, the single batch, seed 42, temperature 0.1. Settings that
+differ from the recorded run and why: budget 32768 (the recorded leg used 4096;
+lightning is a reasoning model and the M2a lightning leg measured 8–13k
+completion tokens per call, so 4096 would truncate) and timeout 300 s (the
+recorded 60 s would truncate at the M2a leg's measured 74 s median call
+latency). Zero-call resolution evidence (printed by `--dry-run` and by the
+launch): the guard line above plus
+`{'agent_backend': 'api:nvidia/nemotron-3.5-lightning-30b-a3b', 'endpoint': …,
+'model': 'nvidia/nemotron-3.5-lightning-30b-a3b', 'max_tokens': 32768,
+'timeout_s': 300.0, …}` and the planner resolving to that model/budget/timeout.
+
+Log: `/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/p1/p1_lightning.log`
+(detached, PID recorded in that log's directory).
+
+### Leg 2 — recovery-pilot case study (PREPARED, not started)
+
+```
+SCREEN_LLM_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b \
+SCREEN_LLM_MAX_TOKENS=32768 SCREEN_LLM_TIMEOUT_S=300 \
+python experiments/run_screen_leg.py --plan m2b \
+  --root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/case_study \
+  --only recovery_scenario_a_llm_agent_verified_42
+```
+
+Recorded-run settings reproduced: the cell is scenario A, `llm_agent_verified`,
+seed 42, pool TOU, 24 steps, the **recovery epoch** (re-prompts exempt from the
+corruption), the same hostile flag `out_of_bounds`, temperature 0, seed from the
+cell, cool-down 60 s. Zero-call resolution evidence: the guard line plus
+`[screen-leg] filtered to 1 cell(s): ['recovery_scenario_a_llm_agent_verified_42']`,
+`plan=m2b cells=1 (llm=1)`, and the preflight passing against the reviewed tree
+at the committed head.
+
+### Leg 3 — M2b hostile-proposer study (PREPARED, not started)
+
+```
+SCREEN_LLM_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b \
+SCREEN_LLM_MAX_TOKENS=32768 SCREEN_LLM_TIMEOUT_S=300 \
+setsid nohup python experiments/run_screen_leg.py --plan m2b \
+  --root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b \
+  > …/m2b_lightning.log 2>&1 &
+```
+
+Recorded-run settings reproduced: the plan's 60 LLM cells — 2 epochs
+(detection with `SAEA_LLM_HOSTILE_CORRUPT_REPROMPTS=1`, recovery without) × 5
+scenarios × 2 LLM arms × seeds 42/123/456, pool TOU, 24 steps, cool-down 60 s,
+one cell in flight, retry policy for contaminated cells unchanged. Zero-call
+resolution evidence: the guard line plus `plan=m2b cells=60 (llm=60)
+cool-down=60.0s max-retries=1`, preflight OK against the reviewed head.
+
+## Sized cost (measured where the 383 bundle carries the measurement)
+
+Basis: the 383 bundle's **M2a leg is already a lightning re-run** and its records
+are the measured basis for any lightning screen cell —
+`screen_manifest.jsonl`: 208 rows, 180 CLEAN, **median 1,809.9 s per cell**
+(min 0.0 for the deterministic reference rows, max 2,583.1 s), 68.96 h of cell
+wall-clock in total; `transport/proxy_requests.jsonl`: 2,855 hosted requests,
+**median call latency 74.1 s**, 62.81 h of call time; `llm_calls` = 24 per LLM
+cell, total 3,120; `max_tokens` = 32768; per-cell disk **median 879,898 bytes**
+(180 cells = 158 MB) — all measured, all from the bundle of record.
+
+| Leg | Hosted calls | Wall-clock | Disk | Basis |
+|---|---|---|---|---|
+| P1 (16 items × ≤3 iterations) | ≤ 48 | ~20–90 min | < 10 MB | **running now** — 5 items in ~7 min at launch; the count and the clock are measured as it lands |
+| Recovery-pilot case study (1 cell) | 24 | ~30 min | ~0.9 MB | **measured basis** (the M2a leg's per-cell median 1,809.9 s and 24 calls) |
+| M2b (60 cells) | 1,440 | **~30 h** (60 × 1,809.9 s; the range 30–43 h if cells run at the observed max) | ~53 MB (60 × 0.88 MB; the recorded M2b bundle is 68 MB for 60 cells) | **measured basis** as above, with the recorded M2b bundle's size as the cross-check |
+
+Disk against the plan: the whole three-leg programme is ~64 MB against ~1 GB of
+headroom, so nothing needs to be reclaimed and nothing will be deleted. The M2b
+leg's wall-clock (~30 h) is longer than the 6–24 h estimate quoted earlier: the
+estimate predated the M2a lightning leg's measured 30-minutes-per-cell, which is
+the basis above. It is reported before the launch, not after.
+
+## What moves in the paper, leg by leg
+
+The refresh already derives **most** of these numbers from the bundle of record,
+so a new leg's bundle flips them through the refresh (a REGEN mismatch, then the
+`--apply-wording` pass). The P1 numbers are the exception: the refresh has no
+authoring quantity, so they need new approved-wording entries (drafted below).
+
+### Leg 1 — P1 authoring
+
+| Paper place (arxiv_main.tex) | Number that moves | Mechanism |
+|---|---|---|
+| abstract L116–125 | "14 of 16 items are item-level successes, all 8 domains are covered" and "(three of four inside the batch; the fourth … on an adjacent re-run)" | **new approved-wording entry** (no REGEN quantity exists) |
+| contribution (4) L228–232 | the same 14-of-16, 8-of-8 and 3-of-4 numbers | **new approved-wording entry** |
+| authoring section's result paragraph L429+ | the item counts, the rejection counts and the c07/c09 failure narratives | **new approved-wording entry** (the c07 weather caveat is a refresh literal, `c07.weather_probe`, and stays) |
+| limitations' synthetic-weather item | unchanged unless the new run's c07 behaviour changes | refresh literal (`c07.weather_probe`) if it moves |
+
+Draft entries (for the Project Partner's approval, not applied):
+* "14 of 16 items are item-level successes, all 8 domains are covered" →
+  "\emph{N} of 16 items are item-level successes, all \emph{D} domains are
+  covered" with the counts rendered from the scorer's report
+  (`experiments/p1_score_corpus.py` → `experiments/p1_score_report.json`), and
+  the same rendering for the rejection sentence.
+* The authoring result paragraph's "one clean full-16 batch on the final code"
+  becomes "one clean full-16 batch on the final code with
+  \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop" — the model of
+  record for the authoring leg, which the paper currently does not name.
+* The abstract's authoring sentence keeps the model unnamed (the abstract names
+  one model only), so the authoring model is named in the per-leg
+  model-of-record passage — a new clause there, drafted below.
+
+### Leg 2 — recovery-pilot case study
+
+| Paper place | Number that moves | Mechanism |
+|---|---|---|
+| case study L1312–1336 | 418.00 USD (unverified), 417.94 (verified), 219.84 (deterministic reference), the 24-of-24 repair success | **refresh REGEN** (`m2b.case_study`: "at 418.00 USD against the", "verified arm's 417.94", "is 219.84 USD") |
+| tab:m2b recovery-epoch row | cost 417.85 [325.93, 421.17] and the repair-success row | **refresh REGEN** (`m2b.cost_rows`, `m2b.unsafe_acceptance`, `m2b.verified_zero`) |
+| §(3) contribution L207–213 | "repaired 24 of 24 corrupted proposals in every recovery-epoch cell" and its cost sentence | **new approved-wording entry** if the counts change (the refresh has no literal for the sentence itself) |
+| conclusion L1349–1356 | the same M2b restatement | **new approved-wording entry** (the conclusion's restatement is not a REGEN literal) |
+
+### Leg 3 — M2b hostile-proposer study (the big one)
+
+| Paper place | Number that moves | Mechanism |
+|---|---|---|
+| tab:m2b (both epochs) | the four cost medians (165.15 / 417.85 / 417.28 / 417.33 and the reference 183.03), unsafe acceptance 240–312 (10–13 per step), verified 0, fallback 0/24, repair success 0.5 / 1.000 | **refresh REGEN** (`m2b.cost_rows`, `m2b.unsafe_acceptance`, `m2b.verified_zero`, `m2b.overlaps`, `m2b.reference_cells`) |
+| case study (above) | same | refresh REGEN (`m2b.case_study`) |
+| §(3) contribution and conclusion | the M2b restatements | **new approved-wording entries** (drafted at launch, refined against the measured numbers) |
+| per-leg model-of-record passage | the M2b leg's model literal \texttt{poolside/laguna-xs-2.1} | **refresh REGEN** (`m2b.model_identity` derives that literal today) |
+| reproducibility section | the M2b leg's model statement | new approved-wording entry |
+
+**Flagged hand-written sentences (to be drafted and approved before any call):
+the §(3) contribution paragraph's M2b numbers, the conclusion's M2b
+restatement, the case-study's narrative, and every P1 authoring number.** The
+refresh cannot write prose; those become approved-wording entries whose rendered
+numbers come from the new leg's own records.
+
+## Acceptance checks, per leg
+
+1. **Durable per-cell records** under
+   `/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/<leg>/`
+   (copied out of the run output the moment the leg finishes; `/tmp` is a 2.9 GB
+   tmpfs at 89% and does not survive).
+2. **The same acceptance criteria as the recorded run**: P1 — the five rubric
+   criteria and the pre-registered bar (≥14 of 16 AND all 8 domains AND 4 of 4
+   rejection items); M2b/case study — the CLEAN/CONTAMINATED/FAILED
+   classification and the paper's own digits, arms unpooled, epochs unpooled.
+3. **No cherry-picking, no re-run-until-it-wins.** A contaminated cell is
+   quarantined and published as the runner already does; a leg that misses its
+   bar is reported as measured immediately, with no adjustment.
+4. **Refresh check after each leg's wording change:** 109 quantities, 107
+   reproduced, 0 mismatches, both external quantities OK
+   (`external.code_repair` included — its 8 literals include the code-repair
+   numbers and the comparator's own scope, which these legs do not touch).
+5. **Local paper build at 26 pages** with the overfull count and the >20 pt
+   sizes reported. The overfull budget is used at exactly 5 of 5, so each leg's
+   wording change is checked for added or removed boxes, and a 6th box is
+   reported rather than absorbed.
+6. **Doc updates:** this file, the dated cut-list record, and
+   `docs/reviewer_response/code_repair_results_2026-12-05.md`'s sibling record
+   for each leg's own numbers.
+
+## New leg, own bundle — the honest option
+
+Each leg can be re-run as a **NEW leg with its own bundle** rather than by
+overwriting the 383 bundle: the runner writes its own output root
+(`--root`), the 383 bundle is never modified, and the paper then cites the new
+leg as the leg of record with the 383 bundle kept as the superseded record of
+the laguna run (exactly the pattern the paper already uses for the M2a leg,
+where 383 carries the lightning re-run and the 381-era leg is cited as legacy).
+The paper would then say, per leg, "the leg of record ran on
+\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on NVIDIA NIM (the earlier
+\texttt{poolside/laguna-xs-2.1} run is superseded and cited as legacy)". If the
+user prefers to overwrite in place instead, the same commands apply with the
+recorded paths, and the refresh's model-identity literals flip through the
+bundle.
+
+## What I cannot determine yet
+
+* The three legs' results (no hosted calls are spent yet on legs 2 and 3).
+* Whether the P1 scorer's rubric verdicts move (they depend on the run).
+* Whether any new overfull box appears from the wording changes until the build
+  is re-run — that is checked after each leg's wording is applied.
