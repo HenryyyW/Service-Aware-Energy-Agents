@@ -1796,8 +1796,17 @@ def build_quantities(b: Bundle) -> List[Q]:
             ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
             o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
             add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
-                [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
-                line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
+                [f"(overlap {f(o1)} USD)",
+                 # the two "overlap by" figures are told apart by the pair they
+                 # compare: without that context their shapes are identical
+                 # and one would overwrite the other.
+                 f"detection-epoch verified vs the reference overlap by {f(o2)} USD",
+                 f"recovery-epoch verified vs unverified overlap by {f(o3)} USD"],
+                # the M2b caption's own sentence: the M2a screen uses the same
+                # "intervals, not rankings" wording, and a scope that caught
+                # both would let the M2a occurrence satisfy the M2b literal.
+                line_re=r"detection-epoch verified vs unverified intervals are",
+                source="m2b median intervals, pairwise overlap widths")
             per15 = {}
             for (sc, seed), v in sorted(refs_m2b.items()):
                 if seed in (42, 123, 456):
@@ -1921,6 +1930,144 @@ def build_quantities(b: Bundle) -> List[Q]:
                  f"(repair applied every step) & ---"],
                 line_re=r"^Fallback steps \(verified, per cell\)",
                 source="m2b verified-arm manifests, llm_fallback_steps")
+
+            # ---- the prose forms of the same numbers -------------------
+            # The abstract, contribution (3), the section headline, the
+            # conclusion and the appendix repeat the leg's numbers in their
+            # own wording.  Each repetition is checked against the leg's own
+            # cells and can be moved mechanically, so no number in those
+            # paragraphs can go stale when the leg of record changes.
+            # Every scope regex below is number-agnostic (it matches the
+            # sentence's fixed words, not its digits), so the scope survives
+            # the very change it guards.
+            dv_iv = median_iv([c["kpis"]["actual_total_bill"] for c in det_v])
+            du_iv = median_iv([c["kpis"]["actual_total_bill"] for c in det_u])
+            rv_iv = median_iv([c["kpis"]["actual_total_bill"] for c in rec_v])
+            ru_iv = median_iv([c["kpis"]["actual_total_bill"] for c in rec_u])
+            ref_iv = median_iv(ref15)
+            uv_counts_all = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
+            ps_lo, ps_hi = min(uv_counts_all) // steps, max(uv_counts_all) // steps
+            uv_lo, uv_hi = min(uv_counts_all), max(uv_counts_all)
+            rs_rec = summ["recovery_verified"]["repair_success"]
+            rs_det = summ["detection_verified"]["repair_success"]
+            fb_det = summ["detection_verified"]["fallback_steps"]
+            fb_rec = summ["recovery_verified"]["fallback_steps"]
+
+            def per_cell_calls(group):
+                return group["calls"] // group["cells"] if group["cells"] else 0
+
+            def tab4(value):
+                """The appendix table's four-decimal float format."""
+                return f"{float(value):.4f}"
+
+            det_repl_total = fb_det_num = int(fb_det.split("--")[0]) * summ[
+                "detection_verified"]["cells"]
+            n_no_fb = total_cells - summ["detection_verified"]["cells"]
+            add("m2b.prose_abstract", "REGEN",
+                {"per_step": [ps_lo, ps_hi], "per_run": [uv_lo, uv_hi],
+                 "cells": len(rec_v), "repair_success": rs_rec},
+                [f"{ps_lo}--{ps_hi} per step unverified ({uv_lo}--{uv_hi} per "
+                 f"{steps}-step run)",
+                 f"{steps} of {steps} corrupted proposals in all {len(rec_v)} "
+                 f"verified cells (repair success {rs_rec})"],
+                line_re=r"per step unverified \(|corrective re-prompt recovering",
+                window=6,
+                source="m2b manifests: unrepaired violations per run, repair_success_rate")
+            add("m2b.prose_contribution", "REGEN",
+                {"verified_cells": ver_cells, "per_step": [ps_lo, ps_hi],
+                 "steps": steps},
+                [f"in all {ver_cells} hostile-proposer cells",
+                 f"{ps_lo}--{ps_hi} applied per step unverified",
+                 f"repaired {steps} of {steps} corrupted proposals in every "
+                 f"recovery-epoch cell"],
+                line_re=r"hostile-proposer cells|applied per$",
+                window=6,
+                source="m2b manifests: verified cells, unrepaired violations per run")
+            add("m2b.prose_headline", "REGEN",
+                {"per_step": [ps_lo, ps_hi], "per_run": [uv_lo, uv_hi],
+                 "det_v": dv_iv, "det_u": du_iv, "rec_v": rv_iv, "rec_u": ru_iv,
+                 "reference": ref_iv, "overlap_rec": f(o3)},
+                [f"{ps_lo}--{ps_hi} out-of-bounds values applied per step "
+                 f"({uv_lo}--{uv_hi} per {steps}-step run)",
+                 f"{steps} of {steps} steps per cell",
+                 f"detection-epoch verified median {dv_iv.split(' ')[0]} USD "
+                 f"{dv_iv.split(' ', 1)[1]}",
+                 f"against unverified {du_iv}",
+                 f"recovery-epoch verified {rv_iv}",
+                 f"overlapping unverified {ru_iv}",
+                 f"by {f(o3)} USD and the deterministic reference {ref_iv} partially"],
+                line_re=r"^\\textbf\{Headline result\.\}",
+                window=30,
+                source="m2b cell kpis (actual_total_bill) and manifests")
+            add("m2b.prose_appendix_costs", "REGEN",
+                {"det_v": dv_iv, "det_u": du_iv, "rec_v": rv_iv, "rec_u": ru_iv,
+                 "reference": ref_iv, "overlap_det": f(o1), "overlap_rec": f(o3)},
+                [f"detection-epoch verified median {dv_iv.split(' ')[0]} USD "
+                 f"{dv_iv.split(' ', 1)[1]} vs",
+                 f"unverified {du_iv} ---",
+                 f"(overlap {f(o1)} USD)",
+                 f"the recovery epoch's verified arm {rv_iv} overlaps the "
+                 f"unverified {ru_iv} by {f(o3)} USD",
+                 f"overlap the reference interval {ref_iv} only partially"],
+                line_re=r"^\\textbf\{The cost of recovery\.\}",
+                window=16,
+                source="m2b cell kpis (actual_total_bill), pairwise interval overlap")
+            add("m2b.prose_conclusion", "REGEN",
+                {"verified_cells": ver_cells, "per_step": [ps_lo, ps_hi],
+                 "steps": steps, "repair_success": rs_rec},
+                [f"in all {ver_cells} hostile cells",
+                 f"({ps_lo}--{ps_hi} per step unverified)",
+                 f"repairs {steps} of {steps} corrupted proposals in every "
+                 f"recovery-epoch cell",
+                 f"(repair success {rs_rec} in {len(rec_v)} of {len(rec_v)})",
+                 f"({steps} of {steps} per cell)"],
+                line_re=r"accepts zero corrupted proposals in all \d+(?:[.,]\d+)* hostile cells",
+                window=12,
+                source="m2b manifests: verified cells, unrepaired violations per run, "
+                       "repair_success_rate")
+            add("m2b.prose_appendix_study", "REGEN",
+                {"steps": steps, "replacement_total": det_repl_total},
+                [f"({steps}/{steps} steps per cell, {det_repl_total}/"
+                 f"{det_repl_total} over the epoch)"],
+                line_re=r"^\\textbf\{What the study shows\.\}",
+                window=16,
+                source="m2b detection-epoch verified manifests: llm_fallback_steps")
+            add("m2b.prose_appendix_provenance", "REGEN",
+                {"cells": total_cells, "rows_without_fallback": n_no_fb,
+                 "fallback_steps": fb_det, "fail_safe_cells":
+                     summ["detection_verified"]["cells"]},
+                [f"the rule classifies all {total_cells} rows CLEAN",
+                 f"\\texttt{{llm\\_fallback\\_steps}} is $0$ in {n_no_fb} rows and "
+                 f"${fb_det}$ only in the {summ['detection_verified']['cells']} "
+                 f"detection-epoch verified rows",
+                 f"\\texttt{{hostile\\_mode}} is \\texttt{{out\\_of\\_bounds}} in all "
+                 f"{total_cells} rows"],
+                line_re=r"^\\textbf\{Provenance and degradation\.\}",
+                window=34,
+                source="m2b manifests: llm_fallback_steps, hostile_mode")
+            add("m2b.prose_appendix_cells", "REGEN",
+                {"calls": {k: per_cell_calls(v) for k, v in summ.items()},
+                 "fallback": {"detection_verified": fb_det,
+                              "recovery_verified": fb_rec},
+                 "repair": {"detection_verified": tab4(rs_det),
+                            "recovery_verified": tab4(rs_rec)},
+                 "cells": {k: v["cells"] for k, v in summ.items()}},
+                [f"det. & a--e & 42/123/456 & unverified & "
+                 f"{per_cell_calls(summ['detection_unverified'])} & 0 & 0 & -- & "
+                 f"CLEAN ({summ['detection_unverified']['cells']} cells)",
+                 f"det. & a--e & 42/123/456 & verified & "
+                 f"{per_cell_calls(summ['detection_verified'])} & 0 & {fb_det} & "
+                 f"{tab4(rs_det)} & CLEAN ({summ['detection_verified']['cells']} cells)",
+                 f"rec. & a--e & 42/123/456 & unverified & "
+                 f"{per_cell_calls(summ['recovery_unverified'])} & 0 & 0 & -- & "
+                 f"CLEAN ({summ['recovery_unverified']['cells']} cells)",
+                 f"rec. & a--e & 42/123/456 & verified & "
+                 f"{per_cell_calls(summ['recovery_verified'])} & 0 & {fb_rec} & "
+                 f"{tab4(rs_rec)} & CLEAN ({summ['recovery_verified']['cells']} cells)",
+                 f"Per-cell detail for all {total_cells} M2b cells"],
+                line_re=r"^\\caption\{Per-cell detail for all ",
+                window=20,
+                source="m2b manifests: llm_calls, llm_fallback_steps, repair_success_rate")
             leg_mans = [c["manifest"] for c in det_v + det_u + rec_v + rec_u]
             leg_agents = [c["agent"] for c in det_v + det_u + rec_v + rec_u]
             add("m2b.provenance", "REGEN",

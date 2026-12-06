@@ -265,3 +265,51 @@ Build after the cut and the bundle-path edits: **26 pages** (window [20, 26]),
 0 undefined references, **5 overfull hboxes wider than 20 pt of a budget of 5**
 (165.63, 158.24, 79.71, 73.14, 50.26 pt). The overfull budget is still used at
 exactly 5 of 5, so the M2b numbers landing may need a second redundancy cut.
+
+## The M2b numbers are now mechanically movable (2026-12-06)
+
+The M2b leg of record will change (the lightning re-run), and with it every
+number the paper states about the M2b study. Two gaps in the gate were closed
+before the leg landed, so no stale number can reach the paper:
+
+1. **Coverage.** The refresh tool checked the M2b numbers only where they
+   appeared in `tab:m2b` and in the case-study paragraph. The same numbers are
+   also stated in the abstract, in contribution (3), in `sec:m2b`'s headline,
+   in the conclusion and in three appendix paragraphs — and none of those
+   repetitions was checked. Eight new quantity groups
+   (`m2b.prose_abstract`, `m2b.prose_contribution`, `m2b.prose_headline`,
+   `m2b.prose_appendix_costs`, `m2b.prose_conclusion`,
+   `m2b.prose_appendix_study`, `m2b.prose_appendix_provenance`,
+   `m2b.prose_appendix_cells`) now derive and check every one of them, each
+   with its own scope regex (number-agnostic, so the scope survives the very
+   change it guards). The count moved from **118 quantities / 116 reproduced**
+   to **126 quantities / 124 reproduced / 0 mismatched / 2 external**.
+2. **A mechanical applier.** `docs/reviewer_response/apply_m2b_numbers.py`
+   takes the derived literals, builds a *shape* from each (every number
+   replaced by a slot), finds that shape inside the quantity's scope and
+   writes the derived numbers into it. The paper's wording, its line breaks
+   and its surrounding sentences are untouched; only the digits move. It is a
+   dry run by default and refuses (rather than guesses) when a shape matches
+   nothing or the matched text carries a different number of digits.
+
+   `docs/reviewer_response/check_m2b_numbers_roundtrip.py` is the proof that
+   the path is complete: it corrupts **every** number of every `m2b.*` literal
+   in the tex, runs the applier against the bundle and requires the restored
+   file to be byte-identical to the original. Current result: **55 corrupted
+   numbers restored byte-identically** from `paper_artifacts_383`.
+
+Three defects were found by that round trip and fixed:
+
+* the shape builder swallowed the first dash of a LaTeX en-dash (`10--13`),
+  so no prose literal with a dash could ever match;
+* the scope's character offsets went stale after the first replacement changed
+  the text's length — the scope is now recomputed for every literal;
+* the appendix caption's two "overlap by … USD" figures had identical shapes,
+  so one overwrote the other; each now carries the pair it compares
+  ("detection-epoch verified vs the reference" / "recovery-epoch verified vs
+  unverified").
+
+One tex change came out of it: the appendix's per-cell table wrote the
+detection epoch's repair rate as `0.5` while the shipped CSV writes `0.5000`;
+the tex now matches the CSV. No page, reference or overfull-box change
+(26 pages, 0 undefined references, 5 overfull hboxes).
