@@ -26,13 +26,11 @@ Prepared 2026-12-06 on `chore/code-repair-lightning-run` (not pushed).
 
 **Model-of-record passage (per-leg naming, the paper's one pattern):**
 
-> The nine-item scenario-authoring front door's planner of record ran on
+> The 16-item scenario-authoring front door's planner of record ran on
 > \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on NVIDIA NIM at temperature
 > 0.1 with a 32768-token completion budget.
 
-(item count corrected to the corpus's real size when the sentence is approved —
-the corpus is 16 items; the "nine-item" placeholder is a drafting slip to be
-fixed at approval time, which is why this stays a draft.)
+(the item count is the corpus's real size: 16 items.)
 
 **Abstract (replacing the authoring sentence's numbers):**
 
@@ -110,6 +108,78 @@ fallback, repair success) are refresh literals (`m2b.cost_rows`,
 `m2b.unsafe_acceptance`, `m2b.verified_zero`, `m2b.overlaps`,
 `m2b.reference_cells`) and move on their own.
 
+### 2.4 The M2b numbers the refresh now derives by itself (2026-12-06)
+
+Five new quantity groups read the leg's own manifests, so the paper's M2b
+claims are checked against the shipped cells and never typed
+(`docs/refresh_paper_numbers.py`, commit `fcd1f18`):
+
+| Quantity | What it derives | The paper place it pins |
+|---|---|---|
+| `m2b.counts` | cells per epoch and arm (15/15/15/15), the 30/30 paired split, the 60-cell artifact-rule count, calls and completion tokens | the abstract, `sec:m2b`, the appendix |
+| `m2b.detections` | bound-violation detections per verified cell (24/24 per cell) | `sec:m2b`, the table row |
+| `m2b.repair` | `repair_success_rate` per epoch and the cells at 1.000 (15) | `sec:m2b`, the table row, the case study |
+| `m2b.fallback` | fallback steps per verified cell (24/24 in the detection epoch, 0/24 in the recovery epoch) | the table row |
+| `m2b.provenance` | model, temperature, prompt versions, hostile mode, time base, pricing regime, CityLearn version, scenarios, seeds | the reproducibility passage |
+
+The one tex change these literals required is the repair-rate row's precision
+(0.5 -> 0.500 beside the 1.000 of the recovery column).
+
+### 2.5 The bundle and release wording for the swapped leg (decided 2026-12-06)
+
+The 383 bundle's `m2b/` is the 381-era legacy leg on the pre-repair 15-minute
+basis; the paper's M2b leg is the lightning re-run on the repaired 60-minute
+effective basis. The bundle of record therefore becomes **384**:
+
+* `scripts/build_bundle_384.py` builds it: the unchanged legs are hard-linked
+  from the 383 bundle (byte-identical, no second copy of the 1.6 GB matrix),
+  the 60 CLEAN cells of the new leg go into `m2b/`, the leg's quarantined
+  evidence into `m2b_contaminated/`, the M2a screen's 15 deterministic
+  `multi_agent` cells (the same repaired basis the new leg runs on) into
+  `m2b/reference_basis/`, and `DIGESTS.json` + `BUNDLE_MANIFEST.json` are
+  regenerated. Self-tested end to end: 3375 digest entries verified with 0
+  mismatches, the structure check green, and the refresh reading the new leg
+  out of the built bundle.
+* the paper's artifacts paragraph cites the release `paper-artifacts-384` and
+  the asset `paper-artifacts-384.zip`, states that its matrix and M2a legs are
+  byte-identical to the published 383 bundle's (the 383 release stays
+  published), and says that the 381-era M2b leg remains published as
+  `paper-artifacts-381-m2b.zip` and is cited as legacy (superseded by the
+  lightning re-run).
+* the paper's other bundle paths (`paper_artifacts_383/matrix/...`,
+  `paper_artifacts_383/m2b/reference_basis/`) move to 384, because the 384
+  bundle carries the same cells.
+
+**The Project Manager must stage the 384 asset set** (the bundle zip named
+`paper-artifacts-384.zip` with `INDEX.json` and `SHA256SUMS.txt` beside it,
+plus the reused 381/382-era assets the paper cites: the gate evidence, the
+381-era M2a quarantine, the 381-era M2b leg, the completion record and the RL
+policies). The 383 asset set stays published.
+
+### 2.6 The M2b prose entries (placeholders only)
+
+Each entry is a sentence whose numbers are placeholders filled from the
+refresh output; none of them is typed.
+
+* **abstract** (hostile-proposer clause): "... and the hostile-proposer study
+  shows the verified arm accepting zero out-of-bounds proposals in every kept
+  cell against {PER_STEP} per step unverified ({PER_RUN} per 24-step run),
+  with the recovery epoch's corrective re-prompt recovering {STEPS} of
+  {STEPS} corrupted proposals in all {RECOVERY_CELLS} verified cells (repair
+  success {REPAIR_RATE})."
+* **contribution (3)**: the same counts in the contribution's own sentence.
+* **`sec:m2b` headline result**: the two cost medians, the two overlaps, the
+  reference median and the "all 60 cells are CLEAN" sentence.
+* **appendix `tab:m2b`**: the caption's reference-basis sentence (the M2a
+  screen's 15 cells on the repaired basis), the four cost rows, the unsafe
+  acceptance row, the detections row, the repair row, the fallback row, and
+  the "What the study shows" paragraph.
+* **case study**: the cell's costs (the unverified arm, the verified arm, the
+  deterministic reference and the gap) and the repair-success clause.
+* **conclusion**: the M2b restatement in the conclusion's own sentence.
+* **artifacts**: the 384 release wording in 2.5 above.
+
+
 ## 3. What the refresh moves by itself (no wording entry needed)
 
 `m2b.cost_rows`, `m2b.unsafe_acceptance`, `m2b.verified_zero`, `m2b.overlaps`,
@@ -120,9 +190,18 @@ applies them is in `docs/reviewer_response/lightning_leg_replacement_plan.md`
 
 ## 4. Open items for the Partner
 
-1. The P1 "nine-item" drafting slip above (the corpus is 16 items) — the
-   approved text must say 16.
-2. Whether the case-study paragraph keeps the M2a model clause once both legs
-   run the same model (my recommendation: delete the clause, one model named).
-3. Whether the laguna comparator sentence in the code-repair section stays as
-   the ONLY laguna mention in the paper (my recommendation: yes, per PR #111).
+1. ~~The P1 "nine-item" drafting slip~~ **fixed** (2026-12-06): the corpus is
+   16 items and the draft says 16.
+2. ~~Whether the case-study paragraph keeps the M2a model clause once both
+   legs run the same model~~ **decided**: the clause is deleted, so the paper
+   names one model (applied in commit `bc73334`).
+3. ~~Whether the laguna comparator sentence in the code-repair section stays
+   as the ONLY laguna mention in the paper~~ **decided**: yes, per PR #111
+   (applied; the paper carries exactly one laguna literal).
+
+**Still open when the M2b leg lands** (the numbers decide the wording, not the
+other way round): whether the M2b leg's quarantine evidence (one contaminated
+attempt) is described in the appendix caption as a numbered sentence (as it is
+for the M2a screen) or only in the bundle's `m2b_contaminated/` directory.
+The default is the numbered sentence: the paper's own rule is that a
+quarantined attempt is shipped as evidence and contributes no number.
