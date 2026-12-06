@@ -93,41 +93,70 @@ per-cell modes do not decompose into the recorded taxonomy, so a future run can
 never silently render fewer modes than misses. The template, the counts and the
 loud failure are the Project Partner's 2026-12-05 requirement.
 
-## After the lightning swap: measured candidates (2026-12-05, built here)
+## What the branch carries: v6f (verified against the tex, 2026-12-05)
 
-The post-lightning wording is applied to the branch tex through the refresh
-only. It measures **+1,277 characters against main** (the model named in the
-repair-loop clause, the call accounting 37 -> 39, the miss-mode sentence for
-this run's modes, the laguna-beside sentence, the outcome sentence, and the
-per-leg model-of-record sentence). Three candidates were built here with the
-CI's four pdflatex passes (TinyTeX 2026.11 in `~/.local/bin/pdflatex`, all
-packages and cm-super present) and `scripts/check_paper_build.py` with
-`--min-pages 20 --max-pages 26 --max-overfull 5 --overfull-pt 20`:
+The branch (`chore/code-repair-lightning-run`, head c113e60, PR #112) carries the
+lightning-swapped text with the 27-page window and a cut set the Project Partner
+built from the candidates and then corrected twice. Verified against the tex on
+the branch (each item re-checked by string match, not from the cut list):
 
-| Candidate | Contents | vs main | Pages | Undefined refs | Overfull >20pt | Build check | Refresh gate |
-|---|---|---|---|---|---|---|---|
-| v6_strict | swap + the 11 claim-free cuts (no borderline, no other cut) | +520 chars | **27** | 0 | 5: 165.6, 158.2, 73.1, 50.3, 24.7 | PASS at window 20-27 | 0 missing |
-| v5c | v6_strict + the 4 borderline cuts | +162 chars | **26** | 0 | 5: 165.6, 158.2, 73.1, 50.3, 24.7 | PASS at window 20-26 | 0 missing |
-| v5d | v5c with the endpoint-URL cut DROPPED (the URL stays in the M2a screen paragraph) | +206 chars | **26** | 0 | **4**: 165.6, 158.2, 73.1, 50.3 - the 24.7 pt box is gone | PASS at window 20-26 | 0 missing |
+**Applied (12 prose edits):** the three first-round compression cuts
+(`repair_loop_agent_list` - the five agents are enumerated with their roles in
+the conclusion's loop description; `detection_restatement` - "detection is
+configuration-oracle only" already says no controller observes the failures;
+`commissioned` - a descriptor) and nine of the eleven candidate cuts
+(`framing-summary-chain`, `meta-hedge-case-study`, `repair-scope-duplicate`,
+`provenance-pointer-duplicate`, `transport-reason-tail`, `framing-answer`,
+`hedge-reported-cost`, `hedge-reported-as-such`).
 
-(The first v5/v5b/v6 attempts also removed the swap's laguna-beside and outcome
-sentences as "restatements"; those two sentences are refresh-checked literals,
-so removing them broke the refresh gate exactly as the comfort cut did. They are
-REJECTED for the same reason and the candidates above were rebuilt without them.)
+**NOT applied by choice (1):** `endpoint-url-duplicate`. Two reasons: it is the
+cut that created the 24.7 pt overfull box (keeping the URL removes it, and the
+branch now measures 4 overfull of a budget of 5 instead of 5 of 5), and the
+endpoint URL is also named in the reproducibility section, so nothing is lost by
+keeping it in the M2a screen paragraph.
 
-Candidates and their patches are in
-`/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/candidate_26page_v3|v4|v5/`
-(each with its `arxiv_main.tex`, its diff and, for v3, its build; v5's build
-evidence is `paper_build_v5.json`). The refresh gate passes on all three (the
-`comfort.zero` literal is intact).
+**RESTORED verbatim (2):** (i) the umbrella scope disclaimer "None of the four
+contributions is a 'verified code agent' in the general sense: the repair
+capability is scoped to one seeded defect set, the verification layer checks
+dispatched actions at the proposal layer, and the authoring result is a 16-item
+configuration acceptance." - it is the paper's ONLY umbrella scope disclaimer,
+and removing it is not claim-free; (ii) "and the reporter wrote Markdown + JSON"
+in the recovery-pilot walkthrough - the paper's only statement of the reporter's
+output format.
 
-**Decision the Project Partner / the user owns**: v5 is the only measured
-candidate that fits 26 pages, and it needs four borderline cuts, each of which
-removes a claim-adjacent phrase (see the borderline list above). v4 needs none
-of them but measures 27 pages. The page window and the overfull budget are
-project-level decisions and were not widened here.
+**Rejected earlier and not in the applied set:** the comfort-paragraph cut (it
+removed the refresh-checked `$0.0$ in every run of this study` literal), and the
+swap's laguna-beside and outcome sentences as "restatements" (both are
+refresh-checked literals).
 
----
+**Measurements of the applied set (Project Partner's build on c113e60, TinyTeX
+2026.11, four pdflatex passes, then `scripts/check_paper_build.py`):**
+27 pages (window [20, 27]), 0 undefined references, **4 overfull hboxes wider
+than 20 pt of a budget of 5** (165.63, 158.24, 73.14, 50.26 pt), figure
+annotations OK, refresh 109 quantities / 107 reproduced / 0 mismatched / both
+external OK, CI green on every check (19 checks, 0 failures, including Paper
+build).
+
+Note on the count: the Partner's summary says "ten claim-free cuts applied"; the
+enumeration above is what the branch tex carries when each cut is re-checked by
+string match - nine of the eleven candidate cuts plus the three first-round
+compression cuts, with one candidate not applied and two restored. The doc
+records the enumeration because it is checkable; the difference is counting
+basis, not a disagreement about the text.
+
+## Candidate inventory kept for the user's decision
+
+| Candidate | Contents | vs main | Pages | Overfull >20pt | Refresh gate |
+|---|---|---|---|---|---|
+| v6f (the branch) | swap + window 27 + the applied set above | (the applied set) | **27** | 4 of 5 | 0 missing |
+| v6_strict | swap + the 11 candidate cuts (no restorations, no URL cut dropped... see note) | +520 chars | 27 | 5 of 5 (165.63, 158.24, 73.14, 50.26, 24.71) | 0 missing |
+| v5d | v6_strict + the 4 borderline cuts, endpoint URL kept | +206 chars | 26 | 4 of 5 (165.63, 158.24, 73.14, 50.26) | 0 missing |
+
+v5d is the 26-page shape the user can still pick (four borderline cuts, two of
+which are scope disclosures); the Partner then reverts the window flag and the
+tex switches to the v5d shape. v6_strict is kept as the measurement before the
+two restorations and the URL decision; **v6f is what the branch carries** and is
+CI-green.
 
 ## DATED DECISION — the paper-build page window widened 26 → 27 (2026-12-05)
 
