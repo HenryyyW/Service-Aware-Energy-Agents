@@ -121,9 +121,19 @@ def name_rejections(data: Dict[str, Any], nl: str = "") -> List[str]:
 class ConfigPlannerAgent:
     """Planner agent that converts natural language to scenario configuration plan."""
 
-    def __init__(self, model: str = "poolside/laguna-xs-2.1", temperature: float = 0.1):
+    def __init__(
+        self,
+        model: str = "poolside/laguna-xs-2.1",
+        temperature: float = 0.1,
+        max_tokens: int = 4096,
+        timeout_s: float = 60.0,
+    ):
         self.model = model
         self.temperature = temperature
+        # the recorded P1 leg ran with the 4096-token budget and the 60 s
+        # timeout; both are selectable for a later arm, defaults unchanged
+        self.max_tokens = max_tokens
+        self.timeout_s = timeout_s
 
     def _get_backend(self):
         """Get the LLM backend for planning."""
@@ -135,8 +145,8 @@ class ConfigPlannerAgent:
             base_url=os.getenv("LLM_BASE_URL"),
             temperature=self.temperature,
             seed=42,
-            timeout_s=60.0,
-            max_tokens=4096,
+            timeout_s=self.timeout_s,
+            max_tokens=self.max_tokens,
         )
 
     def plan(self, state: ConfigAgentState) -> ConfigPlannerOutput:
@@ -674,4 +684,6 @@ def create_config_planner(config: Dict[str, Any]) -> ConfigPlannerAgent:
     return ConfigPlannerAgent(
         model=config.get("model", "poolside/laguna-xs-2.1"),
         temperature=config.get("temperature", 0.1),
+        max_tokens=config.get("max_tokens", 4096),
+        timeout_s=config.get("timeout_s", 60.0),
     )

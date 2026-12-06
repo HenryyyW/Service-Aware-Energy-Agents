@@ -274,9 +274,25 @@ def run_nl_to_config(
     scenario_id: str = None,
     max_iterations: int = 3,
     project_root: str = None,
+    model: str = None,
+    max_tokens: int = None,
+    timeout_s: float = None,
 ) -> Dict[str, Any]:
-    """Convenience function to run NL -> Scenario Config pipeline."""
+    """Convenience function to run NL -> Scenario Config pipeline.
+
+    ``model``/``max_tokens``/``timeout_s`` are passed through to the planner so
+    a caller can select the hosted model without editing the planner's
+    default; when they are None the recorded P1 defaults are used unchanged.
+    """
+    planner_config: Dict[str, Any] = {}
+    if model is not None:
+        planner_config["model"] = model
+    if max_tokens is not None:
+        planner_config["max_tokens"] = max_tokens
+    if timeout_s is not None:
+        planner_config["timeout_s"] = timeout_s
     pipeline = NLConfigPipeline(
+        planner=create_config_planner(planner_config) if planner_config else None,
         max_iterations=max_iterations,
         project_root=project_root,
     )

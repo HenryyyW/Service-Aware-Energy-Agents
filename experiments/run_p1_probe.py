@@ -29,7 +29,12 @@ sys.path.insert(0, str(ROOT))
 
 CORPUS_PATH = ROOT / "experiments" / "reference" / "p1_nl_corpus.json"
 NIM_ENDPOINT = "https://integrate.api.nvidia.com/v1"
-NIM_MODEL = "poolside/laguna-xs-2.1"
+# The recorded P1 leg ran on poolside/laguna-xs-2.1 (the default). The model and
+# the completion budget are selectable so a later arm can run the same corpus on
+# another authorized model; the default is unchanged.
+NIM_MODEL = os.environ.get("P1_PLANNER_MODEL", "poolside/laguna-xs-2.1").strip()
+NIM_MAX_TOKENS = int(os.environ.get("P1_PLANNER_MAX_TOKENS", "4096"))
+NIM_TIMEOUT_S = float(os.environ.get("P1_PLANNER_TIMEOUT_S", "60"))
 
 # Key-store location is environment-driven (never a hardcoded absolute path):
 # SAEA_NIM_KEY_FILE points at the key file directly, or SAEA_NIM_KEY_DIR points
@@ -48,6 +53,14 @@ KEY_STORE = os.environ.get("SAEA_NIM_KEY_FILE", "") or str(
 
 def configure_llm_path() -> dict:
     """Set the authorized LLM-planner environment before any config read."""
+    from experiments.llm_spend_guard import enforce_authorized_llm
+
+    # the guard is enforced (and its status printed) before any hosted call;
+    # the allowlist is unchanged, a violation aborts here
+    print(
+        enforce_authorized_llm(intended=NIM_MODEL, endpoint=NIM_ENDPOINT),
+        flush=True,
+    )
     os.environ["AGENT_BACKEND"] = f"api:{NIM_MODEL}"
     os.environ["LLM_BASE_URL"] = NIM_ENDPOINT
     os.environ["LLM_API_KEY"] = Path(KEY_STORE).read_text().strip()
@@ -56,6 +69,8 @@ def configure_llm_path() -> dict:
         "agent_backend": f"api:{NIM_MODEL}",
         "endpoint": NIM_ENDPOINT,
         "model": NIM_MODEL,
+        "max_tokens": NIM_MAX_TOKENS,
+        "timeout_s": NIM_TIMEOUT_S,
         "dashscope_unset": "DASHSCOPE_API_KEY" not in os.environ,
         "key_file_env_only": True,
     }
@@ -127,6 +142,9 @@ def main() -> int:
                 scenario_id=item_id,
                 max_iterations=args.iterations,
                 project_root=str(ROOT),
+                model=NIM_MODEL,
+                max_tokens=NIM_MAX_TOKENS,
+                timeout_s=NIM_TIMEOUT_S,
             )
             its = out.get("iterations") or []
             last_it = its[-1] if its else {}
