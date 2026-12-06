@@ -344,6 +344,32 @@ leg-2 attempt quarantined into the 381-era bundle was moved (not copied,
 not deleted) into the leg's own quarantine folder, so the 381 bundle keeps
 only its own records.
 
+### Leg 2 (case study) — RE-RUN CLEAN on lightning (2026-12-06, 07:03–07:35)
+
+The re-run with the fixed runner (`case_study_lightning_v2.log`, leg manifest
+`case_study/m2b_serial_manifest.jsonl`) landed **CLEAN** on the first attempt:
+
+| Number | Measured |
+|---|---|
+| runner verdict | **CLEAN** (0 CONTAMINATED, 0 FAILED), wall clock 1,899.1 s |
+| hosted calls | **48** (24 proposals + 24 corrective re-prompts), 0 backend errors, 0 rate-limit events |
+| fallback steps / raw parse failures | **0 / 0** — the 512-token truncation is gone |
+| completion tokens | 267,990 (5,583 per call), prompt tokens 68,450 |
+| latency | p50 30.6 s, p95 76.2 s |
+| hostile proposals corrupted by design | 24, unrepaired violations **0**, task success rate 1.0 |
+| outcome | total_cost 447.89 USD (energy), EV completion rate 0.4 |
+| provenance | model `nvidia/nemotron-3.5-lightning-30b-a3b`, CityLearn 3.8.1, reward `Electric_Vehicles_Reward_Function` version 2, physics/baseline/random-stream/settlement 2 |
+
+For contrast, the first (defective) attempt of the same cell: 24 calls, 24
+parse failures, 24 fallback steps, validity 0.0, 512 completion tokens per
+call, 280.4 s — and the recorded laguna cell of the same run id: 48 calls,
+6,391 s, CLEAN, cost 417.94.
+
+The cell's cost, EV completion and the repair-success sentence are refresh
+literals (`m2b.case_study`) plus one prose entry
+(`docs/reviewer_response/lightning_leg_wording_drafts.md`, §2.2).
+
+
 ## Refresh wiring for the new legs (prepared 2026-12-06, one command when they land)
 
 `docs/refresh_paper_numbers.py` gained a leg-root overlay so a screen leg can be
