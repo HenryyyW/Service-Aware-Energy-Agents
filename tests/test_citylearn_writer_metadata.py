@@ -91,3 +91,42 @@ def test_per_building_reward_version_is_unambiguous():
     )
 
     assert _citylearn_manifest_metadata(adapter)["reward_version"] == 2
+
+
+def test_unversioned_reward_class_records_the_release_reward_contract():
+    """CityLearn 3.8.1's unversioned reward classes must still write a manifest.
+
+    ``IndependentSACReward`` (the non-EV dataset's reward) takes no version
+    argument, so the live reward exposes no ``version`` attribute. Before
+    2026-12-06 the writer raised on those runs and stopped the P1
+    scenario-authoring leg before its simulation step - a writer defect, not
+    a model result. The class name and the release's reward contract version
+    are both recorded, so the manifest pins the class AND the contract.
+    """
+    adapter = _adapter()
+    adapter.env.reward_function = SimpleNamespace()
+    base_metadata = adapter.env.get_metadata()
+
+    def metadata_with_independent_sac():
+        return {**base_metadata, "reward_function": "IndependentSACReward"}
+
+    adapter.env.get_metadata = metadata_with_independent_sac
+
+    metadata = _citylearn_manifest_metadata(adapter)
+
+    assert metadata["reward_version"] == 2
+    assert type(metadata["reward_version"]) is int
+    assert metadata["reward_function"] == "IndependentSACReward"
+
+
+def test_mixed_per_building_reward_versions_are_rejected():
+    adapter = _adapter()
+    adapter.env.reward_function = SimpleNamespace(
+        reward_functions={
+            "building_0": SimpleNamespace(version=2),
+            "building_1": SimpleNamespace(),
+        }
+    )
+
+    with pytest.raises(ValueError, match="ambiguous"):
+        _citylearn_manifest_metadata(adapter)

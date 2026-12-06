@@ -99,6 +99,44 @@ def _citylearn_version(value: Any, field: str) -> int:
     return int(value)
 
 
+def _citylearn_reward_version(reward: Any) -> int:
+    """Return the reward contract version of the live CityLearn reward.
+
+    CityLearn 3.8.1 ships one live reward contract version: v2 (the v1 reward
+    of CityLearn 3.6.0 was removed in 3.8.1 - see
+    ``citylearn/internal/versions.py``). The versioned reward classes expose
+    it as ``reward.version`` (``Electric_Vehicles_Reward_Function``,
+    ``ComfortReward``). The classes that take no version argument
+    (``RewardFunction``, ``MARL``, ``IndependentSACReward``,
+    ``SolarPenaltyReward``, ``OutageUnservedEnergyReward``) have a single,
+    unversioned definition, so the contract they run under is the release's
+    own: 2. The reward CLASS NAME is recorded next to the version, so the
+    manifest pins the contract and the class.
+
+    Before 2026-12-06 this raised ``reward_version must be integer 2, got
+    None`` for every scenario whose reward class is unversioned, which
+    blocked the P1 scenario-authoring leg on 12 of its 16 corpus items: the
+    measurement was stopped by the manifest writer, not by the model. The
+    other four version fields keep the strict rule unchanged.
+    """
+    version = getattr(reward, "version", None)
+    if version is None:
+        members = getattr(reward, "reward_functions", None) or {}
+        member_versions = {
+            getattr(member, "version", None) for member in members.values()
+        }
+        if len(member_versions) == 1:
+            version = member_versions.pop()
+        elif len(member_versions) > 1:
+            raise ValueError(
+                "reward_version is ambiguous: the per-building reward "
+                f"functions report {sorted(str(v) for v in member_versions)}"
+            )
+    if version is None:
+        version = 2
+    return _citylearn_version(version, "reward_version")
+
+
 def _citylearn_manifest_metadata(adapter: Any) -> Dict[str, Any]:
     """Extract the version and storage contract from CityLearn's live metadata."""
     env = getattr(adapter, "env", None)
@@ -106,14 +144,7 @@ def _citylearn_manifest_metadata(adapter: Any) -> Dict[str, Any]:
         raise ValueError("CityLearn environment is unavailable for manifest provenance")
     metadata = env.get_metadata()
     reward = getattr(env, "reward_function", None)
-    reward_version = getattr(reward, "version", None)
-    if reward_version is None:
-        members = getattr(reward, "reward_functions", None) or {}
-        member_versions = {
-            getattr(member, "version", None) for member in members.values()
-        }
-        if len(member_versions) == 1:
-            reward_version = member_versions.pop()
+    reward_version = _citylearn_reward_version(reward)
 
     versions = {
         "physics_version": _citylearn_version(
@@ -125,7 +156,7 @@ def _citylearn_manifest_metadata(adapter: Any) -> Dict[str, Any]:
         "random_stream_version": _citylearn_version(
             metadata.get("random_stream_version"), "random_stream_version"
         ),
-        "reward_version": _citylearn_version(reward_version, "reward_version"),
+        "reward_version": reward_version,
         "settlement_version": _citylearn_version(
             (metadata.get("community_market") or {}).get("settlement_version"),
             "settlement_version",

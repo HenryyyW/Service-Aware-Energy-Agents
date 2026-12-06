@@ -22,6 +22,19 @@ What changed (model/budget selection and guard plumbing only):
   5. --repo/--python default to the reviewed tree and the venv with the
      transport patch (the archived runner pointed at another worktree).
 
+Corrections found on 2026-12-06, after the first lightning attempt measured
+the runner's own settings (evidence in the leg-2 log):
+  6. the hosted completion budget is the selected MAX_TOKENS. The archived
+     runner pinned SAEA_LLM_NUM_PREDICT=512 and the api path reads that
+     variable as its completion budget (src/controllers/llm_agent.py:374),
+     so every 512-token answer was truncated and every step fell back;
+  7. the leg's manifest, summary and quarantine live under the leg's own
+     root. The archived 381 manifest holds the recorded laguna leg's rows
+     under the same run ids, and its attempt counter would make the resume
+     logic skip cells this leg has never run;
+  8. a cell whose every attempt is already in the leg's own manifest is
+     reported as SKIPPED instead of being silently passed over.
+
 Usage
 -----
     python3 run_screen_serial.py --plan m2a --dry-run
@@ -324,16 +337,23 @@ def classify(cell_dir: Path, hostile_mode: str = ""):
     return "CLEAN", detail
 
 
-def quarantine(cell_dir: Path, tag: str):
-    """Move a contaminated cell out of the output set, keeping its evidence."""
-    dest_root = (
-        M2A_QUARANTINE
-        if "m2a" in tag
-        else (
-            Path("/home/user/OpenBot/Shared/paper_artifacts_381/")
-            / "m2b_contaminated_429"
+def quarantine(cell_dir: Path, tag: str, dest_root: Path = None):
+    """Move a contaminated cell out of the output set, keeping its evidence.
+
+    `dest_root` keeps a leg's quarantined evidence inside that leg's own
+    output area. Without it the archived 381-era quarantine root is used,
+    which is where the recorded laguna leg's evidence lives.
+    """
+    if dest_root is None:
+        dest_root = (
+            M2A_QUARANTINE
+            if "m2a" in tag
+            else (
+                Path("/home/user/OpenBot/Shared/paper_artifacts_381/")
+                / "m2b_contaminated_429"
+            )
         )
-    )
+    dest_root = Path(dest_root)
     dest_root.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%S")
     dest = dest_root / f"{cell_dir.parent.name}__{cell_dir.name}__{stamp}"
@@ -535,7 +555,15 @@ def run_cell(cell, timeout_s, repo, python):
     env["LLM_API_KEY"] = open(VAULT).read().strip()
     env["SAEA_LLM_TIMEOUT_S"] = TIMEOUT_S
     env["SAEA_LLM_MAX_TOKENS"] = str(MAX_TOKENS)
-    env["SAEA_LLM_NUM_PREDICT"] = "512"
+    # The hosted api path reads its completion budget from
+    # SAEA_LLM_NUM_PREDICT (src/controllers/llm_agent.py:374) and ignores
+    # SAEA_LLM_MAX_TOKENS. The archived runner pinned it to 512, which
+    # starves a reasoning model: the recorded lightning cell in the 383
+    # bundle answered 191,136 completion tokens over 24 calls (~7,964 per
+    # call, first_attempt_validity 1.0) with the full budget, while a
+    # 512-token budget truncates every answer (finish_reason=length, empty
+    # content) and the controller falls back on every step.
+    env["SAEA_LLM_NUM_PREDICT"] = str(MAX_TOKENS)
     env["SAEA_LLM_TEMPERATURE"] = "0"
     if cell.get("hostile"):
         env["SAEA_LLM_HOSTILE"] = cell["hostile"]
@@ -677,6 +705,11 @@ def main():
         f"cool-down={args.cool_down}s max-retries={args.max_retries}",
         flush=True,
     )
+    print(
+        f"settings: model={MODEL} max_tokens={MAX_TOKENS} "
+        f"timeout_s={TIMEOUT_S} completion_budget_env=SAEA_LLM_NUM_PREDICT",
+        flush=True,
+    )
     print(f"repo={repo}  python={python}", flush=True)
 
     needs_detection_flag = any(c.get("corrupt_reprompts") for c in cells)
@@ -727,12 +760,22 @@ def main():
             print(f"   ... and {len(cells) - 10} more")
         return
 
-    manifest_dir = Path(
-        "/home/user/OpenBot/Shared/saea-381-fullepisode-storage/" "screen"
-    )
+    # The leg's own manifest and summary live under its own root. The
+    # archived 381 manifest is NOT reused: it holds the recorded laguna leg's
+    # rows under the same run ids, and its attempt counter would make the
+    # resume logic skip cells this leg has never run.
+    if root is not None:
+        manifest_dir = Path(root)
+    else:
+        manifest_dir = Path(
+            "/home/user/OpenBot/Shared/saea-381-fullepisode-storage/" "screen"
+        )
     manifest_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = manifest_dir / f"{args.plan}_serial_manifest.jsonl"
     summary_path = manifest_dir / f"{args.plan}_serial_summary.json"
+    quarantine_root = None
+    if root is not None:
+        quarantine_root = Path(root).parent / f"{args.plan}_contaminated"
 
     seen = set()
     if manifest_path.exists():
@@ -759,6 +802,7 @@ def main():
         attempt = 0
         verdict = "FAILED"
         detail = {}
+        ran = False
         while attempt <= args.max_retries:
             if (cell["run_id"], attempt) in seen:
                 attempt += 1
@@ -772,6 +816,7 @@ def main():
                 time.sleep(args.retry_cool_down)
             elif index > 1 and cell["llm"]:
                 time.sleep(args.cool_down)
+            ran = True
             verdict, detail = run_cell(cell, args.cell_timeout, repo, python)
             row = {
                 "plan": args.plan,
@@ -783,6 +828,9 @@ def main():
                 "epoch": cell.get("epoch"),
                 "attempt": attempt,
                 "verdict": verdict,
+                "model": MODEL if cell.get("llm") else None,
+                "max_tokens": MAX_TOKENS if cell.get("llm") else None,
+                "timeout_s": TIMEOUT_S if cell.get("llm") else None,
                 "at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                 "elapsed_s": round(time.time() - started, 1),
                 "detail": detail,
@@ -801,10 +849,22 @@ def main():
             if verdict == "CLEAN":
                 break
             if verdict == "CONTAMINATED":
-                quarantine(cell_dir, f"{args.plan}_381")
+                quarantine(cell_dir, f"{args.plan}_381", quarantine_root)
                 attempt += 1
                 continue
             attempt += 1
+
+        if not ran:
+            # Every attempt of this cell is already recorded in this leg's
+            # manifest. Say so out loud: a silent skip would look like a
+            # measured cell that never ran.
+            print(
+                f"[{index}/{len(cells)}] {cell['run_id']} -> SKIPPED "
+                "(every attempt is already in this leg's manifest)",
+                flush=True,
+            )
+            counts["SKIPPED"] = counts.get("SKIPPED", 0) + 1
+            continue
 
         summary = {
             "plan": args.plan,
