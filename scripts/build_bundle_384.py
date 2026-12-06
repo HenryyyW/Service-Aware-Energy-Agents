@@ -37,6 +37,7 @@ Usage::
         --quarantine-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b_contaminated \
         --out /home/user/OpenBot/Shared/paper_artifacts_384
 """
+
 from __future__ import annotations
 
 import argparse
@@ -175,12 +176,22 @@ def main() -> int:
     ap.add_argument("--leg-root", required=True, type=Path)
     ap.add_argument("--quarantine-root", type=Path, default=None)
     ap.add_argument("--out", required=True, type=Path)
-    ap.add_argument("--mode", choices=("link", "copy"), default="link",
-                    help="link (default): hard-link the unchanged legs; copy: copy them")
-    ap.add_argument("--reviewed-commit", default="",
-                    help="the reviewed commit the bundle is bound to (40 hex)")
-    ap.add_argument("--replace", action="store_true",
-                    help="move an existing output directory aside instead of refusing")
+    ap.add_argument(
+        "--mode",
+        choices=("link", "copy"),
+        default="link",
+        help="link (default): hard-link the unchanged legs; copy: copy them",
+    )
+    ap.add_argument(
+        "--reviewed-commit",
+        default="",
+        help="the reviewed commit the bundle is bound to (40 hex)",
+    )
+    ap.add_argument(
+        "--replace",
+        action="store_true",
+        help="move an existing output directory aside instead of refusing",
+    )
     args = ap.parse_args()
 
     src = args.source_bundle
@@ -194,8 +205,11 @@ def main() -> int:
         return 2
     if out.exists() and any(out.iterdir()):
         if not args.replace:
-            print(f"[refuse] {out} exists and is not empty (use --replace to move it "
-                  f"aside; nothing is deleted)", file=sys.stderr)
+            print(
+                f"[refuse] {out} exists and is not empty (use --replace to move it "
+                f"aside; nothing is deleted)",
+                file=sys.stderr,
+            )
             return 2
         stamp = time.strftime("%Y%m%dT%H%M%S")
         aside = out.with_name(f"{out.name}.replaced-{stamp}")
@@ -222,19 +236,26 @@ def main() -> int:
     missing = [r for r in wanted if r not in by_id]
     extra = [r for r in sorted(by_id) if r not in wanted]
     if missing:
-        print(f"[refuse] the leg is missing {len(missing)} cell(s): {missing[:5]}",
-              file=sys.stderr)
+        print(
+            f"[refuse] the leg is missing {len(missing)} cell(s): {missing[:5]}",
+            file=sys.stderr,
+        )
         return 2
     if extra:
-        print(f"[warn] the leg carries {len(extra)} unexpected cell dir(s): {extra[:5]}")
+        print(
+            f"[warn] the leg carries {len(extra)} unexpected cell dir(s): {extra[:5]}"
+        )
 
     verdicts = {}
     for run_id in wanted:
         verdict, detail = classify(by_id[run_id], "out_of_bounds")
         verdicts[run_id] = (verdict, detail)
         if verdict != "CLEAN":
-            print(f"[refuse] cell {run_id} is {verdict}: "
-                  f"{(detail or {}).get('reason')}", file=sys.stderr)
+            print(
+                f"[refuse] cell {run_id} is {verdict}: "
+                f"{(detail or {}).get('reason')}",
+                file=sys.stderr,
+            )
             return 2
     print(f"[check] {len(wanted)} cells classified CLEAN by the runner's own rule")
 
@@ -250,13 +271,21 @@ def main() -> int:
     leg_manifest = leg / "m2b_serial_manifest.jsonl"
     reviewed = args.reviewed_commit or ""
     if leg_manifest.is_file():
-        rows = [json.loads(line) for line in leg_manifest.read_text().splitlines() if line.strip()]
+        rows = [
+            json.loads(line)
+            for line in leg_manifest.read_text().splitlines()
+            if line.strip()
+        ]
         with (out / "m2b" / "screen_manifest.jsonl").open("w") as fh:
             for row in rows:
-                fh.write(json.dumps(normalize_attempt(row, reviewed), sort_keys=True) + "\n")
+                fh.write(
+                    json.dumps(normalize_attempt(row, reviewed), sort_keys=True) + "\n"
+                )
         bad = [r for r in rows if r.get("verdict") != "CLEAN"]
-        print(f"[copy] m2b/screen_manifest.jsonl: {len(rows)} attempt(s), "
-              f"{len(bad)} non-CLEAN attempt(s) recorded")
+        print(
+            f"[copy] m2b/screen_manifest.jsonl: {len(rows)} attempt(s), "
+            f"{len(bad)} non-CLEAN attempt(s) recorded"
+        )
 
     # the leg's quarantined evidence
     if args.quarantine_root and args.quarantine_root.is_dir():
@@ -270,8 +299,10 @@ def main() -> int:
             name = f"scenario_{scenario}_multi_agent_{seed}"
             src_cell = src / "m2a" / f"scenario_{scenario}" / name
             if not src_cell.is_dir():
-                print(f"[refuse] the source bundle has no reference cell {name}",
-                      file=sys.stderr)
+                print(
+                    f"[refuse] the source bundle has no reference cell {name}",
+                    file=sys.stderr,
+                )
                 return 2
             dst_cell = out / "m2b" / "reference_basis" / f"scenario_{scenario}" / name
             copy_tree(src_cell, dst_cell, "copy")
@@ -279,8 +310,15 @@ def main() -> int:
     print(f"[copy] m2b/reference_basis/: {len(ref_cells)} reference cell(s)")
 
     basis_manifest = json.loads(
-        (out / "m2b" / "reference_basis" / "scenario_a" /
-         "scenario_a_multi_agent_42" / "manifest.json").read_text())
+        (
+            out
+            / "m2b"
+            / "reference_basis"
+            / "scenario_a"
+            / "scenario_a_multi_agent_42"
+            / "manifest.json"
+        ).read_text()
+    )
     provenance = {
         "path": "m2b/reference_basis/",
         "source_bundle": str(src),
@@ -303,7 +341,8 @@ def main() -> int:
         ),
     }
     (out / "m2b" / "reference_basis" / "PROVENANCE.json").write_text(
-        json.dumps(provenance, indent=1) + "\n")
+        json.dumps(provenance, indent=1) + "\n"
+    )
 
     # ---- 4. the digests and the manifest ---------------------------------
     src_digests = json.loads((src / "DIGESTS.json").read_text())
@@ -323,15 +362,25 @@ def main() -> int:
     if reviewed:
         manifest["reviewed_commit"] = reviewed
     leg_mans = [
-        json.loads((out / "m2b" / "scenario_a" /
-                    "detection_scenario_a_llm_agent_42" / "manifest.json").read_text())
+        json.loads(
+            (
+                out
+                / "m2b"
+                / "scenario_a"
+                / "detection_scenario_a_llm_agent_42"
+                / "manifest.json"
+            ).read_text()
+        )
     ]
     sample = leg_mans[0]
     agent = sample.get("agent") or {}
     leg_rows = []
     if leg_manifest.is_file():
-        leg_rows = [json.loads(line) for line in leg_manifest.read_text().splitlines()
-                    if line.strip()]
+        leg_rows = [
+            json.loads(line)
+            for line in leg_manifest.read_text().splitlines()
+            if line.strip()
+        ]
     max_tokens = sorted({r.get("max_tokens") for r in leg_rows if r.get("max_tokens")})
     timeout_s = sorted({r.get("timeout_s") for r in leg_rows if r.get("timeout_s")})
     manifest["legs"]["m2b"] = {
@@ -351,7 +400,8 @@ def main() -> int:
         "regime": sample.get("pricing_regime"),
         "hostile_mode": agent.get("hostile_mode"),
         "corrupt_reprompts": {
-            "detection": True, "recovery": False,
+            "detection": True,
+            "recovery": False,
         },
         "cells": len(wanted),
         "cell_ids": wanted,
@@ -367,8 +417,10 @@ def main() -> int:
     manifest["incomplete_cells"] = {"m2a": [], "m2b": []}
     (out / "BUNDLE_MANIFEST.json").write_text(json.dumps(manifest, indent=1) + "\n")
 
-    print(f"[done] {out} written: {len(wanted)} M2b cells, "
-          f"{len(ref_cells)} reference cells, {len(m2b_digests)} digested cells")
+    print(
+        f"[done] {out} written: {len(wanted)} M2b cells, "
+        f"{len(ref_cells)} reference cells, {len(m2b_digests)} digested cells"
+    )
     return 0
 
 

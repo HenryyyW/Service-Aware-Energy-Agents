@@ -36,6 +36,7 @@ Usage::
         --release-aggregate-382 <dir> --rl-policies-382 <dir> \
         [--rl-training-logs-381 <dir>] [--keep-existing]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -43,7 +44,6 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
-from typing import Optional
 
 REPO = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location(
@@ -158,17 +158,21 @@ def write_index(staging: Path, manifest: dict, summary: dict, assets: list) -> d
     asset_rows = []
     for asset in assets:
         for key in ("asset", "assets"):
-            names = [asset[key]] if key == "asset" and key in asset else asset.get(key, [])
+            names = (
+                [asset[key]] if key == "asset" and key in asset else asset.get(key, [])
+            )
             for asset_name in names:
                 if not asset_name:
                     continue
                 path = staging / asset_name
                 if path.is_file():
-                    asset_rows.append({
-                        "name": asset_name,
-                        "bytes": path.stat().st_size,
-                        "sha256": pkg.sha256_file(path),
-                    })
+                    asset_rows.append(
+                        {
+                            "name": asset_name,
+                            "bytes": path.stat().st_size,
+                            "sha256": pkg.sha256_file(path),
+                        }
+                    )
     sums = "".join(f"{row['sha256']}  {row['name']}\n" for row in asset_rows)
     (staging / "SHA256SUMS.txt").write_text(sums)
     index = {
@@ -207,41 +211,74 @@ def main() -> int:
 
     print(f"[verify] digest entries against {bundle.name} …")
     digest_check = pkg.verify_against_digests(bundle, legs)
-    print(f"[verify] {digest_check['digest_entries_checked']} digest entries checked; "
-          f"{len(digest_check['digest_mismatches'])} mismatches; "
-          f"{len(digest_check['indexed_but_absent_on_disk'])} indexed files absent on disk")
+    print(
+        f"[verify] {digest_check['digest_entries_checked']} digest entries checked; "
+        f"{len(digest_check['digest_mismatches'])} mismatches; "
+        f"{len(digest_check['indexed_but_absent_on_disk'])} indexed files absent on disk"
+    )
     structure_check = pkg.verify_structure(bundle, manifest)
-    print(f"[verify] matrix run dirs {structure_check['matrix_run_dirs']} "
-          f"(manifest {structure_check['manifest_declared_matrix_cells']}); "
-          f"screen cells {structure_check['screen_cells_on_disk']}; "
-          f"{len(structure_check['contract_violations'])} contract violations")
+    print(
+        f"[verify] matrix run dirs {structure_check['matrix_run_dirs']} "
+        f"(manifest {structure_check['manifest_declared_matrix_cells']}); "
+        f"screen cells {structure_check['screen_cells_on_disk']}; "
+        f"{len(structure_check['contract_violations'])} contract violations"
+    )
 
     print("[package] zipping the bundle …")
-    assets = [pkg.build_asset(bundle, staging, f"paper-artifacts-{TAG}",
-                              keep_existing=args.keep_existing)]
+    assets = [
+        pkg.build_asset(
+            bundle, staging, f"paper-artifacts-{TAG}", keep_existing=args.keep_existing
+        )
+    ]
     if args.gate_evidence and args.gate_evidence.is_dir():
-        assets.append(pkg.build_simple_asset(
-            args.gate_evidence, staging, f"paper-artifacts-{TAG}-gate-evidence-382",
-            keep_existing=args.keep_existing))
+        assets.append(
+            pkg.build_simple_asset(
+                args.gate_evidence,
+                staging,
+                f"paper-artifacts-{TAG}-gate-evidence-382",
+                keep_existing=args.keep_existing,
+            )
+        )
     if args.quarantine_381 and args.quarantine_381.is_dir():
-        assets.append(pkg.build_simple_asset(
-            args.quarantine_381, staging, "paper-artifacts-381-m2a-contaminated-429",
-            keep_existing=args.keep_existing))
+        assets.append(
+            pkg.build_simple_asset(
+                args.quarantine_381,
+                staging,
+                "paper-artifacts-381-m2a-contaminated-429",
+                keep_existing=args.keep_existing,
+            )
+        )
     if args.m2b_381 and args.m2b_381.is_dir():
-        assets.append(pkg.build_simple_asset(
-            args.m2b_381, staging, "paper-artifacts-381-m2b",
-            keep_existing=args.keep_existing))
+        assets.append(
+            pkg.build_simple_asset(
+                args.m2b_381,
+                staging,
+                "paper-artifacts-381-m2b",
+                keep_existing=args.keep_existing,
+            )
+        )
     if args.release_aggregate_382 and args.release_aggregate_382.is_dir():
-        assets.append(pkg.build_simple_asset(
-            args.release_aggregate_382, staging, f"paper-artifacts-{TAG}-release-aggregate-382",
-            keep_existing=args.keep_existing))
+        assets.append(
+            pkg.build_simple_asset(
+                args.release_aggregate_382,
+                staging,
+                f"paper-artifacts-{TAG}-release-aggregate-382",
+                keep_existing=args.keep_existing,
+            )
+        )
     if args.rl_policies_382 and args.rl_policies_382.is_dir():
         extra = None
         if args.rl_training_logs_381 and args.rl_training_logs_381.is_dir():
             extra = [(args.rl_training_logs_381, "training_logs_381")]
-        assets.append(pkg.build_simple_asset(
-            args.rl_policies_382, staging, f"paper-artifacts-{TAG}-rl-policies-382",
-            extra=extra, keep_existing=args.keep_existing))
+        assets.append(
+            pkg.build_simple_asset(
+                args.rl_policies_382,
+                staging,
+                f"paper-artifacts-{TAG}-rl-policies-382",
+                extra=extra,
+                keep_existing=args.keep_existing,
+            )
+        )
 
     summary = {
         "digest_check": digest_check,

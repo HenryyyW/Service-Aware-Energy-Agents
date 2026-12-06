@@ -963,7 +963,7 @@
    "disposition": "REGEN",
    "literal": "Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84]",
    "tex_lines": [
-    1394
+    1400
    ],
    "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456"
   },
@@ -972,7 +972,7 @@
    "disposition": "REGEN",
    "literal": "Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & ---",
    "tex_lines": [
-    1395
+    1401
    ],
    "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456"
   },
@@ -981,7 +981,7 @@
    "disposition": "REGEN",
    "literal": "Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & ---",
    "tex_lines": [
-    1389
+    1395
    ],
    "source": "m2b manifests, llm_unrepaired_violations over both epochs"
   },
@@ -990,7 +990,7 @@
    "disposition": "REGEN",
    "literal": "Unsafe acceptance, verified (per run) & 0 & 0 & ---",
    "tex_lines": [
-    1390
+    1396
    ],
    "source": "m2b manifests, llm_unrepaired_violations, verified arm"
   },
@@ -1000,7 +1000,7 @@
    "literal": "(overlap 0.00 USD)",
    "tex_lines": [
     941,
-    1379
+    1385
    ],
    "source": "m2b median intervals, pairwise overlap widths"
   },
@@ -1009,7 +1009,7 @@
    "disposition": "REGEN",
    "literal": "overlap by 52.38 USD",
    "tex_lines": [
-    1380
+    1386
    ],
    "source": "m2b median intervals, pairwise overlap widths"
   },
@@ -1027,7 +1027,7 @@
    "disposition": "REGEN",
    "literal": "median 183.03 [117.96, 219.84] USD over the 15 cells",
    "tex_lines": [
-    1372
+    1378
    ],
    "source": "m2a multi_agent reference cells, seeds 42/123/456"
   },
@@ -1036,7 +1036,7 @@
    "disposition": "REGEN",
    "literal": "189.61/133.75/186.24/189.61/189.61 USD",
    "tex_lines": [
-    1375
+    1381
    ],
    "source": "m2a multi_agent reference cells, seeds 42/123/456"
   },
@@ -1045,7 +1045,7 @@
    "disposition": "REGEN",
    "literal": "at 418.00 USD against the",
    "tex_lines": [
-    1287
+    1293
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
   },
@@ -1054,7 +1054,7 @@
    "disposition": "REGEN",
    "literal": "verified arm's 417.94",
    "tex_lines": [
-    1288
+    1294
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
   },
@@ -1063,7 +1063,7 @@
    "disposition": "REGEN",
    "literal": "is 219.84 USD",
    "tex_lines": [
-    1290
+    1296
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
   },
@@ -1072,9 +1072,99 @@
    "disposition": "REGEN",
    "literal": "to within 0.06 USD",
    "tex_lines": [
-    1292
+    1298
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell"
+  },
+  {
+   "key": "m2b.counts",
+   "disposition": "REGEN",
+   "literal": "in all 30 unverified cells of both epochs",
+   "tex_lines": [
+    994
+   ],
+   "source": "m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)"
+  },
+  {
+   "key": "m2b.counts",
+   "disposition": "REGEN",
+   "literal": "0 unrepaired violations in all 30 verified cells",
+   "tex_lines": [
+    115
+   ],
+   "source": "m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)"
+  },
+  {
+   "key": "m2b.counts",
+   "disposition": "REGEN",
+   "literal": "holds in all 60 paired cells",
+   "tex_lines": [
+    115
+   ],
+   "source": "m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)"
+  },
+  {
+   "key": "m2b.counts",
+   "disposition": "REGEN",
+   "literal": "All 60 cells are CLEAN under the artifact rule (zero backend errors, zero parse failures)",
+   "tex_lines": [
+    1013
+   ],
+   "source": "m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)"
+  },
+  {
+   "key": "m2b.detections",
+   "disposition": "REGEN",
+   "literal": "bound-violation detections 24/24 per cell",
+   "tex_lines": [
+    996
+   ],
+   "source": "m2b verified-arm manifests, verification_failures counts"
+  },
+  {
+   "key": "m2b.detections",
+   "disposition": "REGEN",
+   "literal": "Bound-violation detections (per cell, verified) & 24/24 & 24/24 & ---",
+   "tex_lines": [
+    1397
+   ],
+   "source": "m2b verified-arm manifests, verification_failures counts"
+  },
+  {
+   "key": "m2b.repair",
+   "disposition": "REGEN",
+   "literal": "recorded \\texttt{repair\\_success\\_rate} $=1.000$ in all 15 cells",
+   "tex_lines": [
+    1410
+   ],
+   "source": "m2b verified-arm manifests, repair_success_rate"
+  },
+  {
+   "key": "m2b.repair",
+   "disposition": "REGEN",
+   "literal": "recorded \\texttt{repair\\_success\\_rate} = 1.000 in all 15 cells",
+   "tex_lines": [
+    1410
+   ],
+   "source": "m2b verified-arm manifests, repair_success_rate"
+  },
+  {
+   "key": "m2b.repair",
+   "disposition": "REGEN",
+   "literal": "Repair success rate (verified) & 0.500 recorded (24/24 steps end in deterministic replacement; re-prompts corrupted by design, so no recovery-style repair rate is derived) & 1.000 (all 15 cells) & ---",
+   "tex_lines": [
+    1398
+   ],
+   "source": "m2b verified-arm manifests, repair_success_rate"
+  },
+  {
+   "key": "m2b.fallback",
+   "disposition": "REGEN",
+   "literal": "Fallback steps (verified, per cell) & 24/24 (fail-safe: every step replaced) & 0/24 (repair applied every step) & ---",
+   "tex_lines": [
+    1399
+   ],
+   "source": "m2b verified-arm manifests, llm_fallback_steps"
   },
   {
    "key": "m2a.reference_ev",
@@ -1126,7 +1216,7 @@
    "disposition": "REGEN",
    "literal": "of 208 attempts, 28 were quarantined",
    "tex_lines": [
-    1227
+    1233
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1135,7 +1225,7 @@
    "disposition": "REGEN",
    "literal": "12 cell(s) needed more than one attempt",
    "tex_lines": [
-    1242
+    1248
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1144,7 +1234,7 @@
    "disposition": "REGEN",
    "literal": "0 cell(s) never produced a clean attempt",
    "tex_lines": [
-    1244
+    1250
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1153,7 +1243,7 @@
    "disposition": "REGEN",
    "literal": "22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced",
    "tex_lines": [
-    1246
+    1252
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1162,7 +1252,7 @@
    "disposition": "REGEN",
    "literal": "6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget",
    "tex_lines": [
-    1246
+    1252
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1171,7 +1261,7 @@
    "disposition": "REGEN",
    "literal": "The quarantined attempts split into two causes: 22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced, and 6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget",
    "tex_lines": [
-    1246
+    1252
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1180,7 +1270,7 @@
    "disposition": "REGEN",
    "literal": "Of the quarantined attempts, 5 fell back after the transport was introduced",
    "tex_lines": [
-    1246
+    1252
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block"
   },
@@ -1189,7 +1279,7 @@
    "disposition": "REGEN",
    "literal": "1810 rate-limit responses across 2855 hosted requests",
    "tex_lines": [
-    1227
+    1233
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1198,7 +1288,7 @@
    "disposition": "REGEN",
    "literal": "910 of them needed at least one retry",
    "tex_lines": [
-    1227
+    1233
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1207,7 +1297,7 @@
    "disposition": "REGEN",
    "literal": "20 cells (480 calls) completed cleanly",
    "tex_lines": [
-    1227
+    1233
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1216,7 +1306,7 @@
    "disposition": "REGEN",
    "literal": "the transport carried the remaining 160 cells",
    "tex_lines": [
-    1233
+    1239
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)"
   },
@@ -1225,7 +1315,7 @@
    "disposition": "REGEN",
    "literal": "issued 16 times",
    "tex_lines": [
-    1192
+    1194
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)"
   },
@@ -1234,7 +1324,7 @@
    "disposition": "REGEN",
    "literal": "4 distinct action payloads",
    "tex_lines": [
-    1193
+    1195
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)"
   },
@@ -1243,7 +1333,7 @@
    "disposition": "REGEN",
    "literal": "16/16 HTTP 200",
    "tex_lines": [
-    1194
+    1196
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)"
   },
@@ -1314,9 +1404,7 @@
    "key": "artifact.tag",
    "disposition": "STATIC",
    "literal": "paper\\_artifacts\\_383",
-   "tex_lines": [
-    526
-   ],
+   "tex_lines": [],
    "source": "bundle directory name; tex paths must name the bundle of record"
   },
   {
@@ -1441,7 +1529,7 @@
    "disposition": "REGEN",
    "literal": "authoring-acceptance coverage is 7 of 8 domains",
    "tex_lines": [
-    1264
+    1270
    ],
    "source": "the authoring leg's deterministic scorer report (--p1-report / SAEA_REFRESH_P1_REPORT)"
   },
@@ -1495,7 +1583,7 @@
    "disposition": "EXTERNAL",
    "literal": "loop is measured at its sub-bar level (six of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in",
    "tex_lines": [
-    1329
+    1335
    ],
    "source": "/home/user/OpenBot/Shared/clver-codefix/docs/reviewer_response/code_repair_results.json"
   },
@@ -1540,7 +1628,7 @@
    "disposition": "EXTERNAL",
    "literal": "loop is measured at its sub-bar level (six of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in",
    "tex_lines": [
-    1329
+    1335
    ],
    "source": "/home/user/OpenBot/Shared/clver-codefix/docs/reviewer_response/code_repair_results.json"
   }

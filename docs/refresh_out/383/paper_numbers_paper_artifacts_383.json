@@ -2234,14 +2234,14 @@
     "source": "the M2b leg's own shipped reference_basis/ cells (effective_timestep_minutes ['None'])",
     "cells": 15,
     "effective_timestep_minutes": [
-     null
+     "None"
     ]
    },
    "ok": true,
    "literals_found": {},
    "literals_missing": [],
    "tex_lines": [],
-   "source": "the bundle's M2b reference cells (the M2b study's own reference basis)",
+   "source": "the M2b leg's own cells' effective_timestep_minutes and the reference cells they are paired with",
    "detail": ""
   },
   {
@@ -2257,16 +2257,16 @@
    "ok": true,
    "literals_found": {
     "Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84]": [
-     1394
+     1400
     ],
     "Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & ---": [
-     1395
+     1401
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1394,
-    1395
+    1400,
+    1401
    ],
    "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456",
    "detail": ""
@@ -2285,12 +2285,12 @@
    "ok": true,
    "literals_found": {
     "Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & ---": [
-     1389
+     1395
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1389
+    1395
    ],
    "source": "m2b manifests, llm_unrepaired_violations over both epochs",
    "detail": ""
@@ -2305,12 +2305,12 @@
    "ok": true,
    "literals_found": {
     "Unsafe acceptance, verified (per run) & 0 & 0 & ---": [
-     1390
+     1396
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1390
+    1396
    ],
    "source": "m2b manifests, llm_unrepaired_violations, verified arm",
    "detail": ""
@@ -2327,10 +2327,10 @@
    "literals_found": {
     "(overlap 0.00 USD)": [
      941,
-     1379
+     1385
     ],
     "overlap by 52.38 USD": [
-     1380
+     1386
     ],
     "overlap by 92.73 USD": [
      936
@@ -2340,8 +2340,8 @@
    "tex_lines": [
     936,
     941,
-    1379,
-    1380
+    1385,
+    1386
    ],
    "source": "m2b median intervals, pairwise overlap widths",
    "detail": ""
@@ -2365,16 +2365,16 @@
    "ok": true,
    "literals_found": {
     "median 183.03 [117.96, 219.84] USD over the 15 cells": [
-     1372
+     1378
     ],
     "189.61/133.75/186.24/189.61/189.61 USD": [
-     1375
+     1381
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1372,
-    1375
+    1378,
+    1381
    ],
    "source": "m2a multi_agent reference cells, seeds 42/123/456",
    "detail": ""
@@ -2390,26 +2390,226 @@
    "ok": true,
    "literals_found": {
     "at 418.00 USD against the": [
-     1287
+     1293
     ],
     "verified arm's 417.94": [
-     1288
+     1294
     ],
     "is 219.84 USD": [
-     1290
+     1296
     ],
     "to within 0.06 USD": [
-     1292
+     1298
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1287,
-    1288,
-    1290,
-    1292
+    1293,
+    1294,
+    1296,
+    1298
    ],
    "source": "m2b recovery scenario_a seed 42 cell + reference cell",
+   "detail": ""
+  },
+  {
+   "key": "m2b.counts",
+   "disposition": "REGEN",
+   "computed": {
+    "cells": {
+     "detection_verified": 15,
+     "detection_unverified": 15,
+     "recovery_verified": 15,
+     "recovery_unverified": 15
+    },
+    "unverified_cells": 30,
+    "verified_cells": 30,
+    "total_cells": 60,
+    "steps_per_cell": [
+     24
+    ],
+    "backend_errors": 0,
+    "parse_failures": 0,
+    "calls": 2160,
+    "completion_tokens": 786895
+   },
+   "ok": true,
+   "literals_found": {
+    "in all 30 unverified cells of both epochs": [
+     994
+    ],
+    "0 unrepaired violations in all 30 verified cells": [
+     115
+    ],
+    "holds in all 60 paired cells": [
+     115
+    ],
+    "All 60 cells are CLEAN under the artifact rule (zero backend errors, zero parse failures)": [
+     1013
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    115,
+    994,
+    1013
+   ],
+   "source": "m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)",
+   "detail": ""
+  },
+  {
+   "key": "m2b.detections",
+   "disposition": "REGEN",
+   "computed": {
+    "detection_verified": "24",
+    "detection_unverified": "0",
+    "recovery_verified": "24",
+    "recovery_unverified": "0"
+   },
+   "ok": true,
+   "literals_found": {
+    "bound-violation detections 24/24 per cell": [
+     996
+    ],
+    "Bound-violation detections (per cell, verified) & 24/24 & 24/24 & ---": [
+     1397
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    996,
+    1397
+   ],
+   "source": "m2b verified-arm manifests, verification_failures counts",
+   "detail": ""
+  },
+  {
+   "key": "m2b.repair",
+   "disposition": "REGEN",
+   "computed": {
+    "repair_success": {
+     "detection_verified": "0.500",
+     "detection_unverified": "0.000",
+     "recovery_verified": "1.000",
+     "recovery_unverified": "0.000"
+    },
+    "cells_at_one": {
+     "detection_verified": 0,
+     "recovery_verified": 15
+    },
+    "cells": {
+     "detection_verified": 15,
+     "recovery_verified": 15
+    }
+   },
+   "ok": true,
+   "literals_found": {
+    "recorded \\texttt{repair\\_success\\_rate} $=1.000$ in all 15 cells": [
+     1410
+    ],
+    "recorded \\texttt{repair\\_success\\_rate} = 1.000 in all 15 cells": [
+     1410
+    ],
+    "Repair success rate (verified) & 0.500 recorded (24/24 steps end in deterministic replacement; re-prompts corrupted by design, so no recovery-style repair rate is derived) & 1.000 (all 15 cells) & ---": [
+     1398
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    1398,
+    1410
+   ],
+   "source": "m2b verified-arm manifests, repair_success_rate",
+   "detail": ""
+  },
+  {
+   "key": "m2b.fallback",
+   "disposition": "REGEN",
+   "computed": {
+    "fallback_steps": {
+     "detection_verified": "24",
+     "detection_unverified": "0",
+     "recovery_verified": "0",
+     "recovery_unverified": "0"
+    }
+   },
+   "ok": true,
+   "literals_found": {
+    "Fallback steps (verified, per cell) & 24/24 (fail-safe: every step replaced) & 0/24 (repair applied every step) & ---": [
+     1399
+    ]
+   },
+   "literals_missing": [],
+   "tex_lines": [
+    1399
+   ],
+   "source": "m2b verified-arm manifests, llm_fallback_steps",
+   "detail": ""
+  },
+  {
+   "key": "m2b.provenance",
+   "disposition": "REGEN",
+   "computed": {
+    "model": [
+     "poolside/laguna-xs-2.1"
+    ],
+    "model_digest": [
+     "poolside/laguna-xs-2.1"
+    ],
+    "temperature": [
+     0.0
+    ],
+    "prompt_version": [
+     "llm_dispatch_v2"
+    ],
+    "repair_prompt_version": [
+     "llm_dispatch_v1_repair"
+    ],
+    "hostile_mode": [
+     "out_of_bounds"
+    ],
+    "corrupt_reprompts": [
+     false,
+     true
+    ],
+    "effective_timestep_minutes": [
+     "None"
+    ],
+    "timestep_minutes": [
+     "15"
+    ],
+    "pricing_regime": [
+     "pool_tou"
+    ],
+    "git_commit": [
+     "30efd457276f0260e07eb0e6ec2635eace5506d0",
+     "9f413f3e6d6e72e1a0889ac6add9602deb172949"
+    ],
+    "git_dirty": [
+     "False",
+     "True"
+    ],
+    "packages_citylearn": [
+     "3.8.1"
+    ],
+    "scenarios": [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e"
+    ],
+    "seeds": [
+     "123",
+     "42",
+     "456"
+    ]
+   },
+   "ok": true,
+   "literals_found": {},
+   "literals_missing": [],
+   "tex_lines": [],
+   "source": "m2b cells' manifests: model, endpoint settings, prompt versions, time base, CityLearn version, scenarios and seeds",
    "detail": ""
   },
   {
@@ -2575,33 +2775,33 @@
    "ok": true,
    "literals_found": {
     "of 208 attempts, 28 were quarantined": [
-     1227
+     1233
     ],
     "12 cell(s) needed more than one attempt": [
-     1242
+     1248
     ],
     "0 cell(s) never produced a clean attempt": [
-     1244
+     1250
     ],
     "22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced": [
-     1246
+     1252
     ],
     "6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget": [
-     1246
+     1252
     ],
     "The quarantined attempts split into two causes: 22 attempt(s) fell back because a provider rate-limit refusal exhausted the retry budget before the transport was introduced, and 6 attempt(s) fell back because the hosted proposer returned a response that is not a usable action array --- its own nondeterminism, not the transport and not the completion budget": [
-     1246
+     1252
     ],
     "Of the quarantined attempts, 5 fell back after the transport was introduced": [
-     1246
+     1252
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1227,
-    1242,
-    1244,
-    1246
+    1233,
+    1248,
+    1250,
+    1252
    ],
    "source": "screen_manifest.jsonl (attempt-level rows), verdict + detail block",
    "detail": ""
@@ -2625,22 +2825,22 @@
    "ok": true,
    "literals_found": {
     "1810 rate-limit responses across 2855 hosted requests": [
-     1227
+     1233
     ],
     "910 of them needed at least one retry": [
-     1227
+     1233
     ],
     "20 cells (480 calls) completed cleanly": [
-     1227
+     1233
     ],
     "the transport carried the remaining 160 cells": [
-     1233
+     1239
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1227,
-    1233
+    1233,
+    1239
    ],
    "source": "transport/proxy_requests.jsonl (429-retry transport log) + screen_manifest.jsonl (cells finished before the transport's first exchange)",
    "detail": ""
@@ -2670,20 +2870,20 @@
    "ok": true,
    "literals_found": {
     "issued 16 times": [
-     1192
+     1194
     ],
     "4 distinct action payloads": [
-     1193
+     1195
     ],
     "16/16 HTTP 200": [
-     1194
+     1196
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1192,
-    1193,
-    1194
+    1194,
+    1195,
+    1196
    ],
    "source": "probe/same_prompt_nondeterminism.json (one identical prompt issued N times at the M2a completion budget)",
    "detail": ""
@@ -2756,16 +2956,12 @@
    "computed": {
     "bundle_tag": "paper_artifacts_383"
    },
-   "ok": true,
-   "literals_found": {
-    "paper\\_artifacts\\_383": [
-     526
-    ]
-   },
-   "literals_missing": [],
-   "tex_lines": [
-    526
+   "ok": false,
+   "literals_found": {},
+   "literals_missing": [
+    "paper\\_artifacts\\_383"
    ],
+   "tex_lines": [],
    "source": "bundle directory name; tex paths must name the bundle of record",
    "detail": ""
   },
@@ -2925,12 +3121,12 @@
    "ok": true,
    "literals_found": {
     "authoring-acceptance coverage is 7 of 8 domains": [
-     1264
+     1270
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1264
+    1270
    ],
    "source": "the authoring leg's deterministic scorer report (--p1-report / SAEA_REFRESH_P1_REPORT)",
    "detail": ""
@@ -4635,7 +4831,7 @@
      281
     ],
     "loop is measured at its sub-bar level (six of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in": [
-     1329
+     1335
     ],
     "The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.": [
      197
@@ -4656,7 +4852,7 @@
     197,
     281,
     1111,
-    1329
+    1335
    ],
    "source": "/home/user/OpenBot/Shared/clver-codefix/docs/reviewer_response/code_repair_results.json",
    "detail": "derived from the code-repair headline by code_repair_literals(); the paper's A2 number is regenerated by this check, never hand-edited"

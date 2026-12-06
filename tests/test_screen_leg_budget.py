@@ -45,7 +45,9 @@ def captured_env(monkeypatch, tmp_path):
     (tmp_path / "key").write_text("x" * 70)
     monkeypatch.setattr(run_screen_leg, "MAX_TOKENS", 32768)
     monkeypatch.setattr(run_screen_leg, "TIMEOUT_S", "300")
-    monkeypatch.setattr(run_screen_leg, "MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
+    monkeypatch.setattr(
+        run_screen_leg, "MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"
+    )
     return captured
 
 
@@ -109,7 +111,9 @@ def test_manifest_and_quarantine_stay_inside_the_leg_root(tmp_path, monkeypatch)
 
     manifest = leg_root / "m2b_serial_manifest.jsonl"
     assert manifest.exists()
-    rows = [json.loads(line) for line in manifest.read_text().splitlines() if line.strip()]
+    rows = [
+        json.loads(line) for line in manifest.read_text().splitlines() if line.strip()
+    ]
     assert rows, "the leg's manifest must record the cell it ran"
     row = rows[0]
     assert row["model"] == run_screen_leg.MODEL

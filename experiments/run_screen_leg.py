@@ -69,9 +69,7 @@ VAULT = os.environ.get("SAEA_LLM_VAULT_KEY_FILE", "") or str(
         )
     )
     / ".vault"
-    / os.environ.get(
-        "OPENBOT_AGENT_ID", "agent-986c9ead-5b7f-49ad-99e9-d59bf98c34aa"
-    )
+    / os.environ.get("OPENBOT_AGENT_ID", "agent-986c9ead-5b7f-49ad-99e9-d59bf98c34aa")
     / "LLM_API_KEY"
 )
 # The experiment code is imported from the repository that the current
@@ -80,18 +78,14 @@ VAULT = os.environ.get("SAEA_LLM_VAULT_KEY_FILE", "") or str(
 # worktree that does NOT carry the Backend A transport patch silently runs
 # the unpatched transport (120 s timeout, 2 short retries, silent fallback).
 # The default is the tree this file lives in; SAEA_REPO_ROOT overrides it.
-REPO = Path(
-    os.environ.get("SAEA_REPO_ROOT", str(Path(__file__).resolve().parents[1]))
-)
+REPO = Path(os.environ.get("SAEA_REPO_ROOT", str(Path(__file__).resolve().parents[1])))
 PYTHON = os.environ.get("SAEA_RUN_PYTHON", sys.executable)
 MODEL = os.environ.get("SCREEN_LLM_MODEL", "poolside/laguna-xs-2.1").strip()
 MAX_TOKENS = int(os.environ.get("SCREEN_LLM_MAX_TOKENS", "4096"))
 # the recorded legs ran with the api.py default (240 s); the lightning legs run
 # with 300 s, the same envelope as the code-repair lightning arm
 TIMEOUT_S = os.environ.get("SCREEN_LLM_TIMEOUT_S", "240")
-BASE_URL = os.environ.get(
-    "SCREEN_LLM_BASE_URL", "https://integrate.api.nvidia.com/v1"
-)
+BASE_URL = os.environ.get("SCREEN_LLM_BASE_URL", "https://integrate.api.nvidia.com/v1")
 
 SCENARIOS = ["scenario_a", "scenario_b", "scenario_c", "scenario_d", "scenario_e"]
 SEEDS = [42, 123, 456, 789, 999, 1234, 2024, 3456, 5555, 8888]
@@ -114,13 +108,9 @@ REPEAT_SEEDS = (42, 123, 456, 789, 999)
 REQUIRED_CITYLEARN = "3.8.1"
 
 PAPER_ARTIFACTS_381 = Path(
-    os.environ.get(
-        "SAEA_PAPER_ARTIFACTS_381", str(SHARED_ROOT / "paper_artifacts_381")
-    )
+    os.environ.get("SAEA_PAPER_ARTIFACTS_381", str(SHARED_ROOT / "paper_artifacts_381"))
 )
-M2A_ROOT = Path(
-    os.environ.get("SAEA_M2A_ROOT", str(PAPER_ARTIFACTS_381 / "m2a"))
-)
+M2A_ROOT = Path(os.environ.get("SAEA_M2A_ROOT", str(PAPER_ARTIFACTS_381 / "m2a")))
 M2A_QUARANTINE = Path(
     os.environ.get(
         "SAEA_M2A_QUARANTINE", str(PAPER_ARTIFACTS_381 / "m2a_contaminated_429")
@@ -385,11 +375,7 @@ def quarantine(cell_dir: Path, tag: str, dest_root: Path = None):
     which is where the recorded laguna leg's evidence lives.
     """
     if dest_root is None:
-        dest_root = (
-            M2A_QUARANTINE
-            if "m2a" in tag
-            else M2B_QUARANTINE
-        )
+        dest_root = M2A_QUARANTINE if "m2a" in tag else M2B_QUARANTINE
     dest_root = Path(dest_root)
     dest_root.mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%S")
