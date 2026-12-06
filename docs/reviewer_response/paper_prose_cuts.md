@@ -144,38 +144,84 @@ compression cuts, with one candidate not applied and two restored. The doc
 records the enumeration because it is checkable; the difference is counting
 basis, not a disagreement about the text.
 
-## Candidate inventory kept for the user's decision
+## Candidate inventory (v5d rejected by the user's decision on 2026-12-06)
 
-| Candidate | Contents | vs main | Pages | Overfull >20pt | Refresh gate |
+| Candidate | Contents | vs main | Pages | Overfull >20pt | Status |
 |---|---|---|---|---|---|
-| v6f (the branch) | swap + window 27 + the applied set above | (the applied set) | **27** | 4 of 5 | 0 missing |
-| v6_strict | swap + the 11 candidate cuts (no restorations, no URL cut dropped... see note) | +520 chars | 27 | 5 of 5 (165.63, 158.24, 73.14, 50.26, 24.71) | 0 missing |
-| v5d | v6_strict + the 4 borderline cuts, endpoint URL kept | +206 chars | 26 | 4 of 5 (165.63, 158.24, 73.14, 50.26) | 0 missing |
+| **v8** | the branch tex with the two laguna compressions and the fixed conclusion count, minus the four redundancy cuts | −440 chars | **26** | 5 of 5 (165.63, 158.24, 79.71, 73.14, 50.26) | **the 26-page set, built and gated here** |
+| v6f | swap + the applied claim-free set + window 27 (superseded) | +881 chars | 27 | 4 of 5 | the 27-page variant, **rejected by the user** |
+| v6_strict | swap + the 11 candidate cuts, before the restorations and the URL decision | +520 chars | 27 | 5 of 5 | superseded |
+| v5d | 26 pages reached by cutting the four borderline phrases | +206 chars | 26 | 4 of 5 | **rejected on 2026-12-06** (the user keeps the four borderline phrases) |
+| v5c / v5 / v5b / v3 / v4 | earlier 26- and 27-page attempts | — | 26-27 | — | superseded; v5/v5b rejected (they cut refresh-checked literals) |
 
-v5d is the 26-page shape the user can still pick (four borderline cuts, two of
-which are scope disclosures); the Partner then reverts the window flag and the
-tex switches to the v5d shape. v6_strict is kept as the measurement before the
-two restorations and the URL decision; **v6f is what the branch carries** and is
-CI-green.
+v8's build (CI toolchain, four passes, `check_paper_build.py --min-pages 20
+--max-pages 26 --max-overfull 5 --overfull-pt 20`): **26 pages, 0 undefined
+references, 5 overfull of a budget of 5**, refresh 109 quantities / 107
+reproduced / 0 mismatched / both external OK with 8 literals found,
+`scripts/check_figure_annotations.py` OK, 48 tests pass, black and ruff clean on
+the CI scope. The overfull budget is used at exactly 5 of 5, so any further text
+addition needs another pass.
 
-## DATED DECISION — the paper-build page window widened 26 → 27 (2026-12-05)
+## DATED DECISION — the page window stays at 26 (2026-12-06, superseding the 27-page line of 2026-12-05)
 
-Decision of record, taken by the user through the Project Partner on
-2026-12-05: the CI paper-build window's upper bound moves from 26 to 27 pages.
+Decision of record, taken by the user through the Project Partner on 2026-12-06:
+**the CI paper-build window's upper bound stays at 26 pages and the overfull
+budget stays at `--max-overfull 5 --overfull-pt 20`.**
 
-* Change: `.github/workflows/ci.yml` `--max-pages 26` → `--max-pages 27`;
-  `arxiv_submission/README.md`'s "compiled output (26 pages)", its "Output:
-  … 26 pages" line, its `check_paper_build.py` invocation and its "accepted
-  window (20–26)" text all restate 27. No other place in the repository states
-  the window (README.md and README.zh-CN.md were checked; neither restates it).
-* Reason: the accepted PDF now sits at 27 pages because the published claim set
-  grew with the second code-repair arm and its pre-registered bar outcome. The
-  band is a self-imposed regression guard, not a venue limit.
-* The overfull budget was NOT changed: still `--max-overfull 5 --overfull-pt 20`.
-* The min-pages bound is unchanged (20), so the window is now [20, 27].
-* Both variants were measured before this entry was written: the swap plus the
-  11 claim-free cuts builds to 27 pages / 5 overfull of 5; the same swap with
-  the four borderline cuts builds to 26 pages / 5 overfull of 5; and with the
-  endpoint-URL cut also dropped, 26 pages / 4 overfull of 5. The 27-page window
-  is what lets the claim set be published without cutting the scope
-  disclosures.
+* The 27-page variant is **rejected**: the user chose to keep the four
+  borderline phrases (which v5d/others removed) and to find claim-free
+  redundancy instead, and the paper is single-arm, so the page budget has to be
+  met by removing repeated text rather than disclosures.
+* Reverted to 26: `.github/workflows/ci.yml` `--max-pages 27` →
+  `--max-pages 26`; `arxiv_submission/README.md`'s "compiled output", its
+  "Output: … pages" line, its `check_paper_build.py` invocation and its
+  "accepted window" text restate 26. No other file in the repository states the
+  window.
+* The user's basis, recorded for the file: the band is a self-imposed regression
+  guard, and the claim set is published at 26 pages by redundancy removal, not by
+  cutting disclosures and not by widening the band.
+* v5d (26 pages via four borderline cuts) is **rejected by the user's decision on
+  2026-12-06** and is kept in the inventory only as the rejected alternative.
+* The overfull budget is unchanged in both directions of this decision.
+
+## The 26-page set: compressions + whole-paper redundancy (v8)
+
+Delivered 2026-12-06. Two mechanisms, both refresh-checked, no protected item
+touched:
+
+**A. Two laguna disclosures compressed through the approved-wording mechanism**
+(the paper is single-arm; the laguna arm stays as ONE compressed
+pre-registered-comparator disclosure in the main text, because PR #111 on main
+d37865f pre-registered that it is published beside the lightning arm and not
+discarded; its full per-cell record stays in the artifacts and in
+`docs/reviewer_response/code_repair_results_2026-12-05.md`):
+
+| # | Where | Before | After | Saving |
+|---|---|---|---|---|
+| 1 | repair-loop section | "The earlier arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope." (196 ch) | "The pre-registered laguna comparator (\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria." (145 ch) | **51** |
+| 2 | per-leg model-of-record passage | "…; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled." (565 ch for the sentence) | "…; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run." (458 ch) | **107** |
+
+A third refresh-mechanism edit in the same pass is a **number correction, not a
+cut**: the conclusion's closing code-repair sentence still carried the recorded
+run's "five of nine seeded defects repaired" while the arm of record measures
+six. The refresh now checks that clause too (it is the 8th literal of
+`external.code_repair`), and the mechanism rewrote it to "six of nine";
+character saving 1.
+
+**B. Four whole-paper redundancy cuts (each restated verbatim elsewhere):**
+
+| Cut | Section | What survives it | Saving |
+|---|---|---|---|
+| `m2a-settings-duplicate` | the real-LLM screen sentence in the repair-loop section | temperature 0, the 420 s timeout, the 32768-token budget and both prompt ids are stated in Section `sec:m2a` (L913-915) | 144 |
+| `m2a-screen-composition-duplicate` | the same paragraph | the screen's composition, the quarantine rule, the re-run rule and the whole rate-limit transport are stated in Section `sec:m2a` (L917-923) and in the limitations' contamination item; the pointer keeps the two unique details (up to 5 attempts per cell, 6 cells in flight) | 767 |
+| `m2b-definitions-pointer` | the M2b appendix opening | the table's own caption states "Definitions and denominators, stated once: …", so the navigation sentence added nothing; the appendix's CONTAMINATED-rows note is untouched | 174 |
+| `m2b-clamp-restatement` | the M2b study section | "the simulation adapter clamps every action in both arms, so these are not simulator-level physical-safety results" is carried by contribution (3) and by the conclusion | 101 |
+
+**Total: 1,345 characters** (51 + 107 + 1 + 1,186).
+
+**Considered and NOT cut:** the synthetic-traces limitation item (its fuller
+mechanism statement survives in the scenario section, but it is a caveat entry
+and the saving was 37 characters against the layout risk), the abstract's
+restatement of contribution (3)'s numbers (the abstract is the summary of record
+for reviewers), and the conclusion's M2b restatement (the conclusion is the
+paper's summary of record). Both remain available if the budget ever needs more.

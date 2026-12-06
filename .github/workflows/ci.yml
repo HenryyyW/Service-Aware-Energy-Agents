@@ -325,7 +325,7 @@ jobs:
             --log arxiv_main.log \
             --pdf arxiv_main.pdf \
             --min-pages 20 \
-            --max-pages 27 \
+            --max-pages 26 \
             --max-overfull 5 \
             --overfull-pt 20 \
             --report ../reports/paper_build.json

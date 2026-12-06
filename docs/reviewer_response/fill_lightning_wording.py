@@ -89,8 +89,8 @@ def main() -> int:
         # the swap is not applied yet: the sentence the paper carries is the
         # old text for the swap
         m = re.search(
-            r"The\s+nine-defect\s+code-repair\s+benchmark's\s+agent\s+arm.*?"
-            r"hostile-proposer\s+leg\.",
+            r"The\s+code-repair\s+benchmark's\s+agent\s+arm\s+of\s+record.*?"
+            r"never\s+pooled\.",
             tex_now,
             flags=re.S,
         )
@@ -111,20 +111,31 @@ def main() -> int:
                 return
         approval["sentences"].append(entry)
 
-    # 3) the laguna arm beside it, in the repair-loop section (inserted after
-    #    the miss-mode/acceptance sentence, which the apply writes first)
-    be = [s for s in approval["sentences"] if s["key"] == "be_coverage_and_acceptance"][
-        0
-    ]
+    # 3) the laguna arm beside it, in the repair-loop section: the paper is
+    #    single-arm, so the sentence REPLACES the longer disclosure the paper
+    #    carries (found in the tex as the old text, never hand-typed)
+    m = re.search(
+        r"The\s+earlier\s+arm\s+on\s+\\texttt\{poolside/laguna-xs-2\.1\}.*?"
+        r"same\s+envelope\.",
+        tex_now,
+        flags=re.S,
+    )
+    if not m:
+        print(
+            "[refuse] the laguna-beside sentence the paper carries was not found",
+            file=sys.stderr,
+        )
+        return 2
     register(
         {
             "key": "lightning_laguna_beside",
             "kind": "rendered",
-            "old": None,
+            "old": " ".join(m.group(0).split()),
             "approved": lightning["laguna_beside_sentence"],
-            "anchor_before": " ".join(be["approved"].split()),
+            "anchor_before": None,
         }
     )
+
 
     # 4) exactly one outcome sentence in the repair-loop section
     outcome = (
@@ -155,13 +166,44 @@ def main() -> int:
             }
         )
 
+    # 5b) the conclusion's closing code-repair sentence carries the arm's counts
+    #     spelled as words; the refresh checks it as a derived literal, so the
+    #     stale text must be replaced through the same approval mechanism
+    import refresh_paper_numbers as refresh
+
+    frag = [
+        l
+        for l in refresh.code_repair_literals()[0]
+        if "sub-bar level" in l
+    ]
+    if frag:
+        derived_fragment = frag[0]
+        m = re.search(
+            r"loop\s+is\s+measured\s+at\s+its\s+sub-bar\s+level\s+\(.*?"
+            r"reported\s+per\s+cell\s+in",
+            tex_now,
+            flags=re.S,
+        )
+        if m:
+            register(
+                {
+                    "key": "conclusion_counts_fragment",
+                    "kind": "rendered",
+                    "old": " ".join(m.group(0).split()),
+                    "approved": " ".join(derived_fragment.split()),
+                    "anchor_before": None,
+                }
+            )
+        elif norm(derived_fragment) not in norm(tex_now):
+            print("[refuse] the conclusion's counts sentence was not found",
+                  file=sys.stderr)
+            return 2
+
     # 6) the miss-mode clause is rendered from this run's per-cell records, so
     #    its approved text is rewritten from the rendering the refresh checks.
     #    The file is written FIRST so the refresh (which re-reads it) sees the
     #    filled clauses, then a second pass carries the rendered miss-mode text.
     APPROVAL.write_text(json.dumps(approval, indent=2) + "\n")
-
-    import refresh_paper_numbers as refresh
 
     rendered_misses = refresh.render_miss_mode_sentence(headline)
     for s in approval["sentences"]:

@@ -195,7 +195,7 @@ across all three regime legs. Identification at the grid level is
 voltage, line and transformer violations and zero re-dispatches, so detection is configuration-oracle only.
 Localisation is oracle-side only, by construction of the injection. Repair is
 \emph{measured and sub-bar}: the code-repair benchmark --- an instrumented loop whose executor runs the patched controller against the real test suite ---
-repairs 6 of 9 seeded controller defects with \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 39 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement. The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic. The earlier arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope. The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved. No grid-level violations were observed in these runs; service
+repairs 6 of 9 seeded controller defects with \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 39 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement. The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic. The pre-registered laguna comparator (\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria. The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved. No grid-level violations were observed in these runs; service
 impacts (EV undelivered energy, load completion, battery availability) require
 separate evaluation and are reported as planned work. We claim no detection and
 no recovery for any failure type.
@@ -1137,7 +1137,7 @@ NIM (\texttt{https://integrate.api.nvidia.com/v1}), temperature 0,
 hostile-proposer leg uses \texttt{poolside/laguna-xs-2.1} on the same endpoint,
 with the digest, prompt
 hashes, temperature and seed in each manifest sufficient to re-run the same
-proposer. The code-repair benchmark's agent arm of record is \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled. \texttt{failed\_runs.json} is empty
+proposer. The code-repair benchmark's agent arm of record is \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run. \texttt{failed\_runs.json} is empty
 wherever a matrix completed.
 
 \textbf{Determinism evidence.} (1) \emph{Same-seed bit-identity}: every run of a
@@ -1356,8 +1356,7 @@ measured cost that the accepted dispatch remains the LLM's repaired proposal
 in the recovery epoch and the rule-based dispatch in the detection epoch; the
 clamp the simulation adapter applies is shared by both arms, so these are
 proposal-layer results, not physical-safety results. The five-agent code-repair
-loop is measured at its sub-bar level (five of nine seeded defects repaired
-against the pre-registered seven of nine, reported per cell in
+loop is measured at its sub-bar level (six of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in
 Section~\ref{sec:repairloop}); the result supports repair capability on the
 specified defect set, not autonomous strategy improvement. Thermal comfort is
 unmeasurable on this dataset and no comfort claim is made. All artifacts are

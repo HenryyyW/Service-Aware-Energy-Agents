@@ -1,6 +1,6 @@
 {
  "bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
- "revision": "HEAD",
+ "revision": "WORKTREE",
  "quantities": [
   {
    "key": "table3.A.multi_agent",
@@ -2257,16 +2257,16 @@
    "ok": true,
    "literals_found": {
     "Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84]": [
-     1432
+     1431
     ],
     "Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & ---": [
-     1433
+     1432
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1432,
-    1433
+    1431,
+    1432
    ],
    "source": "m2b cell kpis.json actual_total_bill, median [min, max]; reference = 15 m2a multi_agent cells at seeds 42/123/456",
    "detail": ""
@@ -2285,12 +2285,12 @@
    "ok": true,
    "literals_found": {
     "Unsafe acceptance, unverified (per run) & 240--312 (10--13 per step) & 240--312 (10--13 per step) & ---": [
-     1427
+     1426
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1427
+    1426
    ],
    "source": "m2b manifests, llm_unrepaired_violations over both epochs",
    "detail": ""
@@ -2305,12 +2305,12 @@
    "ok": true,
    "literals_found": {
     "Unsafe acceptance, verified (per run) & 0 & 0 & ---": [
-     1428
+     1427
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1428
+    1427
    ],
    "source": "m2b manifests, llm_unrepaired_violations, verified arm",
    "detail": ""
@@ -2327,10 +2327,10 @@
    "literals_found": {
     "(overlap 0.00 USD)": [
      969,
-     1417
+     1416
     ],
     "overlap by 52.38 USD": [
-     1418
+     1417
     ],
     "overlap by 92.73 USD": [
      964
@@ -2340,8 +2340,8 @@
    "tex_lines": [
     964,
     969,
-    1417,
-    1418
+    1416,
+    1417
    ],
    "source": "m2b median intervals, pairwise overlap widths",
    "detail": ""
@@ -2365,16 +2365,16 @@
    "ok": true,
    "literals_found": {
     "median 183.03 [117.96, 219.84] USD over the 15 cells": [
-     1410
+     1409
     ],
     "189.61/133.75/186.24/189.61/189.61 USD": [
-     1413
+     1412
     ]
    },
    "literals_missing": [],
    "tex_lines": [
-    1410,
-    1413
+    1409,
+    1412
    ],
    "source": "m2a multi_agent reference cells, seeds 42/123/456",
    "detail": ""
@@ -4474,13 +4474,16 @@
     "nine seeded controller defects repairs 6 of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled).": [
      282
     ],
+    "loop is measured at its sub-bar level (six of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in": [
+     1359
+    ],
     "The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.": [
      198
     ],
-    "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled.": [
+    "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run.": [
      1140
     ],
-    "The earlier arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope.": [
+    "The pre-registered laguna comparator (\\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria.": [
      198
     ],
     "The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved.": [
@@ -4492,7 +4495,8 @@
     131,
     198,
     282,
-    1140
+    1140,
+    1359
    ],
    "source": "/home/user/OpenBot/Shared/clver-codefix/docs/reviewer_response/code_repair_results.json",
    "detail": "derived from the code-repair headline by code_repair_literals(); the paper's A2 number is regenerated by this check, never hand-edited"

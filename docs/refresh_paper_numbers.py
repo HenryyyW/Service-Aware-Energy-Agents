@@ -2325,6 +2325,13 @@ def code_repair_literals() -> Tuple[List[str], dict]:
         f"the agent arm against a pre-registered bar of {CODE_REPAIR_BAR} of "
         f"{total} (deterministic comparator {comparator} of {total}; loop and "
         f"driver verdicts agreeing {agreement_text}, both arms unpooled).",
+        # conclusion, the closing code-repair sentence: the paper spells the
+        # counts as words here, and the refresh must check this clause too -
+        # the 5-of-9 run's text survived the first swap because the gate did not
+        # cover it
+        f"loop is measured at its sub-bar level ({_words(kept)} of "
+        f"{_words(total)} seeded defects repaired against the pre-registered "
+        f"{_words(CODE_REPAIR_BAR)} of {_words(total)}, reported per cell in",
     ]
     # the Project Partner's approved sentences travel with the numbers: the gate
     # fails unless the paper carries them verbatim too
