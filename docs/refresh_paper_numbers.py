@@ -2010,8 +2010,6 @@ def build_quantities(b: Bundle) -> List[Q]:
                 [f"recorded \\texttt{{repair\\_success\\_rate}} "
                  f"$={summ['recovery_verified']['repair_success']}$ in all "
                  f"{len(rec_v)} cells",
-                 f"recorded \\texttt{{repair\\_success\\_rate}} = "
-                 f"{summ['recovery_verified']['repair_success']} in all {len(rec_v)} cells",
                  f"Repair success rate (verified) & "
                  f"{summ['detection_verified']['repair_success']} recorded "
                  f"({steps}/{steps} steps end in deterministic replacement; re-prompts "
@@ -2097,19 +2095,6 @@ def build_quantities(b: Bundle) -> List[Q]:
                 line_re=r"^\\textbf\{Headline result\.\}",
                 window=30,
                 source="m2b cell kpis (actual_total_bill) and manifests")
-            add("m2b.prose_appendix_costs", "REGEN",
-                {"det_v": dv_iv, "det_u": du_iv, "rec_v": rv_iv, "rec_u": ru_iv,
-                 "reference": ref_iv, "overlap_det": f(o1), "overlap_rec": f(o3)},
-                [f"detection-epoch verified median {dv_iv.split(' ')[0]} USD "
-                 f"{dv_iv.split(' ', 1)[1]} vs",
-                 f"unverified {du_iv} ---",
-                 f"(overlap {f(o1)} USD)",
-                 f"the recovery epoch's verified arm {rv_iv} overlaps the "
-                 f"unverified {ru_iv} by {f(o3)} USD",
-                 f"overlap the reference interval {ref_iv} only partially"],
-                line_re=r"^\\textbf\{The cost of recovery\.\}",
-                window=16,
-                source="m2b cell kpis (actual_total_bill), pairwise interval overlap")
             add("m2b.prose_conclusion", "REGEN",
                 {"verified_cells": ver_cells, "per_step": [ps_lo, ps_hi],
                  "steps": steps, "repair_success": rs_rec},
@@ -2191,6 +2176,52 @@ def build_quantities(b: Bundle) -> List[Q]:
                 [],
                 source="m2b cells' manifests: model, endpoint settings, prompt versions, "
                        "time base, CityLearn version, scenarios and seeds")
+
+            # ---- the leg's commit/dirty provenance ----------------------
+            # The leg ran while the paper's text and its tooling were being
+            # committed, so its cells do not all record the same commit.  The
+            # appendix discloses that, and the numbers are derived from the
+            # cells' own manifests (the commit and the dirty flag per cell)
+            # in the leg's attempt order.
+            cell_mans = {}
+            for cdir, man, res in b.screen_cells("m2b", "*"):
+                cell_mans[man.get("run_id") or cdir.name] = man
+            commit_order = []
+            for row in b.m2b_attempts():
+                rid = row.get("run_id")
+                if rid and rid not in commit_order:
+                    commit_order.append(rid)
+            commit_list = []
+            dirty_cells = 0
+            counted = 0
+            for rid in commit_order:
+                man = cell_mans.get(rid)
+                if not man:
+                    continue
+                counted += 1
+                commit = man.get("git_commit")
+                if commit and commit not in commit_list:
+                    commit_list.append(commit)
+                if man.get("git_dirty"):
+                    dirty_cells += 1
+            if not commit_list:
+                add("m2b.commit_provenance", "SKIP",
+                    {"note": "the M2b cells record no git_commit"},
+                    [], None,
+                    source="m2b cells' manifests: git_commit, git_dirty")
+            else:
+                add("m2b.commit_provenance", "REGEN",
+                    {"cells": counted, "commits": len(commit_list),
+                     "dirty_cells": dirty_cells,
+                     "first_commit": commit_list[0][:8],
+                     "last_commit": commit_list[-1][:8],
+                     "commits_full": commit_list},
+                    [f"the leg's cells record {len(commit_list)} commit(s), "
+                     f"{dirty_cells} of them with \\texttt{{git\\_dirty=true}}"],
+                    line_re=r"^\\textbf\{Provenance and degradation\.\}",
+                    window=34,
+                    source="m2b cells' manifests (git_commit, git_dirty) in the leg's "
+                           "attempt order")
         # ---- EV service in the screen ---------------------------------------
         # The screen window (24 steps at the repaired 60-minute effective step)
         # DOES contain EV departures, so EV completion is a live quantity in

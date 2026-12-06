@@ -1404,27 +1404,18 @@ Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [31
 \end{table}
 
 \textbf{What the study shows.} The directional split and its denominators are
-stated in Section~\ref{sec:m2b}. In the
-recovery epoch, where re-prompts are exempt from corruption, the corrective
-re-prompt returned an in-bounds proposal that was applied in every step of
-every cell (recorded \texttt{repair\_success\_rate} = 1.000 in all 15 cells), so
-the loop demonstrably repairs rather than only rejects. The detection epoch
---- whose re-prompts were themselves corrupted by design --- repairs no
-proposal by construction (re-prompt also corrupted, repair budget exhausted)
-and ends every step on the deterministic replacement dispatch (24/24 steps
-per cell, 360/360 over the epoch); we report that epoch as
-detection-plus-replacement, not recovery.
+stated in Section~\ref{sec:m2b}. The recovery epoch repairs rather than only
+rejects; the detection epoch --- whose re-prompts were themselves corrupted by
+design --- repairs nothing by construction and ends every step on the
+deterministic replacement dispatch (24/24 steps per cell, 360/360 over the
+epoch), so we report that epoch as detection-plus-replacement, not recovery.
 
 \textbf{The cost of recovery.} The verified arm's KPIs track the unverified
 arm rather than the deterministic reference, and the cost intervals say it
-honestly: detection-epoch verified median 165.15 USD [120.28, 172.66] vs
-unverified 417.28 [331.33, 418.71] --- disjoint intervals (overlap 0.00 USD),
-because the detection epoch's verified arm runs on the cheap deterministic
-replacement --- while the recovery epoch's verified arm 417.85 [325.93,
-421.17] overlaps the unverified 417.33 [317.21, 418.66] by 92.73 USD and both
-overlap the reference interval 183.03 [117.96, 219.84] only partially. Per-step
-verification restores in-bounds dispatch, but the accepted dispatch remains
-the LLM's repaired proposal, so the safety gain is not a KPI gain. We report
+honestly (the medians and the overlap widths are in Table~\ref{tab:m2b}): the
+detection epoch's verified arm runs on the cheap deterministic replacement,
+while the recovery epoch's verified arm overlaps the unverified arm and both
+overlap the reference only partially. We report
 this as the cost of recovery, not as a verifier-value claim, and it is the
 finding a longer-horizon confirmation should test.
 
@@ -1459,6 +1450,12 @@ rows and $24$ only in the 15 detection-epoch verified rows carrying
 the contamination narrative, not to a per-cell result of this study: the final
 M2b run quarantined 1 attempt(s) (backend errors; no rate-limit refusals or
 parse failures), each re-run and published clean (Section~\ref{sec:limitations}).
+The M2b leg ran while this paper's text and its tooling were being committed,
+so the leg's cells record 9 commit(s), 7 of them with \texttt{git\_dirty=true};
+no library code (\texttt{src/}) and no configuration (\texttt{configs/}) changed
+across that range --- the only runtime-path change is the screen runner's
+formatting, which leaves its parsed code unchanged --- and every cell carries
+the prompt hashes, prompt version, model and endpoint that reproduce it.
 
 \appendix
 \section{Per-Cell Degradation Detail (M2b)}

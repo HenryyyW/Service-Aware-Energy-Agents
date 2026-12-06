@@ -343,3 +343,44 @@ states the M2b leg's own accounting.
 
 Page-neutral: the build is still **26 pages**, 0 undefined references, 5
 overfull hboxes of a budget of 5.
+
+## The M2b commit provenance, and three pure-redundancy cuts that paid for it
+(2026-12-06)
+
+The M2b leg ran while this paper's text and its tooling were being committed,
+so its cells do not all record the same commit. The appendix now says so, and
+the sentence's numbers are derived (`m2b.commit_provenance`: the distinct
+commits and the dirty-cell count, read from the cells' own manifests in the
+leg's attempt order).
+
+The sentence also claims that the commits touch no runtime path. That claim
+is checked, not asserted: `docs/reviewer_response/check_m2b_commit_range.py`
+reads the commit range from the bundle's manifests and asks git. **The first
+version of the sentence was false and the checker caught it**: the range does
+touch `experiments/run_screen_leg.py` (the lint commit `6e0a939` reformatted
+it). The checker now compares the file's *parsed* code across the range: the
+AST is identical, so the change is formatting only. The paper says exactly
+that --- "no library code (`src/`) and no configuration (`configs/`) changed
+across that range --- the only runtime-path change is the screen runner's
+formatting, which leaves its parsed code unchanged".
+
+Paying for the new prose took three pure-redundancy cuts, all in the
+appendix's M2b paragraphs, and all of them restatements of text that survives
+elsewhere:
+
+| Cut | Section | What survives it | Saving |
+|---|---|---|---|
+| `m2b-appendix-repair-duplicate` | the appendix's "What the study shows" | the main text's `sec:m2b` states the recovery epoch's repair verbatim ("the corrective re-prompt returns an in-bounds proposal in every step of every cell ... so the loop demonstrably repairs rather than only rejects"); the appendix keeps the detection epoch's 360/360 replacement count and the "detection-plus-replacement, not recovery" label | ~210 characters |
+| `m2b-appendix-detection-duplicate` | the same paragraph | the main text explains the detection epoch ("no proposal is repaired by construction ... every step ends on the deterministic replacement"); the appendix keeps the epoch total and the label | ~45 characters |
+| `m2b-appendix-cost-duplicate` | the appendix's "The cost of recovery" | the four cost medians and the two overlap widths are in the main text's `sec:m2b` headline and in `tab:m2b`'s own rows and caption; the appendix keeps the interpretation (the verified arm tracks the unverified arm, the detection epoch runs on the cheap deterministic replacement, the cost of recovery is the finding a longer-horizon confirmation should test) and points at the table | ~230 characters |
+
+Consequence for the gate: the refresh no longer checks the appendix's cost
+numbers (the quantity `m2b.prose_appendix_costs` is gone) and no longer
+checks the appendix's repair-success literal (`m2b.repair` keeps the main
+text's and the table row's forms). Every number those two paragraphs used to
+carry is still checked where it now lives.
+
+Build after the cuts and the new disclosure: **26 pages** (window [20, 26]),
+0 undefined references, **5 overfull hboxes wider than 20 pt of a budget of
+5**. Refresh: **127 quantities, 125 reproduced, 0 mismatched, 2 external**;
+the round trip restores 49 corrupted numbers byte-identically.
