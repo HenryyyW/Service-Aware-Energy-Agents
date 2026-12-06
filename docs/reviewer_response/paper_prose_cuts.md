@@ -313,3 +313,33 @@ One tex change came out of it: the appendix's per-cell table wrote the
 detection epoch's repair rate as `0.5` while the shipped CSV writes `0.5000`;
 the tex now matches the CSV. No page, reference or overfull-box change
 (26 pages, 0 undefined references, 5 overfull hboxes).
+
+## The M2b quarantine disclosure (2026-12-06)
+
+The M2b leg of record quarantines an attempt and re-runs it, so the
+appendix's sentence "the final M2b run experienced none" became false. It is
+replaced by a disclosure whose numbers are derived, not typed:
+
+> the final M2b run quarantined 1 attempt(s) (backend errors; no rate-limit
+> refusals or parse failures), each re-run and published clean
+> (Section~\ref{sec:limitations}).
+
+The new quantity `m2b.quarantine` reads the leg's attempt manifest
+(`m2b/screen_manifest.jsonl` in the bundle; the live leg's
+`m2b_serial_manifest.jsonl` under the leg-root overlay) and derives the
+attempt count, the quarantined count, the cells that needed more than one
+attempt, the cells that never produced a clean attempt and the causes. The
+cause phrase names what happened *and* what did not (a rate-limit refusal or
+a parse failure would change the sentence, and the check would then fail
+rather than let a stale cause survive).
+
+The rewrite also removed one duplicated clause: the same paragraph repeated
+the M2a screen's 429 story ("the NIM free tier's 429s contaminated an earlier
+screen generation and those cells were quarantined and re-run"), which the
+limitations section already states in full (the 208-attempt accounting, the
+22 rate-limit and 6 parse-failure causes, the transport) and which the
+abstract repeats as well. The paragraph keeps its framing sentence and now
+states the M2b leg's own accounting.
+
+Page-neutral: the build is still **26 pages**, 0 undefined references, 5
+overfull hboxes of a budget of 5.

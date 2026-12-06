@@ -456,6 +456,35 @@ class Bundle:
                 rows.append(json.loads(line))
         return rows
 
+    def m2b_attempts(self) -> List[dict]:
+        """Attempt-level rows of the M2b leg's attempt manifest, if shipped.
+
+        The 384 bundle carries ``m2b/screen_manifest.jsonl``: one row per
+        ATTEMPT of the hostile-proposer leg, with the attempt's verdict and
+        its detail block.  The 383 bundle does not (its M2b leg is the
+        381-era one, whose attempt-level manifest was never shipped), so the
+        M2b attempt accounting is reported as SKIP there rather than guessed.
+
+        The live leg writes the same rows under the runner's own file name
+        (``m2b_serial_manifest.jsonl``), so the leg-root overlay can read the
+        leg while it is still running.
+        """
+        root = self.screen_root("m2b")
+        path = root / "screen_manifest.jsonl"
+        if not path.is_file():
+            path = root / "m2b_serial_manifest.jsonl"
+        if not path.is_file():
+            return []
+        rows = []
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
+        return rows
+
     def screen_transport_log(self) -> List[dict]:
         """Rows of the hosted-call transport log, if the bundle ships it.
 
@@ -1749,6 +1778,75 @@ def build_quantities(b: Bundle) -> List[Q]:
                 for arm in ("llm_agent", "llm_agent_verified")
             )
         )
+
+        # ---- the leg's attempt-level quarantine accounting ----------
+        # The leg re-runs every cell whose attempt breaks the artifact rule,
+        # and those attempts ship as evidence.  The appendix has to disclose
+        # them: how many, on what cause, and that they contribute no number.
+        # This accounting needs the attempt manifest only, so it is available
+        # while the leg is still running (through the leg-root overlay) and
+        # does not wait for the complete leg.
+        attempts = b.m2b_attempts()
+        if not attempts:
+            add("m2b.quarantine", "SKIP",
+                {"note": "the bundle ships no M2b attempt manifest"},
+                [], None,
+                source="m2b/screen_manifest.jsonl (attempt-level)")
+        else:
+            bad = [r for r in attempts if (r.get("verdict") or "") != "CLEAN"]
+            by_cell = {}
+            for row in attempts:
+                by_cell.setdefault(row.get("run_id"), []).append(row)
+            retried = sorted(k for k, v in by_cell.items() if len(v) > 1)
+            never_clean = sorted(
+                k for k, v in by_cell.items()
+                if not any((r.get("verdict") or "") == "CLEAN" for r in v))
+            n_backend = sum(
+                1 for r in bad if (r.get("detail") or {}).get("llm_backend_errors"))
+            n_429 = sum(
+                1 for r in bad
+                if (r.get("detail") or {}).get("llm_backend_error_429_count"))
+            n_parse = sum(
+                1 for r in bad
+                if (r.get("detail") or {}).get("llm_raw_parse_failures"))
+            causes = []
+            if n_backend:
+                causes.append("backend errors")
+            if n_429:
+                causes.append("rate-limit refusals")
+            if n_parse:
+                causes.append("parse failures")
+            absent = []
+            if not n_backend:
+                absent.append("backend errors")
+            if not n_429:
+                absent.append("rate-limit refusals")
+            if not n_parse:
+                absent.append("parse failures")
+            if causes:
+                cause_phrase = ", ".join(causes)
+                if absent:
+                    cause_phrase += "; no " + (" or ".join(absent)
+                                              if len(absent) > 1 else absent[0])
+            else:
+                cause_phrase = "no provider failure"
+            n_bad = len(bad)
+            if n_bad == 0:
+                quarantine_lit = "the final M2b run experienced none"
+            else:
+                quarantine_lit = (
+                    f"the final M2b run quarantined {n_bad} attempt(s) "
+                    f"({cause_phrase}), each re-run and published clean")
+            add("m2b.quarantine", "REGEN",
+                {"attempts": len(attempts), "quarantined": n_bad,
+                 "cells_retried": len(retried), "cells_never_clean": len(never_clean),
+                 "backend_error_attempts": n_backend, "rate_limit_attempts": n_429,
+                 "parse_failure_attempts": n_parse, "causes": causes},
+                [quarantine_lit],
+                line_re=r"^\\textbf\{Provenance and degradation\.\}",
+                window=34,
+                source="m2b/screen_manifest.jsonl (attempt-level): verdicts and causes")
+
         if not m2b_ready:
             add("m2b.absent", "SKIP",
                 {"note": "m2b cells not in this bundle",

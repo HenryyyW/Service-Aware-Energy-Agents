@@ -184,7 +184,6 @@ refresh output; none of them is typed.
 
 Everything below is in the tex now and needs no further decision; the M2b
 numbers still move on their own when the leg lands.
-
 * **the bundle paths** (`paper_artifacts_383/...` -> `paper_artifacts_384/...`,
   six occurrences: the three matrix paths, the Scenario-D caption, the re-run
   leg pointer and `m2b/reference_basis/`) and the appendix caption's provenance
@@ -238,10 +237,16 @@ Two consequences, both applied or planned:
 ## 3. What the refresh moves by itself (no wording entry needed)
 
 `m2b.cost_rows`, `m2b.unsafe_acceptance`, `m2b.verified_zero`, `m2b.overlaps`,
-`m2b.reference_cells`, `m2b.case_study`, `m2b.model_identity`, and the `m2a.*`
-family if the M2a leg is ever re-run. The single command that checks and then
-applies them is in `docs/reviewer_response/lightning_leg_replacement_plan.md`
-("Refresh wiring" below).
+`m2b.reference_cells`, `m2b.case_study`, `m2b.model_identity`,
+`m2b.quarantine`, the eight `m2b.prose_*` groups (every prose repetition of
+the leg's numbers: abstract, contribution (3), `sec:m2b`'s headline, the
+conclusion, the appendix's cost and provenance paragraphs, the appendix's
+per-cell table), and the `m2a.*` family if the M2a leg is ever re-run.
+
+The single command that checks and then applies them is in
+`docs/reviewer_response/lightning_leg_replacement_plan.md` ("Refresh wiring"
+below); the applier itself is `docs/reviewer_response/apply_m2b_numbers.py`
+and its proof is `docs/reviewer_response/check_m2b_numbers_roundtrip.py`.
 
 ## 4. Open items for the Partner
 
@@ -254,6 +259,15 @@ applies them is in `docs/reviewer_response/lightning_leg_replacement_plan.md`
    as the ONLY laguna mention in the paper~~ **decided**: yes, per PR #111
    (applied; the paper carries exactly one laguna literal).
 
+**The M2b leg's quarantine disclosure is now applied** (2026-12-06): the
+appendix's provenance paragraph states the leg's own attempt accounting as a
+numbered sentence, derived from the leg's attempt manifest (`m2b.quarantine`),
+and the clause it replaced (the M2a screen's 429 story, already told in full
+in the limitations section and in the abstract) was dropped as a pure
+duplication. If the final leg's attempt mix differs from the live leg's, the
+cause phrase changes and the sentence has to be re-decided — the check fails
+rather than letting a stale cause survive.
+
 **Still open when the M2b leg lands** (the numbers decide the wording, not the
 other way round): whether the M2b leg's quarantine evidence is described in the
 appendix caption as a numbered sentence (as it is for the M2a screen) or only
@@ -263,6 +277,14 @@ evidence and contributes no number. The count is not fixed at one — it is
 read from the leg's own attempt manifest (`m2b/screen_manifest.jsonl`) at the
 end, because every quarantined attempt is re-run and the cells that needed a
 second attempt are recorded.
+
+**Resolved on that default** (2026-12-06): the numbered sentence is in the
+appendix's provenance paragraph and is derived (`m2b.quarantine`), and the
+bundle's `m2b_contaminated/` directory carries the evidence; the artifacts
+paragraph already points at it. What is left is only the sentence's cause
+phrase, which the leg's own attempt manifest decides (it names the causes
+that occurred and the ones that did not), and the per-cell appendix caption's
+commit reference (the leg's commit range, written when the last cell lands).
 
 The appendix's per-cell list, reference-cell list and Table-7 audit trail are
 **no longer hand-built**: `docs/reviewer_response/regen_m2b_leg_of_record.py`

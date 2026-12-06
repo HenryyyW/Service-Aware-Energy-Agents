@@ -1456,10 +1456,9 @@ rows and $24$ only in the 15 detection-epoch verified rows carrying
 \texttt{llm\_unrepaired\_violations} $=0$) --- exactly the fail-safe arm; and
 \texttt{hostile\_mode} is \texttt{out\_of\_bounds} in all 60 rows, so the
 \texttt{malformed} carve-out never applies. Endpoint-side intermittency belongs to
-the contamination narrative, not to a per-cell result of this study: the NIM
-free tier's 429s contaminated an earlier screen generation and those cells
-were quarantined and re-run (Section~\ref{sec:limitations}); the final M2b
-run experienced none.
+the contamination narrative, not to a per-cell result of this study: the final
+M2b run quarantined 1 attempt(s) (backend errors; no rate-limit refusals or
+parse failures), each re-run and published clean (Section~\ref{sec:limitations}).
 
 \appendix
 \section{Per-Cell Degradation Detail (M2b)}
