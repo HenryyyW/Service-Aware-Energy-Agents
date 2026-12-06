@@ -101,7 +101,9 @@ one cell in flight, retry policy for contaminated cells unchanged. Zero-call
 resolution evidence: the guard line plus `plan=m2b cells=60 (llm=60)
 cool-down=60.0s max-retries=1`, preflight OK against the reviewed head.
 
-## Leg 1 (P1 authoring) — RUN COMPLETE, CONTAMINATED, NOT USABLE
+## Leg 1 (P1 authoring) — RE-RUN CLEAN on lightning (2026-12-06, 14:02–14:31)
+
+### The first attempt (contaminated, kept as evidence)
 
 Ran to completion on 2026-12-06 (detached, `--items 16 --iterations 3`, model
 `nvidia/nemotron-3.5-lightning-30b-a3b`, budget 32768, timeout 300 s, the guard
@@ -121,7 +123,55 @@ recorded 14-of-16 batch was measured under CityLearn 3.0.2, where the strict
 metadata block is skipped. The scorer's own report
 (`/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/p1/p1_score_report_lightning.json`)
 is the record; C5 reads UNCHECKED for the complete items because there is no
-live-API runtime record. **Nothing from this leg goes into the paper.**
+live-API runtime record. **Nothing from that attempt goes into the paper.**
+
+### The re-run (the leg of record)
+
+The 07:36 launch (`lightning_v2`) died silently after its first item: no
+traceback in the log and the Python buffer never flushed, which is the
+signature of a signal kill, not an exception (the probe catches every item's
+exception and records it). Its partial output is kept beside the re-run
+(`probe_lightning_v2/`, one item). The re-run was launched through
+`run_p1_probe_wrapped.sh`, which runs the probe unbuffered and writes the exit
+status (`p1_<label>.status`), so a death is legible instead of inferred.
+
+**Measured on `lightning_v3` (exit code 0, all 16 items, 14:02:55–14:31:44 UTC,
+29 minutes):**
+
+| Number | Measured |
+|---|---|
+| pipeline item success | **11 of 16** (the contaminated attempt: 2 of 16) |
+| scorer: item-level successes | **12 of 16** |
+| scorer: domains covered | **7 of 8** (`ev` is the uncovered one: c04 fails) |
+| scorer: rejection items behaving correctly | **2 of 4** (r01, r04 pass; r02, r03 fail) |
+| scorer: acceptance bar | **FAIL** (rule: ≥14/16 items AND all 8 domains AND 4/4 rejections) |
+| configs produced | 16 of 16 (no missing config) |
+| C5 round-trip | PASS on every item that reached the round-trip check |
+
+The four failing items are model behaviours, not harness faults, and each is
+recorded in the item's own file:
+
+| Item | Failing criterion | Measured behaviour |
+|---|---|---|
+| c04_ev_commuter | C1 | the planner invented a battery on one building that the NL did not describe |
+| c09_multi_domain_full | C1/C2/C3 | `tariff: planned 1, expected 2`; `buildings[1].tariff.type` missing; `energy_sharing.market_type` null (the multi-domain item fails in the recorded batch too) |
+| r02_no_buildings | C1/C3/C4 | the planner planned one building for an NL that gave none, instead of rejecting it |
+| r03_out_of_range_soc | C4 | the planner clipped the state of charge instead of naming the offending field |
+
+**The bar is not met on lightning and is reported as measured.** The recorded
+batch met it with an adjacent re-run of r03, and that re-run counted only
+because a transient endpoint failure had pushed r03 onto a fallback path; no
+item in this batch had an endpoint failure, so the protocol's escape clause does
+not apply. The paper states the measured numbers and says the pre-registered
+authoring bar is not met.
+
+The QA control (the same corpus, same code, same 32768-token budget, same
+300 s timeout, `poolside/laguna-xs-2.1`) is a QA artifact for the harness check
+only; it is **not cited** in the paper, which names one model.
+
+Evidence: `lightning_legs/p1/probe_lightning_v3/` (16 items + summary),
+`p1_lightning_v3.log`, `p1_lightning_v3.status`,
+`p1_score_report_lightning_v3.json`, `c5_runtime_lightning_v3.json`.
 
 ## Leg 2 (recovery-pilot case study) — RUN COMPLETE, CONTAMINATED BY A BUDGET DEFECT
 
