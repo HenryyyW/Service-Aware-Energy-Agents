@@ -93,21 +93,29 @@ per-cell modes do not decompose into the recorded taxonomy, so a future run can
 never silently render fewer modes than misses. The template, the counts and the
 loud failure are the Project Partner's 2026-12-05 requirement.
 
-## What the branch carries: v6f (verified against the tex, 2026-12-05)
+## What the branch carries: v8 (verified against the tex, 2026-12-06)
 
-The branch (`chore/code-repair-lightning-run`, head c113e60, PR #112) carries the
-lightning-swapped text with the 27-page window and a cut set the Project Partner
-built from the candidates and then corrected twice. Verified against the tex on
-the branch (each item re-checked by string match, not from the cut list):
+The branch (`chore/code-repair-lightning-run`, head `67b6ce9`, PR #112) carries
+**v8**: the single-arm lightning text with the two laguna disclosures
+compressed, the conclusion's stale count fixed, the four whole-paper redundancy
+cuts applied, and the window at 26. It is the 26-page set. Verified against the
+tex on the branch (each item re-checked by string match, not from the cut list):
 
-**Applied (12 prose edits):** the three first-round compression cuts
-(`repair_loop_agent_list` - the five agents are enumerated with their roles in
-the conclusion's loop description; `detection_restatement` - "detection is
-configuration-oracle only" already says no controller observes the failures;
-`commissioned` - a descriptor) and nine of the eleven candidate cuts
+**Applied (13 cuts + 2 compressions + 1 count fix):** the three first-round
+compression cuts (`repair_loop_agent_list` - the five agents are enumerated with
+their roles in the conclusion's loop description; `detection_restatement` -
+"detection is configuration-oracle only" already says no controller observes the
+failures; `commissioned` - a descriptor); nine of the eleven candidate cuts
 (`framing-summary-chain`, `meta-hedge-case-study`, `repair-scope-duplicate`,
 `provenance-pointer-duplicate`, `transport-reason-tail`, `framing-answer`,
-`hedge-reported-cost`, `hedge-reported-as-such`).
+`hedge-reported-cost`, `hedge-reported-as-such`); the four whole-paper
+redundancy cuts of the 26-page set (`m2a-settings-duplicate`,
+`m2a-screen-composition-duplicate`, `m2b-definitions-pointer`,
+`m2b-clamp-restatement`, all restated verbatim in Section `sec:m2a`, the
+limitations' contamination item, the M2b table's own caption, and contribution
+(3)/the conclusion respectively); the two laguna compressions of
+1) below (51 and 107 characters); and the conclusion count fix ("five of nine"
+-> "six of nine", a number correction, not a cut).
 
 **NOT applied by choice (1):** `endpoint-url-duplicate`. Two reasons: it is the
 cut that created the 24.7 pt overfull box (keeping the URL removes it, and the
@@ -129,26 +137,29 @@ removed the refresh-checked `$0.0$ in every run of this study` literal), and the
 swap's laguna-beside and outcome sentences as "restatements" (both are
 refresh-checked literals).
 
-**Measurements of the applied set (Project Partner's build on c113e60, TinyTeX
-2026.11, four pdflatex passes, then `scripts/check_paper_build.py`):**
-27 pages (window [20, 27]), 0 undefined references, **4 overfull hboxes wider
-than 20 pt of a budget of 5** (165.63, 158.24, 73.14, 50.26 pt), figure
+**Measurements of the applied set (the Project Partner's build on the final
+head, TinyTeX 2026.11, four pdflatex passes, then `scripts/check_paper_build.py`
+--min-pages 20 --max-pages 26 --max-overfull 5 --overfull-pt 20):**
+**26 pages** (window [20, 26]), 0 undefined references, **5 overfull hboxes wider
+than 20 pt of a budget of 5** (165.63, 158.24, 79.71, 73.14, 50.26 pt), figure
 annotations OK, refresh 109 quantities / 107 reproduced / 0 mismatched / both
-external OK, CI green on every check (19 checks, 0 failures, including Paper
-build).
+external quantities OK with **8 code-repair literals** found and 0 missing.
 
-Note on the count: the Partner's summary says "ten claim-free cuts applied"; the
-enumeration above is what the branch tex carries when each cut is re-checked by
-string match - nine of the eleven candidate cuts plus the three first-round
-compression cuts, with one candidate not applied and two restored. The doc
-records the enumeration because it is checkable; the difference is counting
-basis, not a disagreement about the text.
+**One tidy applied on top (the Project Partner, 2026-12-06):** the M2a paragraph
+carried the pointer "Section~\ref{sec:m2a} carries the screen's composition, its
+quarantine rule and the rate-limit transport that ran it (up to 5 attempts per
+cell, 6 cells in flight)" and then, 3 lines later, the sentence "the leg is
+described in Section~\ref{sec:m2a}." - a restatement of the pointer it follows.
+That trailing sentence was removed (about 45 characters; no claim, number or
+cross-reference lost, the pointer it duplicated stays). Before: "... (910 of
+them needed at least one retry); the leg is described in
+Section~\ref{sec:m2a}." After: "... (910 of them needed at least one retry)."
 
 ## Candidate inventory (v5d rejected by the user's decision on 2026-12-06)
 
 | Candidate | Contents | vs main | Pages | Overfull >20pt | Status |
 |---|---|---|---|---|---|
-| **v8** | the branch tex with the two laguna compressions and the fixed conclusion count, minus the four redundancy cuts | −440 chars | **26** | 5 of 5 (165.63, 158.24, 79.71, 73.14, 50.26) | **the 26-page set, built and gated here** |
+| **v8** | what the branch holds: the single-arm swaps and compressions, the fixed conclusion count and the four whole-paper redundancy cuts, window 26 | −440 chars vs main | **26** | 5 of 5 (165.63, 158.24, 79.71, 73.14, 50.26) | **the applied set (head 67b6ce9, CI-green on PR #112)** |
 | v6f | swap + the applied claim-free set + window 27 (superseded) | +881 chars | 27 | 4 of 5 | the 27-page variant, **rejected by the user** |
 | v6_strict | swap + the 11 candidate cuts, before the restorations and the URL decision | +520 chars | 27 | 5 of 5 | superseded |
 | v5d | 26 pages reached by cutting the four borderline phrases | +206 chars | 26 | 4 of 5 | **rejected on 2026-12-06** (the user keeps the four borderline phrases) |
@@ -217,7 +228,9 @@ character saving 1.
 | `m2b-definitions-pointer` | the M2b appendix opening | the table's own caption states "Definitions and denominators, stated once: …", so the navigation sentence added nothing; the appendix's CONTAMINATED-rows note is untouched | 174 |
 | `m2b-clamp-restatement` | the M2b study section | "the simulation adapter clamps every action in both arms, so these are not simulator-level physical-safety results" is carried by contribution (3) and by the conclusion | 101 |
 
-**Total: 1,345 characters** (51 + 107 + 1 + 1,186).
+**Total: 1,345 characters** (51 + 107 + 1 + 1,186), plus the Project Partner's
+duplicated-pointer tidy (about 45 characters) applied on top of the M2a paragraph
+after the cuts landed (recorded under "What the branch carries: v8" above).
 
 **Considered and NOT cut:** the synthetic-traces limitation item (its fuller
 mechanism statement survives in the scenario section, but it is a caveat entry
