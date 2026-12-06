@@ -180,6 +180,61 @@ refresh output; none of them is typed.
 * **artifacts**: the 384 release wording in 2.5 above.
 
 
+## 2.7 Applied while the M2b leg was still running (2026-12-06, commit `19cdf1b`)
+
+Everything below is in the tex now and needs no further decision; the M2b
+numbers still move on their own when the leg lands.
+
+* **the bundle paths** (`paper_artifacts_383/...` -> `paper_artifacts_384/...`,
+  six occurrences: the three matrix paths, the Scenario-D caption, the re-run
+  leg pointer and `m2b/reference_basis/`) and the appendix caption's provenance
+  (`paper_artifacts_381/m2b/` -> `paper_artifacts_384/m2b/`).
+* **the artifacts paragraph**: the bundle's M2b leg is now "the lightning
+  re-run on the repaired basis" with its quarantined attempts under
+  `m2b_contaminated/`; the 381-era leg is "the legacy 381-era M2b leg
+  (`paper-artifacts-381-m2b.zip`; the superseded pre-repair-basis leg the
+  paper's M2b numbers no longer come from)"; the release, asset and companion
+  assets are all 384; and the sentence "The bundle's matrix and M2a legs are
+  byte-identical to the published 383 bundle's, which stays published".
+* **the time-base limitation**: rewritten for the new leg (repaired
+  60-minute effective basis), keeping the legacy leg's disclosure (the 0.25 h
+  integration factor, the 23/24 applied-action divergence, its
+  non-comparability with the repaired basis, and that it stays published as
+  the legacy asset and contributes no number).
+* **the determinism-evidence claim**: scoped from "every run of a leg" to "every
+  run of the three matrix legs", because the M2b leg's cells record the
+  documentation commits made while it ran (see 2.8).
+* **the abstract's model clause**: "a 60-cell hostile-proposer study on a second
+  hosted model" -> "on the same hosted model". The old clause was true of the
+  381-era pair (laguna M2b, lightning M2a) and is false now that both legs are
+  lightning.
+* **the appendix's "What the study shows"**: its opening sentence duplicated
+  the main text's headline (the 10-13/step unsafe acceptance, the 30/30
+  verified cells, the 24/24 detections and the paired split) and now points at
+  `sec:m2b`; every refresh-checked literal it carried survives in the main text
+  and in `tab:m2b`. This is the one pure-redundancy cut of this pass.
+
+## 2.8 The M2b leg's commit/dirty provenance (measured, not assumed)
+
+The leg ran from the working tree while the documentation, the tooling and the
+paper text were being committed, so its cells do **not** all record the same
+commit: the manifests record `dc2355ce`, `bc733346`, `63b8c8a7`, `fcd1f18e`,
+`e1eb62d0`, `fe7ea912` (and later ones for the cells still to run), with
+`git_dirty=true` on the cells that ran while edits were in flight.
+
+Checked with `git diff --stat dc2355ce~1 fe7ea912 -- src experiments configs`:
+**no runtime code changed across that range** — the commits are the paper's
+text, the refresh tool, the bundle/release scripts and the reviewer-response
+docs. The per-cell prompt hashes, prompt versions, model and endpoint settings
+are recorded in every manifest, so the cells are re-runnable from them.
+
+Two consequences, both applied or planned:
+
+1. the determinism-evidence sentence is scoped to the three matrix legs
+   (applied, 2.7);
+2. the M2b appendix states the commit range and the unchanged runtime paths
+   (to be written with the final range, when the leg's last cell lands).
+
 ## 3. What the refresh moves by itself (no wording entry needed)
 
 `m2b.cost_rows`, `m2b.unsafe_acceptance`, `m2b.verified_zero`, `m2b.overlaps`,
@@ -200,8 +255,21 @@ applies them is in `docs/reviewer_response/lightning_leg_replacement_plan.md`
    (applied; the paper carries exactly one laguna literal).
 
 **Still open when the M2b leg lands** (the numbers decide the wording, not the
-other way round): whether the M2b leg's quarantine evidence (one contaminated
-attempt) is described in the appendix caption as a numbered sentence (as it is
-for the M2a screen) or only in the bundle's `m2b_contaminated/` directory.
-The default is the numbered sentence: the paper's own rule is that a
-quarantined attempt is shipped as evidence and contributes no number.
+other way round): whether the M2b leg's quarantine evidence is described in the
+appendix caption as a numbered sentence (as it is for the M2a screen) or only
+in the bundle's `m2b_contaminated/` directory. The default is the numbered
+sentence: the paper's own rule is that a quarantined attempt is shipped as
+evidence and contributes no number. The count is not fixed at one — it is
+read from the leg's own attempt manifest (`m2b/screen_manifest.jsonl`) at the
+end, because every quarantined attempt is re-run and the cells that needed a
+second attempt are recorded.
+
+The appendix's per-cell list, reference-cell list and Table-7 audit trail are
+**no longer hand-built**: `docs/reviewer_response/regen_m2b_leg_of_record.py`
+rebuilds all three (plus the epoch x arm summary) from the bundle of record,
+with the 381-era schema, rounding and reporting rule, and keeps the previous
+files as `*_legacy_<label>.*`. It refuses to write unless the bundle carries a
+complete leg (30 detection + 30 recovery cells) and its 15 reference cells.
+Regression-checked against the 383 bundle: both CSVs reproduce the committed
+381-era files field-for-field and the rebuilt headline table matches the
+381 audit's numbers exactly.

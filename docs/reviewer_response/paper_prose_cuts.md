@@ -238,3 +238,30 @@ and the saving was 37 characters against the layout risk), the abstract's
 restatement of contribution (3)'s numbers (the abstract is the summary of record
 for reviewers), and the conclusion's M2b restatement (the conclusion is the
 paper's summary of record). Both remain available if the budget ever needs more.
+
+## The M2b-swap pass: one pure-redundancy cut (2026-12-06, commit `19cdf1b`)
+
+The M2b swap adds prose (the bundle's lightning leg, its quarantined evidence,
+the legacy leg's status, the rewritten time-base limitation), so the pass
+needed a compensating cut. Only one was taken, and it is a duplication between
+the main text and the appendix:
+
+| Cut | Section | What survives it | Saving |
+|---|---|---|---|
+| `m2b-appendix-headline-duplicate` | the appendix's "What the study shows" | the main text's `sec:m2b` headline states the same directional split verbatim (the 10--13/step unsafe acceptance, the 30/30 verified cells, the 24/24 bound-violation detections, the paired split and the "no significance test is needed or reported" clause); `tab:m2b` keeps the per-cell numbers | ~600 characters, about 5 lines |
+
+The appendix paragraph now opens "The directional split and its denominators
+are stated in Section~\ref{sec:m2b}." and keeps what it alone carries: the
+repair-success literal in its un-spaced form (`recorded
+\texttt{repair\_success\_rate} = 1.000 in all 15 cells`), the 360/360
+detection-epoch replacement count and the "detection-plus-replacement, not
+recovery" label.
+
+Checked against the refresh after the cut: **118 quantities, 116 reproduced, 0
+mismatched, 2 external** — every literal the cut removed still resolves
+elsewhere (`m2b.counts`, `m2b.detections`, `m2b.repair`, `m2b.fallback`).
+
+Build after the cut and the bundle-path edits: **26 pages** (window [20, 26]),
+0 undefined references, **5 overfull hboxes wider than 20 pt of a budget of 5**
+(165.63, 158.24, 79.71, 73.14, 50.26 pt). The overfull budget is still used at
+exactly 5 of 5, so the M2b numbers landing may need a second redundancy cut.
