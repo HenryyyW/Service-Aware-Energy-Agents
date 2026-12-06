@@ -1,0 +1,123 @@
+{
+  "approval": {
+    "by": "Project Partner",
+    "message_id": "745e16fa-0c1f-48cb-9a89-ea5733516751",
+    "date": "2026-12-05",
+    "scope": "compressed revision of the A2 code-repair wording: the number refresh (a) through the derived literals, the comparator qualifier (c), the transformation-coverage and operative-acceptance sentences (b)+(e), and the model-change disclosure (d) at the per-leg model-of-record passage. The compression keeps every substantive element (the 6-of-9 number, the comparator 0 of 9 with atomic coverage 2 of 9, the three miss modes, the operative acceptance definition with the reason the fixed-scenario difference is not scored, the model of record with its 383 provenance and its being a separate leg) and drops only restatement. No figure, table, or other leg's model literal may be touched; no CI page window or overfull budget may be widened.",
+    "not_approved": "starting the full lightning arm, pushing or merging, any re-run of the other laguna legs, widening the CI page window or the overfull budget"
+  },
+  "provenance_of_numbers": {
+    "headline": "docs/reviewer_response/code_repair_results.json (measured_kept, measured_total, backend_calls, backend_errors, loop_driver_agreement, loop_driver_agreement_measured, comparator_kept, per-cell miss modes)",
+    "coverage": "docs/reviewer_response/code_repair_transformation_coverage.json (executable atomic transformation coverage of the deterministic catalogue)",
+    "runner_settings": "experiments/run_code_repair.py at commit 8c00c34 (temperature 0.2, seed 42, max_tokens 4096, NIM endpoint)"
+  },
+  "clauses": [
+    {
+      "key": "a2_abstract",
+      "literal_index": 0,
+      "start_anchor": "a two-arm benchmark of the five-agent repair loop",
+      "end_anchor": ", a component result we report at its measured level",
+      "approved": "repairs 6 of 9 seeded controller defects against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts agreeing 10 of 10)"
+    },
+    {
+      "key": "a2_repair_loop",
+      "literal_index": 1,
+      "start_anchor": "the patched controller against the real test suite ---",
+      "end_anchor": " The three misses are content failures",
+      "approved": "repairs 6 of 9 seeded controller defects with \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 39 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement."
+    },
+    {
+      "key": "a2_conclusion",
+      "literal_index": 2,
+      "start_anchor": "not assumed: a two-arm benchmark against",
+      "end_anchor": "The\nsub-bar result is reported rather than resolved",
+      "approved": "nine seeded controller defects repairs 6 of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled)."
+    }
+  ],
+  "sentences": [
+    {
+      "key": "be_coverage_and_acceptance",
+      "kind": "rendered",
+      "old": "The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+      "approved": "The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+      "render": "the miss-mode counts (three; one/one/one) rendered from the headline's per-cell records, spelled as words",
+      "anchor_before": "and not autonomous strategy improvement."
+    },
+    {
+      "key": "d_model_disclosure",
+      "kind": "static",
+      "old": "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled.",
+      "approved": "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run.",
+      "anchor_before": "with the digest, prompt hashes, temperature and seed in each manifest sufficient to re-run the same proposer.",
+      "render": "no number; model id, endpoint and settings read from experiments/run_code_repair.py at the reviewed commit; no relabelling of the P1 authoring leg, the M2b hostile-proposer leg or the recovery-pilot case study"
+    },
+    {
+      "key": "lightning_laguna_beside",
+      "kind": "rendered",
+      "old": "The earlier arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope.",
+      "approved": "The pre-registered laguna comparator (\\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria.",
+      "anchor_before": null
+    },
+    {
+      "key": "lightning_outcome",
+      "kind": "rendered",
+      "old": null,
+      "approved": "The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved.",
+      "anchor_before": "The pre-registered laguna comparator (\\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria."
+    },
+    {
+      "key": "conclusion_counts_fragment",
+      "kind": "rendered",
+      "old": "loop is measured at its sub-bar level (five of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in",
+      "approved": "loop is measured at its sub-bar level (six of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in",
+      "anchor_before": null
+    }
+  ],
+  "prose_cuts": [
+    {
+      "key": "repair_loop_agent_list",
+      "why": "the five agents are enumerated with their roles in the conclusion's loop description; the repair-loop sentence keeps only that it is an instrumented loop whose executor runs the real test suite",
+      "old": "an instrumented planner/coder/executor/verifier/reporter loop whose executor runs the patched controller against the real test suite",
+      "new": "an instrumented loop whose executor runs the patched controller against the real test suite"
+    },
+    {
+      "key": "detection_restatement",
+      "why": "'detection is configuration-oracle only' already states that no controller observes the failures; the evidence sentence in front of it (zero violations, zero re-dispatches) carries the finding",
+      "old": "so no controller observes the failures and detection is configuration-oracle only.",
+      "new": "so detection is configuration-oracle only."
+    },
+    {
+      "key": "commissioned",
+      "why": "'commissioned' is a descriptor, not a claim; the benchmark's identity is carried by the sentence",
+      "old": "the commissioned code-repair benchmark",
+      "new": "the code-repair benchmark"
+    }
+  ],
+  "lightning": {
+    "status": "INACTIVE - prepared 2026-12-05 for the post-lightning swap. The templates below carry {{KEPT}}/{{CALLS}}/{{ERRORS}}/{{MISSES}} placeholders; refresh_paper_numbers.py --apply-wording refuses while any placeholder remains. Doc: code_repair_lightning_final_wording.md",
+    "clause_templates": {
+      "a2_abstract": "repairs {{KEPT}} of 9 seeded controller defects against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts agreeing 10 of 10)",
+      "a2_repair_loop": "repairs {{KEPT}} of 9 seeded controller defects with \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; {{CALLS}} backend calls, {{ERRORS}} backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement.",
+      "a2_conclusion": "nine seeded controller defects repairs {{KEPT}} of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled)."
+    },
+    "per_leg_sentence_old": "The nine-defect code-repair benchmark's agent arm ran on \\texttt{poolside/laguna-xs-2.1} on the same endpoint at temperature 0.2 with a 4096-token budget (383 bundle: its provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg.",
+    "per_leg_sentence_new": "The code-repair benchmark's agent arm of record is \\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \\texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run.",
+    "laguna_beside_sentence": "The pre-registered laguna comparator (\\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria.",
+    "outcome_sentences": {
+      "bar_met": "The pre-registered bar of 7 of 9 is met.",
+      "bar_not_met": "The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved."
+    },
+    "operative_acceptance_clause": "A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic.",
+    "conclusion_outcome_entry": {
+      "old": "The sub-bar result is reported rather than resolved;",
+      "new": "The pre-registered bar of 7 of 9 is met.",
+      "rule": "applied only when the measured kept count is >= 7; when it is < 7 the existing sentence stays and nothing is written there",
+      "answers_of_record": {
+        "abstract": "lightning's number only; laguna's 6 of 9 beside it in the repair-loop section and the per-leg passage; the conclusion carries lightning's number plus the outcome sentence",
+        "bundle_383": "kept as the record of the laguna code-repair run, not re-labelled; lightning's provenance is its own run manifest (model digest, max_tokens, endpoint, timeout 300 s, prompt hashes)",
+        "below_bar": "the conclusion keeps 'The sub-bar result is reported rather than resolved' exactly as it is"
+      }
+    },
+    "single_arm_note": "2026-12-06 addendum: the paper is single-arm. The lightning arm is the paper's result and its model of record; the laguna arm is ONE compressed pre-registered-comparator disclosure in the main text, never a second co-equal result. PR #111 (main d37865f) pre-registered that the laguna arm is published beside the lightning arm and not discarded, so the disclosure stays; its full per-cell record and every cell-level number live in the artifacts and in docs/reviewer_response/code_repair_results_2026-12-05.md."
+  }
+}

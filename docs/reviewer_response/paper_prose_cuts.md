@@ -1,0 +1,240 @@
+# Claim-free prose cuts for the 26-page budget — REVISED (v2, one cut rejected)
+
+Prepared 2026-12-05 on branch `chore/code-repair-lightning-run` (branch tex
+unchanged). Purpose: the accepted PDF is exactly 26 pages and the CI window is
+`--min-pages 20 --max-pages 26`, so the branch's A2 wording (net +668 characters
+against main) overflows by about a quarter of a page.
+
+**v1 had one defect, found by the Project Partner's local build and reverted: the
+"comfort-paragraph-pointer" cut removed the literal `$0.0$ in every run of this
+study`, which the refresh checks as the `comfort.zero` quantity, and the scope
+phrase `in every run of this study` with it. The refresh therefore reported
+`quantities=109 ok=106 mismatched=1 (comfort.zero)`.** That cut is **REJECTED**
+below and is not in v2.
+
+## v2: 11 cuts, 770 characters
+
+Every remaining cut is a restatement, a hedge or a framing sentence: no claim,
+number, scope statement, caveat, denominator, table, figure, citation or other
+leg's model literal is removed, and where a statement is removed from one place
+it survives verbatim elsewhere (per cut). The original comfort paragraph is
+restored verbatim.
+
+| # | Line | Before | After | Chars | What survives |
+|---|---|---|---|---|---|
+| 1 | L192 | `We measure the chain and state our position on each step.` | (removed) | 58 | the three per-step statements that follow are the position |
+| 2 | L1334 | `, which is the honest reading of the recovery pilot at cell granularity` | (removed) | 71 | the preceding sentence states the safety/KPI reading |
+| 3 | L238-241 | `None of the four contributions is a ``verified code agent'' in the general sense: the repair capability is scoped to one seeded defect set, the verification layer checks dispatched actions at the proposal layer, and the authoring result is a 16-item configuration acceptance.` | (removed) | 275 | each of the three scope statements is stated in its own contribution paragraph (L213-217, L234-236) |
+| 4 | L216-217 | `, and the measured repair capability does not extend to autonomous strategy improvement.` | `.` | 87 | the identical clause survives in the repair-loop A2 sentence (L200: "and not autonomous strategy improvement") |
+| 5 | L301 | ` on NVIDIA NIM (\texttt{https://integrate.api.nvidia.com/v1}; temperature 0,` | ` on NVIDIA NIM (temperature 0,` | 46 | the endpoint URL stays in the per-leg model-of-record passage (L1147) |
+| 6 | L926-927 | ` on NVIDIA NIM), with provenance in Section~\ref{sec:repro}).` | ` on NVIDIA NIM).` | 45 | the section's provenance pointer stays at L307 |
+| 7 | L1325-1326 | `, and the reporter wrote Markdown + JSON.` | `.` | 40 | the Reporter role is defined in the loop enumerate (L285) |
+| 8 | L1293 | ` and is kept here as the reason the transport exists.` | `.` | 52 | the preceding clause still states the episode is the same provider behaviour without any transport |
+| 9 | L224 | ` Our answer is an instrument and a measurement:` | (removed, sentence re-started) | 47 | framing only; the corpus and criteria follow unchanged |
+| 10 | L115 | ` at a reported cost of recovery.` | `.` | 31 | the recovery cost is reported in Table `tab:m2b` and L1348 |
+| 11 | L207 | `, reported as such:` | `:` | 18 | a hedge; the null and its numbers follow |
+
+Total: **770 characters**; the v2 candidate measures **-92 characters against
+main**, i.e. shorter than main.
+
+## REJECTED (v1 cut 5 — do not re-add)
+
+`comfort-paragraph-pointer` replaced `\textbf{Comfort is unmeasurable here.} ...`
+with a pointer version. It removed the refresh-checked literal `$0.0$ in every
+run of this study` (the `comfort.zero` quantity) and the scope phrase `in every
+run of this study`; the refresh then reported 1 mismatch. **Rejected because a
+cut that removes a gate-checked literal is not claim-free — it trades a checked
+statement for page space.** The paragraph is restored verbatim in v2.
+
+## Verification of v2
+
+* Reproduced independently and confirmed **byte-identical** to the Project
+  Partner's verified v2 at
+  `/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/candidate_26page_v2/arxiv_main.tex`
+  (reproduced copy + its diff in `candidate_26page_v2_reproduced/`).
+* Partner's local build of that tex: **26 pages** (window [20, 26]), **0 undefined
+  references**, **5 overfull hboxes wider than 20 pt** (budget 5),
+  `scripts/check_figure_build`/paper-build check PASSES, figure-annotation gate
+  OK (10 figure PDFs scanned), refresh 109 quantities / 107 reproduced /
+  0 mismatched / both external OK.
+* Local check on the reproduced copy: all five `external.code_repair` literals
+  present, the `comfort.zero` literal restored, braces balanced, 40/40
+  `\begin`/`\end`, model literals unchanged (lightning x6, laguna x6), A2
+  numbers unchanged (6 of 9 x3, 37 backend calls, coverage 2 of 9, 9 of 9).
+
+## Ceiling warning (measured, not estimated)
+
+v2 sits **exactly** at both CI ceilings: 26/26 pages and 5/5 overfull boxes.
+The new **24.7 pt** overfull box is created by the M2a screen model-description
+paragraph after the endpoint-URL cut (#5). After the post-lightning wording
+swap, rebuild and re-measure pages and overfull: if a **sixth** >20 pt box
+appears, report it — do not widen the page window or the overfull budget
+(project-level decisions). The candidate v2 tex is in
+`/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/candidate_26page_v2/`.
+
+## Borderline (NOT cut — the Project Partner's call)
+
+1. **L187-188** `Injection itself is standard practice in power-systems and building-simulation benchmarks and` -> `Injection` (108). Borderline: "standard practice" is a claim about prior work.
+2. **L1319-1321** the case-study walkthrough's `the coder emits a JSON dispatch proposal; the executor applies it; ` (72). Borderline: the walkthrough's value is that a reader follows one cell step by step.
+3. **L1348-1350** `an explicit EV service trade-off that we report rather than resolve` (69). Borderline: it is the paper's honesty stance about a real trade-off.
+4. **L1244-1245** `as well as a safety null` (32). Borderline: it labels the M2a result, even though the label appears elsewhere.
+5. **Abstract L132-134** `a component result we report at its measured level rather than as a platform claim` (82). Borderline: "not a platform claim" is a scope caveat.
+---
+
+## Miss-mode sentence: per-mode counts, derived (2026-12-05)
+
+The approved miss-mode clause renders **per-mode counts** from the per-cell
+records, never typed: for the lightning arm it reads "The three misses are
+content failures, not parse failures: two moved it the wrong way and one moved
+it too little." (task_6 and task_7 wrong direction, task_2 insufficient
+magnitude). The renderer (`refresh_paper_numbers.py:render_miss_mode_sentence`)
+fails loudly with a `RENDER-FAILED` literal that no tex can contain when the
+per-cell modes do not decompose into the recorded taxonomy, so a future run can
+never silently render fewer modes than misses. The template, the counts and the
+loud failure are the Project Partner's 2026-12-05 requirement.
+
+## What the branch carries: v8 (verified against the tex, 2026-12-06)
+
+The branch (`chore/code-repair-lightning-run`, head `67b6ce9`, PR #112) carries
+**v8**: the single-arm lightning text with the two laguna disclosures
+compressed, the conclusion's stale count fixed, the four whole-paper redundancy
+cuts applied, and the window at 26. It is the 26-page set. Verified against the
+tex on the branch (each item re-checked by string match, not from the cut list):
+
+**Applied (13 cuts + 2 compressions + 1 count fix):** the three first-round
+compression cuts (`repair_loop_agent_list` - the five agents are enumerated with
+their roles in the conclusion's loop description; `detection_restatement` -
+"detection is configuration-oracle only" already says no controller observes the
+failures; `commissioned` - a descriptor); nine of the eleven candidate cuts
+(`framing-summary-chain`, `meta-hedge-case-study`, `repair-scope-duplicate`,
+`provenance-pointer-duplicate`, `transport-reason-tail`, `framing-answer`,
+`hedge-reported-cost`, `hedge-reported-as-such`); the four whole-paper
+redundancy cuts of the 26-page set (`m2a-settings-duplicate`,
+`m2a-screen-composition-duplicate`, `m2b-definitions-pointer`,
+`m2b-clamp-restatement`, all restated verbatim in Section `sec:m2a`, the
+limitations' contamination item, the M2b table's own caption, and contribution
+(3)/the conclusion respectively); the two laguna compressions of
+1) below (51 and 107 characters); and the conclusion count fix ("five of nine"
+-> "six of nine", a number correction, not a cut).
+
+**NOT applied by choice (1):** `endpoint-url-duplicate`. Two reasons: it is the
+cut that created the 24.7 pt overfull box (keeping the URL removes it, and the
+branch now measures 4 overfull of a budget of 5 instead of 5 of 5), and the
+endpoint URL is also named in the reproducibility section, so nothing is lost by
+keeping it in the M2a screen paragraph.
+
+**RESTORED verbatim (2):** (i) the umbrella scope disclaimer "None of the four
+contributions is a 'verified code agent' in the general sense: the repair
+capability is scoped to one seeded defect set, the verification layer checks
+dispatched actions at the proposal layer, and the authoring result is a 16-item
+configuration acceptance." - it is the paper's ONLY umbrella scope disclaimer,
+and removing it is not claim-free; (ii) "and the reporter wrote Markdown + JSON"
+in the recovery-pilot walkthrough - the paper's only statement of the reporter's
+output format.
+
+**Rejected earlier and not in the applied set:** the comfort-paragraph cut (it
+removed the refresh-checked `$0.0$ in every run of this study` literal), and the
+swap's laguna-beside and outcome sentences as "restatements" (both are
+refresh-checked literals).
+
+**Measurements of the applied set (the Project Partner's build on the final
+head, TinyTeX 2026.11, four pdflatex passes, then `scripts/check_paper_build.py`
+--min-pages 20 --max-pages 26 --max-overfull 5 --overfull-pt 20):**
+**26 pages** (window [20, 26]), 0 undefined references, **5 overfull hboxes wider
+than 20 pt of a budget of 5** (165.63, 158.24, 79.71, 73.14, 50.26 pt), figure
+annotations OK, refresh 109 quantities / 107 reproduced / 0 mismatched / both
+external quantities OK with **8 code-repair literals** found and 0 missing.
+
+**One tidy applied on top (the Project Partner, 2026-12-06):** the M2a paragraph
+carried the pointer "Section~\ref{sec:m2a} carries the screen's composition, its
+quarantine rule and the rate-limit transport that ran it (up to 5 attempts per
+cell, 6 cells in flight)" and then, 3 lines later, the sentence "the leg is
+described in Section~\ref{sec:m2a}." - a restatement of the pointer it follows.
+That trailing sentence was removed (about 45 characters; no claim, number or
+cross-reference lost, the pointer it duplicated stays). Before: "... (910 of
+them needed at least one retry); the leg is described in
+Section~\ref{sec:m2a}." After: "... (910 of them needed at least one retry)."
+
+## Candidate inventory (v5d rejected by the user's decision on 2026-12-06)
+
+| Candidate | Contents | vs main | Pages | Overfull >20pt | Status |
+|---|---|---|---|---|---|
+| **v8** | what the branch holds: the single-arm swaps and compressions, the fixed conclusion count and the four whole-paper redundancy cuts, window 26 | −440 chars vs main | **26** | 5 of 5 (165.63, 158.24, 79.71, 73.14, 50.26) | **the applied set (head 67b6ce9, CI-green on PR #112)** |
+| v6f | swap + the applied claim-free set + window 27 (superseded) | +881 chars | 27 | 4 of 5 | the 27-page variant, **rejected by the user** |
+| v6_strict | swap + the 11 candidate cuts, before the restorations and the URL decision | +520 chars | 27 | 5 of 5 | superseded |
+| v5d | 26 pages reached by cutting the four borderline phrases | +206 chars | 26 | 4 of 5 | **rejected on 2026-12-06** (the user keeps the four borderline phrases) |
+| v5c / v5 / v5b / v3 / v4 | earlier 26- and 27-page attempts | — | 26-27 | — | superseded; v5/v5b rejected (they cut refresh-checked literals) |
+
+v8's build (CI toolchain, four passes, `check_paper_build.py --min-pages 20
+--max-pages 26 --max-overfull 5 --overfull-pt 20`): **26 pages, 0 undefined
+references, 5 overfull of a budget of 5**, refresh 109 quantities / 107
+reproduced / 0 mismatched / both external OK with 8 literals found,
+`scripts/check_figure_annotations.py` OK, 48 tests pass, black and ruff clean on
+the CI scope. The overfull budget is used at exactly 5 of 5, so any further text
+addition needs another pass.
+
+## DATED DECISION — the page window stays at 26 (2026-12-06, superseding the 27-page line of 2026-12-05)
+
+Decision of record, taken by the user through the Project Partner on 2026-12-06:
+**the CI paper-build window's upper bound stays at 26 pages and the overfull
+budget stays at `--max-overfull 5 --overfull-pt 20`.**
+
+* The 27-page variant is **rejected**: the user chose to keep the four
+  borderline phrases (which v5d/others removed) and to find claim-free
+  redundancy instead, and the paper is single-arm, so the page budget has to be
+  met by removing repeated text rather than disclosures.
+* Reverted to 26: `.github/workflows/ci.yml` `--max-pages 27` →
+  `--max-pages 26`; `arxiv_submission/README.md`'s "compiled output", its
+  "Output: … pages" line, its `check_paper_build.py` invocation and its
+  "accepted window" text restate 26. No other file in the repository states the
+  window.
+* The user's basis, recorded for the file: the band is a self-imposed regression
+  guard, and the claim set is published at 26 pages by redundancy removal, not by
+  cutting disclosures and not by widening the band.
+* v5d (26 pages via four borderline cuts) is **rejected by the user's decision on
+  2026-12-06** and is kept in the inventory only as the rejected alternative.
+* The overfull budget is unchanged in both directions of this decision.
+
+## The 26-page set: compressions + whole-paper redundancy (v8)
+
+Delivered 2026-12-06. Two mechanisms, both refresh-checked, no protected item
+touched:
+
+**A. Two laguna disclosures compressed through the approved-wording mechanism**
+(the paper is single-arm; the laguna arm stays as ONE compressed
+pre-registered-comparator disclosure in the main text, because PR #111 on main
+d37865f pre-registered that it is published beside the lightning arm and not
+discarded; its full per-cell record stays in the artifacts and in
+`docs/reviewer_response/code_repair_results_2026-12-05.md`):
+
+| # | Where | Before | After | Saving |
+|---|---|---|---|---|
+| 1 | repair-loop section | "The earlier arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same nine defects, the same driver criteria and the same envelope." (196 ch) | "The pre-registered laguna comparator (\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria." (145 ch) | **51** |
+| 2 | per-leg model-of-record passage | "…; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 measured repairs (37 backend calls, zero backend errors) under the same defects, criteria and envelope, and the arm choice was fixed before either arm ran, so the two arms are published side by side and never pooled." (565 ch for the sentence) | "…; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run." (458 ch) | **107** |
+
+A third refresh-mechanism edit in the same pass is a **number correction, not a
+cut**: the conclusion's closing code-repair sentence still carried the recorded
+run's "five of nine seeded defects repaired" while the arm of record measures
+six. The refresh now checks that clause too (it is the 8th literal of
+`external.code_repair`), and the mechanism rewrote it to "six of nine";
+character saving 1.
+
+**B. Four whole-paper redundancy cuts (each restated verbatim elsewhere):**
+
+| Cut | Section | What survives it | Saving |
+|---|---|---|---|
+| `m2a-settings-duplicate` | the real-LLM screen sentence in the repair-loop section | temperature 0, the 420 s timeout, the 32768-token budget and both prompt ids are stated in Section `sec:m2a` (L913-915) | 144 |
+| `m2a-screen-composition-duplicate` | the same paragraph | the screen's composition, the quarantine rule, the re-run rule and the whole rate-limit transport are stated in Section `sec:m2a` (L917-923) and in the limitations' contamination item; the pointer keeps the two unique details (up to 5 attempts per cell, 6 cells in flight) | 767 |
+| `m2b-definitions-pointer` | the M2b appendix opening | the table's own caption states "Definitions and denominators, stated once: …", so the navigation sentence added nothing; the appendix's CONTAMINATED-rows note is untouched | 174 |
+| `m2b-clamp-restatement` | the M2b study section | "the simulation adapter clamps every action in both arms, so these are not simulator-level physical-safety results" is carried by contribution (3) and by the conclusion | 101 |
+
+**Total: 1,345 characters** (51 + 107 + 1 + 1,186), plus the Project Partner's
+duplicated-pointer tidy (about 45 characters) applied on top of the M2a paragraph
+after the cuts landed (recorded under "What the branch carries: v8" above).
+
+**Considered and NOT cut:** the synthetic-traces limitation item (its fuller
+mechanism statement survives in the scenario section, but it is a caveat entry
+and the saving was 37 characters against the layout risk), the abstract's
+restatement of contribution (3)'s numbers (the abstract is the summary of record
+for reviewers), and the conclusion's M2b restatement (the conclusion is the
+paper's summary of record). Both remain available if the budget ever needs more.

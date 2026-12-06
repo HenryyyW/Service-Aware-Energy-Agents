@@ -118,6 +118,9 @@ class ApiPromptCallable:
         self.completion_tokens = 0
         self.last_error: Optional[str] = None
         self.last_error_kind: Optional[str] = None
+        # Read-only transport telemetry for small preflight harnesses. This
+        # does not alter response parsing or retry behavior.
+        self.last_http_status: Optional[int] = None
         # The API's own model id (e.g. "gpt-4o-mini-2024-07-18") from the
         # first successful response; None until then.
         self.model_digest: Optional[str] = None
@@ -160,6 +163,7 @@ class ApiPromptCallable:
     def __call__(self, prompt: str) -> str:
         self.call_count += 1
         self.last_error_kind = None
+        self.last_http_status = None
         start = time.perf_counter()
         try:
             return self._call_with_retries(prompt)
@@ -194,8 +198,10 @@ class ApiPromptCallable:
                 with urllib.request.urlopen(
                     request, timeout=self.timeout_s
                 ) as response:
+                    self.last_http_status = int(getattr(response, "status", 200))
                     body = json.loads(response.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
+                self.last_http_status = int(exc.code)
                 detail = ""
                 try:
                     detail = exc.read().decode("utf-8", "replace")[:200]

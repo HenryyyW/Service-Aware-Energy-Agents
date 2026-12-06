@@ -112,8 +112,7 @@ $0.200$ met in 40 of the 50 reference cells), and the hostile-proposer study sho
 verified arm accepting zero out-of-bounds proposals in every kept cell
 against 10--13 per step unverified (240--312 per 24-step run), with the
 recovery epoch's corrective re-prompt recovering 24 of 24 corrupted
-proposals in all 15 verified cells (repair success 1.000) at a reported
-cost of recovery. The agent's scenario-authoring front door is held to an
+proposals in all 15 verified cells (repair success 1.000). The agent's scenario-authoring front door is held to an
 explicit acceptance standard rather than trust: a 16-item natural-language
 corpus with five criteria (complete-config planning, required fields,
 in-range values, clean simulation, API round-trip), scored on one clean
@@ -129,9 +128,7 @@ disclosed as synthetic, not measured; and one multi-domain item fails the
 value check at item level because the model emitted a self-consistent
 2~kW~$\times$~6~h~$=$~12~kWh triple against the described 6~kWh. The agent's autonomous strategy-modification component is
 measured, not assumed: a two-arm benchmark of the five-agent repair loop
-repairs 5 of 9 seeded controller defects against a pre-registered bar of
-7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts
-agreeing 10 of 10), a component result we report at its measured level
+repairs 6 of 9 seeded controller defects against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9, loop and driver verdicts agreeing 10 of 10), a component result we report at its measured level
 rather than as a platform claim; the repair component's earlier
 ``scaffolded'' status is superseded by this sub-bar measurement. All
 artifacts are reproducible: manifests
@@ -191,29 +188,21 @@ benchmarks and measures the scenario, not the agent. The research question is
 the four-step chain a controller must complete: identify the failure type,
 localise the affected controller, produce an effective repair, and maintain
 grid constraints and participant service after the repair; no benchmark in
-this literature reports the chain. We measure the chain and state our position
-on each step. Scenario E injects PV inverter, battery, EV-charger and sensor
+this literature reports the chain. Scenario E injects PV inverter, battery, EV-charger and sensor
 failures at severity 1.0 plus a grid-service limit reduction, in 150 runs
 across all three regime legs. Identification at the grid level is
 \emph{empty} --- power flow converges in every step of all 150 runs with zero
-voltage, line and transformer violations and zero re-dispatches, so no
-controller observes the failures and detection is configuration-oracle only.
+voltage, line and transformer violations and zero re-dispatches, so detection is configuration-oracle only.
 Localisation is oracle-side only, by construction of the injection. Repair is
-\emph{measured and sub-bar}: the commissioned code-repair benchmark --- an
-instrumented planner/coder/executor/verifier/reporter loop whose executor runs
-the patched controller against the real test suite --- repairs 5 of 9 seeded
-controller defects with a hosted model in the loop, against a pre-registered
-bar of 7 of 9 (deterministic comparator 0 of 9; 44 backend calls, zero backend
-errors, loop and driver verdicts agreeing 10 of 10), which supports repair
-capability on that specified defect set and not autonomous strategy
-improvement. No grid-level violations were observed in these runs; service
+\emph{measured and sub-bar}: the code-repair benchmark --- an instrumented loop whose executor runs the patched controller against the real test suite ---
+repairs 6 of 9 seeded controller defects with \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} in the loop, against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9 measured repairs; executable atomic coverage 2 of 9; 39 backend calls, zero backend errors, loop and driver verdicts agreeing 10 of 10 (9 of 9 over the measured cells)), which supports repair capability on that specified defect set and not autonomous strategy improvement. The three misses are content failures, not parse failures: two moved it the wrong way and one moved it too little. A repair scores when the patched controller parses, runs clean, is not cosmetic, passes the verification harness and flips the defect's detector; the fixed-scenario output difference is published per cell but not scored, as that scenario is not the defect's diagnostic. The pre-registered laguna comparator (\texttt{poolside/laguna-xs-2.1}) kept 6 of 9 measured repairs on the same nine defects and driver criteria. The pre-registered bar of 7 of 9 is not met; the sub-bar result is reported rather than resolved. No grid-level violations were observed in these runs; service
 impacts (EV undelivered energy, load completion, battery availability) require
 separate evaluation and are reported as planned work. We claim no detection and
 no recovery for any failure type.
 
 \textbf{(3) Proposal-layer verification of an LLM dispatcher.} With the
 deterministic fallback proposer the verification machinery is a no-op (a
-safety-metrics null, reported as such: unrepaired violations in 1 of 49
+safety-metrics null: unrepaired violations in 1 of 49
 unverified runs and 0 of 50 verified runs against a 10-point gate), and under
 a deliberately out-of-bounds proposer it engages fully --- the verified arm
 accepted zero out-of-bounds proposals in all 30 hostile-proposer cells (0
@@ -221,17 +210,14 @@ unrepaired violations in every cell of both epochs, against 10--13 applied per
 step unverified) and, with re-prompts exempt from corruption, repaired 24 of 24
 corrupted proposals in every recovery-epoch cell. The scope is input-constraint
 checking of dispatched actions: the simulation adapter clamps every action in
-both arms, so these are \emph{not} simulator-level physical-safety results, and
-the measured repair capability does not extend to autonomous strategy
-improvement.
+both arms, so these are \emph{not} simulator-level physical-safety results.
 
 \textbf{(4) A scenario-authoring front door held to an acceptance standard.}
 A scenario configuration is an artifact with required structure: buildings with
 devices, tariffs, a grid model, a weather file, and a simulation window, all in
 range. The research question is whether an agent-authored configuration can be
 held to an acceptance standard that names its own failures rather than
-silently auto-correcting them. Our answer is an instrument and a measurement:
-a 16-item natural-language corpus with five criteria (complete-config
+silently auto-correcting them. A 16-item natural-language corpus with five criteria (complete-config
 planning, required fields, in-range values, clean simulation, API round-trip),
 including deliberately incomplete and out-of-range descriptions whose rejection
 must name the offending field. The authoring acceptance number is reported in
@@ -244,10 +230,7 @@ file, so this is configuration-generation acceptance on a 16-item corpus, not
 general natural-language-to-scenario capability, and not measured-weather
 coverage.
 
-None of the four contributions is a ``verified code agent'' in the general
-sense: the repair capability is scoped to one seeded defect set, the
-verification layer checks dispatched actions at the proposal layer, and the
-authoring result is a 16-item configuration acceptance.
+None of the four contributions is a ``verified code agent'' in the general sense: the repair capability is scoped to one seeded defect set, the verification layer checks dispatched actions at the proposal layer, and the authoring result is a 16-item configuration acceptance.
 
 Related work spans four areas. For building- and home-scale agentic energy management, tool-calling ReAct agents convert natural-language requests into appliance schedules over dynamic tariffs and PV forecasts \cite{jonah2026agentic}; hierarchical agentic HEMS put the LLM in the decision loop \cite{elmakroum2026agentic}; and multi-agent assistants add conversational interfaces with domain-specific tool registries \cite{jung2026hema}. A recent synthesis of smart-grid LLM agents states the solver-grounded principle we instantiate --- a numerical result is reported only when it comes from a trusted tool and passes verification \cite{rojas2026smartgridllm}. For verification of agent actions, intent-driven workflows separate LLM planning from solver-side execution and gate results on state-dependent constraint checks \cite{mao2026intent}, and runtime verification intercepts proposed actions against derived specifications \cite{batole2026refineact}. For benchmarking, ElecBench scores power-dispatch knowledge \cite{zhou2025elecbench} and PowerAgentBench-SS scores tool-using agents on steady-state studies with evidence logs and risk-sensitive metrics \cite{mylonas2026poweragentbench}; neither covers failure injection or settlement, which this matrix adds. Multi-agent systems for smart grids are surveyed in \cite{izmirlioglu2024mas}. Finally, dual decomposition for distributed MPC, including asynchrony and inexact subproblem solves, is benchmarked and analysed in \cite{yfantis2024dual, su2021dual}. Simulation and validation build on CityLearn \cite{citylearn2021} and pandapower \cite{pandapower2018}, with model-predictive control \cite{mpc2020}, tabular RL \cite{acmenergy2022}, AST-based patching \cite{ast2020}, and the Holm correction for multiple comparisons \cite{holm1979}.
 
@@ -296,9 +279,7 @@ A five-agent loop iteratively repairs controller code:
 The loop runs for max 3 iterations or until \texttt{violations\_resolved=true}.
 \textbf{Scope statement:} the loop's strategy-modification component is
 measured at its benchmark level, not assumed: a two-arm benchmark against
-nine seeded controller defects repairs 5 of 9 defects with the agent arm
-against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9;
-loop and driver verdicts agreeing 10 of 10, both arms unpooled). The
+nine seeded controller defects repairs 6 of 9 defects with the agent arm against a pre-registered bar of 7 of 9 (deterministic comparator 0 of 9; loop and driver verdicts agreeing 10 of 10, both arms unpooled). The
 sub-bar result is reported rather than resolved; what the paper additionally
 measures is the runtime verification layer that guards LLM \emph{dispatch
 proposals} at every step (Sections~\ref{sec:m2a} and~\ref{sec:m2b}).
@@ -308,33 +289,13 @@ The ablation compares \agent{llm\_agent} (single-pass, execute-as-proposed) vs.
 to rule-based on failure, repair cap 2). Both run in \texttt{fallback} mode
 (deterministic rule-based proposer) to isolate verification machinery.
 
-The real-LLM screen (M2a) uses \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on NVIDIA
-NIM (\texttt{https://integrate.api.nvidia.com/v1}; temperature 0,
-420\,s per-call timeout, 32768-token
-completion budget, prompts \texttt{llm\_dispatch\_v2} /
-\texttt{llm\_dispatch\_v1\_repair}); the model and provider are named under
+The real-LLM screen (M2a) uses \texttt{nvidia/nemotron-3.5-lightning-30b-a3b}  on NVIDIA NIM (\texttt{https://integrate.api.nvidia.com/v1}); the model and provider are named under
 the user's approved disclosure (the incident-era secrecy recorded in
 \texttt{docs/incident\_2026-11-08\_dashscope\_spend.md} is superseded), with
 full provenance in
-the Reproducibility section. The paired screen comprises 100 base LLM-arm
-cells (5 scenarios $\times$ 2 LLM arms $\times$ 10 seeds), 30 repeat cells
-(3 scenarios $\times$ 2 arms $\times$ 5 seeds, each queued after its base
-cell) and 50 \agent{multi\_agent} 24-step reference cells: 180 cells, of
-which 180 landed clean; the
-remaining attempts were quarantined with their evidence (a cell is
-quarantined when any step falls back to the deterministic proposer or fails
-to parse) and re-run, up to 5 attempts per cell, with
-6 cells in flight. Hosted calls were issued through a
-transport that retries the provider's HTTP 429 rate-limit responses
-(5/10/20/40\,s, at most 75\,s of waiting per exchange, on top of the code's own
-5/15/45\,s retry budget): the first 20
-cells (480 calls) completed cleanly
-against the endpoint before it was introduced, and the transport carried the
-remaining 160 cells, absorbing
-1810 rate-limit responses across
-2855 hosted requests
+the Reproducibility section. Section~\ref{sec:m2a} carries the screen's composition, its quarantine rule and the rate-limit transport that ran it (up to 5 attempts per cell, 6 cells in flight)
 (910 of them needed at least
-one retry); the leg is described in Section~\ref{sec:m2a}.
+one retry).
 
 \section{Experimental Setup}
 \label{sec:setup}
@@ -934,8 +895,7 @@ endpoint on the same 24-step horizon (temperature 0, 420\,s per-call timeout,
 32768-token completion budget; prompts \texttt{llm\_dispatch\_v2} /
 \texttt{llm\_dispatch\_v1\_repair}; the model
 and provider are named under the user's approved disclosure
-(\texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on NVIDIA NIM), with provenance in Section
-\ref{sec:repro}). The paired 180-cell screen --- 100 base LLM-arm cells (5
+(\texttt{nvidia/nemotron-3.5-lightning-30b-a3b}  on NVIDIA NIM). The paired 180-cell screen --- 100 base LLM-arm cells (5
 scenarios $\times$ 2 arms $\times$ 10 seeds), 30 repeat cells (3 scenarios
 $\times$ 2 arms $\times$ 5 seeds, each queued after its base cell) and 50
 \agent{multi\_agent} 24-step reference cells --- yielded 100 usable base
@@ -1034,9 +994,7 @@ screen at the same (scenario, seed) pairs --- the 15 deterministic
 including the verified arm's corrective re-prompt; the second (recovery epoch)
 exempts re-prompts so the repair path is measurable. Both arms see identical
 corrupted proposals, so verification is the only difference between them; the
-adapter clamp downstream is shared by both arms, so all results are
-proposal-layer verification results, not simulator-level physical-safety
-results.
+adapter clamp downstream is shared by both arms.
 
 \textbf{Headline result.} Under a deliberately out-of-bounds proposer the
 unverified arm applies the corrupted proposal and the adapter clamps it
@@ -1158,7 +1116,7 @@ NIM (\texttt{https://integrate.api.nvidia.com/v1}), temperature 0,
 hostile-proposer leg uses \texttt{poolside/laguna-xs-2.1} on the same endpoint,
 with the digest, prompt
 hashes, temperature and seed in each manifest sufficient to re-run the same
-proposer. \texttt{failed\_runs.json} is empty
+proposer. The code-repair benchmark's agent arm of record is \texttt{nvidia/nemotron-3.5-lightning-30b-a3b} on the same endpoint at temperature 0.2 with a 32768-token budget (the 383 bundle remains the laguna arm's provenance), a separate leg from the M2a screen and the M2b hostile-proposer leg; the laguna arm on \texttt{poolside/laguna-xs-2.1} kept 6 of 9 on the same defects and criteria and stays published beside it unpooled, the arm choice fixed before the run. \texttt{failed\_runs.json} is empty
 wherever a matrix completed.
 
 \textbf{Determinism evidence.} (1) \emph{Same-seed bit-identity}: every run of a
@@ -1300,8 +1258,7 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     operational cost rather than as part of the arm's cost distribution. The
     381-era episode (43 M2a cells, 663 backend errors, shipped under
     \texttt{paper\_artifacts\_381/m2a\_contaminated\_429/}) is the same
-    provider behaviour seen without any transport and is kept here as the
-    reason the transport exists.
+    provider behaviour seen without any transport.
     \item \textbf{Gini measurement gap}: the fairness coefficient does not reflect settlement redistribution; inequality claims are deferred until a settlement-aware metric exists.
     \item \textbf{Synthetic weather file (authoring acceptance)}: the weather
     item of the authoring corpus (c07) passes because a Singapore weather
@@ -1342,8 +1299,7 @@ seed) cell --- \texttt{scenario\_a\_multi\_agent\_42}, one of the 15 reference
 cells of Table~\ref{tab:m2b} --- is 219.84 USD. The safety gain is therefore
 real and measurable at the proposal layer;
 the KPI gain is not (the two LLM arms cost the same to within 0.06 USD here,
-and both sit above the deterministic reference), which is the honest reading
-of the recovery pilot at cell granularity.
+and both sit above the deterministic reference).
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -1379,8 +1335,7 @@ measured cost that the accepted dispatch remains the LLM's repaired proposal
 in the recovery epoch and the rule-based dispatch in the detection epoch; the
 clamp the simulation adapter applies is shared by both arms, so these are
 proposal-layer results, not physical-safety results. The five-agent code-repair
-loop is measured at its sub-bar level (five of nine seeded defects repaired
-against the pre-registered seven of nine, reported per cell in
+loop is measured at its sub-bar level (six of nine seeded defects repaired against the pre-registered seven of nine, reported per cell in
 Section~\ref{sec:repairloop}); the result supports repair capability on the
 specified defect set, not autonomous strategy improvement. Thermal comfort is
 unmeasurable on this dataset and no comfort claim is made. All artifacts are
@@ -1400,9 +1355,7 @@ than on the seeded defect set.
 \section{Hostile-Proposer Study: Definitions and Detail (M2b)}
 \label{app:m2b}
 
-Definitions and denominators, the reference cells and the interval overlaps
-are stated with the table below; the cell-keeping rule is stated with the
-study discussion above. The append-only runner manifest additionally shows two
+The append-only runner manifest additionally shows two
 stale \texttt{CONTAMINATED} rows for detection-epoch verified cells from
 before the detection-epoch fail-safe rule landed; their restored artifacts
 classify CLEAN/fail-safe under the current rule.

@@ -62,3 +62,43 @@ patches that crash), so no analysis or paper number may use it as acceptance.
 
 Until cells exist the script only prints the not-found line; it has been run
 against the current tree and exits 0.
+
+---
+
+## Dated clarification (2026-12-05, Research; appended, nothing above rewritten)
+
+**Operative criteria set.** For the code-repair benchmark the operative
+acceptance of record is **(a) parses, (b) ran clean, (d) not cosmetic,
+(e) harness accepts, (f) detector/service preserved**. ``c_output_differs`` is
+recorded and published per cell but is **not** a requirement: it is computed on
+one fixed comparison probe that is not the defect's violating diagnostic, so it
+cannot separate "the repair acts only under the defect scenario" from "nothing
+changed" (``experiments/run_code_repair.py`` sets ``f_service_preserved`` from
+the defect's own detector on the patched controller, and its ``keep`` already
+required (a),(b),(d),(f)). The recorded 5-of-9 run used the same operative set:
+its own text states that 4 of its 5 repairs had ``c_output_differs=False``
+while all of them passed (e) and (f). Under a reading that requires (c) both
+the recorded run and the 2026-12-05 re-measurement score 1 of 9; this
+clarification changes no verdict in either run (the recomputed verdicts equal
+the runner's own ``keep``/``verdict`` on all 20 cells of both arms, checked by
+``code_repair_analysis.py``).
+
+**Which pre-registration text is operative, and why.** The pre-registration is
+split between two documents: this contract lists six criteria (a)-(f), while
+``experiments/m2b_code_repair_tasks.md`` (line 7) lists five, with
+``(d) = harness`` and ``(e) = service``. The two describe the same gate at
+different levels: this contract's (e) "no masking" is the harness-acceptance
+level the tasks doc calls (d), and its (f) "service preserved" is the tasks
+doc's (e), which the runner implements as the defect's own detector passing on
+the patched controller. For the code-repair benchmark the **operative set is
+the one in this clarification** - (a),(b),(d),(e),(f) as named in
+``run_code_repair.py``'s recorded criteria block - because that is what the
+runner records per cell, so an analysis can recompute it. ``c_output_differs``
+is published beside every verdict in the results document.
+
+**Publishing rule that follows.** Any published repair count must state the
+operative definition and the strict-reading count beside it, and the
+deterministic comparator's 0 of 9 must be published with its executable atomic
+transformation coverage (``experiments/code_repair_transformation_coverage.py``:
+2 of 9 measured tasks admit a detector-flipping atom), so the comparator's
+score is never read as a full-scope attempt.

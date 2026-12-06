@@ -45,11 +45,43 @@ from experiments.code_repair_tasks import (  # noqa: E402
 from experiments.code_repair_detectors import (  # noqa: E402
     _obs,
 )
+from experiments.llm_spend_guard import (  # noqa: E402
+    AUTHORIZED_NIM_ENDPOINT,
+    AUTHORIZED_NIM_MODELS,
+)
 
 MATRIX = ROOT / "experiments" / "m2b_code_repair"
 ARM = os.environ.get("CODE_REPAIR_ARM", "deterministic")
-NIM_ENDPOINT = "https://integrate.api.nvidia.com/v1"
-NIM_MODEL = "poolside/laguna-xs-2.1"
+NIM_ENDPOINT = AUTHORIZED_NIM_ENDPOINT
+DEFAULT_NIM_MODEL = "poolside/laguna-xs-2.1"
+DEFAULT_MAX_TOKENS = 4096
+MAX_COMPLETION_TOKENS = 32768
+
+
+def _resolve_code_repair_settings() -> Tuple[str, int]:
+    """Select one authorized NIM model and a bounded completion budget.
+
+    Defaults are byte-for-byte the laguna arm's existing model and 4096-token
+    budget. The endpoint is deliberately not environment-selectable.
+    """
+    model = os.environ.get("CODE_REPAIR_MODEL", DEFAULT_NIM_MODEL).strip()
+    if model not in AUTHORIZED_NIM_MODELS:
+        raise ValueError(
+            f"CODE_REPAIR_MODEL must be one of {AUTHORIZED_NIM_MODELS}; got {model!r}"
+        )
+    raw_budget = os.environ.get("CODE_REPAIR_MAX_TOKENS", str(DEFAULT_MAX_TOKENS))
+    try:
+        max_tokens = int(raw_budget)
+    except ValueError as exc:
+        raise ValueError("CODE_REPAIR_MAX_TOKENS must be an integer") from exc
+    if not 1 <= max_tokens <= MAX_COMPLETION_TOKENS:
+        raise ValueError(
+            f"CODE_REPAIR_MAX_TOKENS must be between 1 and {MAX_COMPLETION_TOKENS}"
+        )
+    return model, max_tokens
+
+
+NIM_MODEL, NIM_MAX_TOKENS = _resolve_code_repair_settings()
 # Key-store location is environment-driven (never a hardcoded absolute path):
 # SAEA_NIM_KEY_FILE points at the key file directly, or SAEA_NIM_KEY_DIR points
 # at the directory holding NVIDIA_API_KEY.
@@ -66,7 +98,7 @@ KEY_STORE = os.environ.get("SAEA_NIM_KEY_FILE", "") or str(
 
 
 def configure_llm_arm() -> dict:
-    """Set the LLM-arm environment (NIM / laguna-xs-2.1) before any config read.
+    """Set the selected two-model NIM arm before any backend config is read.
 
     Called at process start for --arm llm. DASHSCOPE is unset so the
     DashScope key can never be picked up; the NIM key comes from the
@@ -76,6 +108,7 @@ def configure_llm_arm() -> dict:
     os.environ["LLM_MODEL"] = NIM_MODEL
     os.environ["LLM_PROVIDER"] = "nvidia"
     os.environ["LLM_ENDPOINT"] = NIM_ENDPOINT
+    os.environ["LLM_MAX_TOKENS"] = str(NIM_MAX_TOKENS)
     os.environ.pop("DASHSCOPE_API_KEY", None)
     key_path = Path(KEY_STORE)
     if not key_path.is_file():
@@ -85,6 +118,7 @@ def configure_llm_arm() -> dict:
         "agent_backend": f"api:{NIM_MODEL}",
         "endpoint": NIM_ENDPOINT,
         "model": NIM_MODEL,
+        "max_tokens": NIM_MAX_TOKENS,
         "dashscope_unset": "DASHSCOPE_API_KEY" not in os.environ,
     }
 
@@ -107,7 +141,7 @@ def build_nim_backend():
         temperature=0.2,
         seed=42,
         timeout_s=120.0,
-        max_tokens=4096,
+        max_tokens=NIM_MAX_TOKENS,
     )
 
 
@@ -365,6 +399,33 @@ def _harness_detector(task):
     return _run
 
 
+def _llm_provenance(coder) -> dict:
+    """Actual coder/model/budget/prompt provenance for one cell.
+
+    These keys are additive; deterministic cells record nulls rather than
+    pretending that the NIM defaults were used.
+    """
+    if ARM != "llm":
+        return {
+            "model": None,
+            "max_tokens": None,
+            "endpoint": None,
+            "prompt_hash": None,
+            "prompt_hashes": [],
+        }
+    backend = getattr(coder, "_backend", None)
+    prompt_hashes = list(getattr(coder, "prompt_hashes", []))
+    return {
+        "model": getattr(backend, "model", None) or NIM_MODEL,
+        "max_tokens": getattr(coder, "max_tokens", None)
+        or getattr(backend, "max_tokens", None)
+        or NIM_MAX_TOKENS,
+        "endpoint": getattr(backend, "base_url", None) or NIM_ENDPOINT,
+        "prompt_hash": prompt_hashes[0] if prompt_hashes else None,
+        "prompt_hashes": prompt_hashes,
+    }
+
+
 def run_cell(task, max_iterations: int = 5, sandbox: bool = True) -> dict:
     from src.agents.multi_agent_loop import MultiAgentRepairLoop
     from src.agents.planner import PlannerAgent
@@ -412,6 +473,7 @@ def run_cell(task, max_iterations: int = 5, sandbox: bool = True) -> dict:
             "preflight_probe": True,
             "temperature": 0.2,
             "timeout_s": 300.0,
+            "max_tokens": NIM_MAX_TOKENS,
             # preferred: the product path (AGENT_BACKEND / LLM_* env) - A's
             # registry fix (origin/main a08a1fdd1) made it reach NIM; the
             # explicit injection stays only as a recorded fallback
@@ -493,6 +555,9 @@ def run_cell(task, max_iterations: int = 5, sandbox: bool = True) -> dict:
                     "llm_prompt_tokens": backend.prompt_tokens,
                     "llm_completion_tokens": backend.completion_tokens,
                     "model_digest": backend.model_digest,
+                    "model": getattr(backend, "model", None),
+                    "max_tokens": getattr(backend, "max_tokens", None),
+                    "endpoint": getattr(backend, "base_url", None),
                     "last_error": backend.last_error,
                     "llm_backend_errors": (1 if backend.last_error else 0),
                 }
@@ -642,6 +707,9 @@ def run_cell(task, max_iterations: int = 5, sandbox: bool = True) -> dict:
         "llm_calls": (backend_stats or {}).get("llm_calls", 0),
         "llm_backend_errors": (backend_stats or {}).get("llm_backend_errors", 0),
         "backend_telemetry": backend_stats,
+        # Additive per-cell provenance: actual prompt hashes and the budget on
+        # the coder, not merely the requested environment values.
+        **_llm_provenance(loop.coder),
         "sandbox_memory_limit_mb": 4096,
         "keep": keep,
         # acceptance of record = the driver-level criteria (a)-(f); the loop's
@@ -717,7 +785,7 @@ def main() -> int:
     # (it still fires if this file's env wiring is ever changed back).
     from experiments.llm_spend_guard import enforce_authorized_llm
 
-    enforce_authorized_llm(intended=NIM_MODEL)
+    enforce_authorized_llm(intended=NIM_MODEL, endpoint=NIM_ENDPOINT)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tasks", nargs="*", default=None)
     parser.add_argument("--all", action="store_true")
