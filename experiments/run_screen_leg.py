@@ -53,25 +53,45 @@ import sys
 import time
 from pathlib import Path
 
-VAULT = (
-    "/home/user/.config/OpenBot/agent-api-keys/.vault/"
-    "agent-986c9ead-5b7f-49ad-99e9-d59bf98c34aa/LLM_API_KEY"
+# Every path below is environment-driven: the repo's guard test
+# (tests/test_no_hardcoded_paths.py) rejects absolute home paths under
+# experiments/, and a runner that only works on one machine is a runner that
+# silently runs the wrong tree somewhere else. The defaults resolve to the
+# same places the hard-coded values did.
+SHARED_ROOT = Path(
+    os.environ.get("SAEA_SHARED_ROOT", str(Path.home() / "OpenBot" / "Shared"))
 )
-# The experiment code is imported from the repository that is the current
-# working directory of the subprocess, NOT from the venv (the venv's editable
-# install points at a different clone). This matters: /home/user/OpenBot/Shared/
-# clver-legs is a detached-HEAD worktree at f1434b2 and does NOT carry the
-# Backend A transport patch, while /home/user/OpenBot/Shared/
-# SAEA-CityLearn-Adapter-A does. Pointing this at the wrong tree silently runs
+VAULT = os.environ.get("SAEA_LLM_VAULT_KEY_FILE", "") or str(
+    Path(
+        os.environ.get(
+            "SAEA_NIM_KEY_DIR",
+            str(Path.home() / ".config" / "OpenBot" / "agent-api-keys"),
+        )
+    )
+    / ".vault"
+    / os.environ.get(
+        "OPENBOT_AGENT_ID", "agent-986c9ead-5b7f-49ad-99e9-d59bf98c34aa"
+    )
+    / "LLM_API_KEY"
+)
+# The experiment code is imported from the repository that the current
+# working directory of the subprocess supplies, NOT from the venv (the venv's
+# editable install points at a different clone). This matters: a detached
+# worktree that does NOT carry the Backend A transport patch silently runs
 # the unpatched transport (120 s timeout, 2 short retries, silent fallback).
-REPO = Path("/home/user/OpenBot/Shared/clver-codefix")
-PYTHON = "/home/user/OpenBot/Shared/SAEA-CityLearn-Adapter-A/.venv/bin/python"
+# The default is the tree this file lives in; SAEA_REPO_ROOT overrides it.
+REPO = Path(
+    os.environ.get("SAEA_REPO_ROOT", str(Path(__file__).resolve().parents[1]))
+)
+PYTHON = os.environ.get("SAEA_RUN_PYTHON", sys.executable)
 MODEL = os.environ.get("SCREEN_LLM_MODEL", "poolside/laguna-xs-2.1").strip()
 MAX_TOKENS = int(os.environ.get("SCREEN_LLM_MAX_TOKENS", "4096"))
 # the recorded legs ran with the api.py default (240 s); the lightning legs run
 # with 300 s, the same envelope as the code-repair lightning arm
 TIMEOUT_S = os.environ.get("SCREEN_LLM_TIMEOUT_S", "240")
-BASE_URL = "https://integrate.api.nvidia.com/v1"
+BASE_URL = os.environ.get(
+    "SCREEN_LLM_BASE_URL", "https://integrate.api.nvidia.com/v1"
+)
 
 SCENARIOS = ["scenario_a", "scenario_b", "scenario_c", "scenario_d", "scenario_e"]
 SEEDS = [42, 123, 456, 789, 999, 1234, 2024, 3456, 5555, 8888]
@@ -93,9 +113,29 @@ REPEAT_SEEDS = (42, 123, 456, 789, 999)
 # checked before any API budget is spent.
 REQUIRED_CITYLEARN = "3.8.1"
 
-M2A_ROOT = Path("/home/user/OpenBot/Shared/paper_artifacts_381/m2a")
+PAPER_ARTIFACTS_381 = Path(
+    os.environ.get(
+        "SAEA_PAPER_ARTIFACTS_381", str(SHARED_ROOT / "paper_artifacts_381")
+    )
+)
+M2A_ROOT = Path(
+    os.environ.get("SAEA_M2A_ROOT", str(PAPER_ARTIFACTS_381 / "m2a"))
+)
 M2A_QUARANTINE = Path(
-    "/home/user/OpenBot/Shared/paper_artifacts_381/" "m2a_contaminated_429"
+    os.environ.get(
+        "SAEA_M2A_QUARANTINE", str(PAPER_ARTIFACTS_381 / "m2a_contaminated_429")
+    )
+)
+M2B_QUARANTINE = Path(
+    os.environ.get(
+        "SAEA_M2B_QUARANTINE", str(PAPER_ARTIFACTS_381 / "m2b_contaminated_429")
+    )
+)
+ARCHIVED_SCREEN_DIR = Path(
+    os.environ.get(
+        "SAEA_ARCHIVED_SCREEN_DIR",
+        str(SHARED_ROOT / "saea-381-fullepisode-storage" / "screen"),
+    )
 )
 
 
@@ -206,7 +246,7 @@ def plan_m2b(repeats: int = 1, root: Path = None):
     recovery epoch - re-prompts are exempt, so the repair path is
         measurable. This is the repo's current behaviour.
     """
-    root = Path(root or "/home/user/OpenBot/Shared/paper_artifacts_381/m2b")
+    root = Path(root or (PAPER_ARTIFACTS_381 / "m2b"))
     cells = []
     for epoch, corrupt_reprompts in (("detection", True), ("recovery", False)):
         for rep in range(repeats):
@@ -348,10 +388,7 @@ def quarantine(cell_dir: Path, tag: str, dest_root: Path = None):
         dest_root = (
             M2A_QUARANTINE
             if "m2a" in tag
-            else (
-                Path("/home/user/OpenBot/Shared/paper_artifacts_381/")
-                / "m2b_contaminated_429"
-            )
+            else M2B_QUARANTINE
         )
     dest_root = Path(dest_root)
     dest_root.mkdir(parents=True, exist_ok=True)
@@ -767,9 +804,7 @@ def main():
     if root is not None:
         manifest_dir = Path(root)
     else:
-        manifest_dir = Path(
-            "/home/user/OpenBot/Shared/saea-381-fullepisode-storage/" "screen"
-        )
+        manifest_dir = ARCHIVED_SCREEN_DIR
     manifest_dir.mkdir(parents=True, exist_ok=True)
     manifest_path = manifest_dir / f"{args.plan}_serial_manifest.jsonl"
     summary_path = manifest_dir / f"{args.plan}_serial_summary.json"
