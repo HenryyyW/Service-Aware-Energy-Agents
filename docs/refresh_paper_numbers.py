@@ -200,6 +200,25 @@ def norm(text: str) -> str:
     return norm_map(text)[0]
 
 
+def intervals_wording(overlap_width: float) -> Tuple[str, str]:
+    """The wording the paper must use for the detection epoch's cost intervals.
+
+    The paper calls the detection epoch's verified and unverified cost
+    intervals "disjoint".  That is a word, not a number: no applier can move
+    it, but it can be false.  The wording is therefore derived from the
+    overlap width -- zero means the intervals may be called disjoint, and any
+    positive width means the paper has to say by how much they overlap.
+    """
+    if overlap_width == 0.0:
+        return ("detection-epoch verified vs unverified intervals are disjoint",
+                "(disjoint intervals)")
+    return (
+        "detection-epoch verified vs unverified intervals overlap by "
+        f"{f(overlap_width)} USD",
+        f"(overlapping intervals by {f(overlap_width)} USD)",
+    )
+
+
 # ---------------------------------------------------------------------------
 # statistics protocol (identical to the paper tables / d_table_rebuild.py)
 # ---------------------------------------------------------------------------
@@ -1966,6 +1985,30 @@ def build_quantities(b: Bundle) -> List[Q]:
                 # both would let the M2a occurrence satisfy the M2b literal.
                 line_re=r"detection-epoch verified vs unverified intervals are",
                 source="m2b median intervals, pairwise overlap widths")
+            # ---- the WORD "disjoint", derived from the overlap ----------
+            # The detection epoch's verified and unverified cost intervals are
+            # called disjoint in two places.  That is a word, not a number, so
+            # no applier can move it -- but it can be false.  The wording is
+            # therefore derived from the overlap width: when the intervals do
+            # not overlap, the paper must say "disjoint"; when they do, the
+            # paper must say by how much they overlap.  Either way the check
+            # fails loudly instead of letting a stale word survive.
+            caption_wording, main_wording = intervals_wording(o1)
+            add("m2b.intervals_wording", "REGEN",
+                {"det_vs_unv_overlap": f(o1), "disjoint": o1 == 0.0,
+                 "caption_wording": caption_wording,
+                 "main_wording": main_wording},
+                [caption_wording],
+                line_re=r"detection-epoch verified vs unverified intervals are",
+                source="m2b median intervals: the detection epoch's overlap width "
+                       "decides whether the intervals may be called disjoint")
+            add("m2b.intervals_wording_main", "REGEN",
+                {"det_vs_unv_overlap": f(o1), "disjoint": o1 == 0.0,
+                 "main_wording": main_wording},
+                [main_wording],
+                line_re=r"detection-epoch verified median",
+                source="m2b median intervals: the detection epoch's overlap width "
+                       "decides whether the intervals may be called disjoint")
             per15 = {}
             for (sc, seed), v in sorted(refs_m2b.items()):
                 if seed in (42, 123, 456):

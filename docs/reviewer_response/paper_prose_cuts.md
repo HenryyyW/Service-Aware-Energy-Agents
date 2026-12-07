@@ -478,3 +478,28 @@ corrupted numbers byte-identically; the refresh is unchanged at **128
 quantities, 126 reproduced, 0 mismatched, 2 external** (383 alone) and
 **110 / 108 / 0 / 2** (live-leg overlay). `tests/test_paper_m2b_applier.py`
 (5 tests) pins the behaviour.
+
+## The word "disjoint" is derived from the overlap (2026-12-07)
+
+The paper calls the detection epoch's verified and unverified cost intervals
+**disjoint** in two places: the main text's headline ("against unverified
+417.28 [331.33, 418.71] (disjoint intervals)") and the appendix caption's
+cost sentence ("detection-epoch verified vs unverified intervals are
+disjoint (overlap 0.00 USD)"). The overlap *number* was checked; the *word*
+was not, and a word cannot be moved by the applier --- it can only be false.
+
+The wording is now derived from the overlap width
+(`intervals_wording()` in the refresh tool, with the two quantities
+`m2b.intervals_wording` and `m2b.intervals_wording_main`): a zero width
+means the intervals may be called disjoint, and any positive width means the
+paper has to say by how much they overlap
+("...intervals overlap by 12.34 USD"). If the new leg's detection-epoch
+intervals are no longer disjoint, the refresh reports the mismatch and the
+wording is re-decided by hand --- the gate fails loudly instead of letting a
+stale word survive. `tests/test_paper_m2b_intervals_wording.py` (4 tests)
+pins the derivation.
+
+Gate after the change: refresh **130 quantities, 128 reproduced, 0
+mismatched, 2 external** (383 alone); the round trip restores 55 corrupted
+numbers byte-identically; the applier's dry run reports **0 "need a manual
+edit"**.
