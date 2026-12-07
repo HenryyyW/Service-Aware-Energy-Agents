@@ -929,3 +929,29 @@ The re-run is a cost, not a blocker: the plan, the model, the budget and the
 retry policy are unchanged, and the re-run cells' `git_commit` is the repo
 HEAD at the time, which touches no runtime path (`src/`, `experiments/`,
 `configs/`) — so `check_m2b_commit_range.py` still holds.
+
+**Every input the 384 release needs is still available.** The deletion took
+the 381 bundle and the 382 bundle's matrix leg, but the 382 bundle's
+`release_aggregate/`, `rl_policies_382/` and `BUNDLE_MANIFEST.json` survive,
+the 382 gate-evidence directory (`Shared/paper_artifacts_382_gate_evidence`)
+survives, and the 381-era pieces come from the recovered copies. So the
+release is staged with:
+
+```bash
+python3 scripts/package_release_384.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384 \
+  --staging /home/user/OpenBot/Shared/release_staging_384 \
+  --gate-evidence /home/user/OpenBot/Shared/paper_artifacts_382_gate_evidence \
+  --quarantine-381 /home/user/OpenBot/Shared/recovery_2026-12-07/m2a_contaminated_429 \
+  --m2b-381 /home/user/OpenBot/Shared/recovery_2026-12-07/m2b_381/m2b \
+  --release-aggregate-382 /home/user/OpenBot/Shared/paper_artifacts_382/release_aggregate \
+  --rl-policies-382 /home/user/OpenBot/Shared/paper_artifacts_382/rl_policies_382 \
+  --rl-training-logs-381 /home/user/OpenBot/Shared/recovery_2026-12-07/rl_policies_381
+```
+
+The `paper-artifacts-381-m2b.zip` and
+`paper-artifacts-381-m2a-contaminated-429.zip` assets are therefore rebuilt
+from the recovered copies rather than re-downloaded, and the
+`paper-artifacts-384-rl-policies-382.zip` asset carries the recovered
+`training_logs_381/` beside the ten policies, exactly as the published 383
+asset does.
