@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -45,7 +46,41 @@ DEFAULT_LEG = SHARED / "p2_code_repair_2026-12-05" / "lightning_legs" / "m2b"
 DEFAULT_QUARANTINE = (
     SHARED / "p2_code_repair_2026-12-05" / "lightning_legs" / "m2b_contaminated"
 )
+# The 381-era bundle.  It was deleted on 2026-12-07 (accidentally, by another
+# agent, while this leg was running).  Everything the final pass needs from it
+# has been recovered into recovery_2026-12-07/:
+#
+#   * rl_policies_381/  the ten 381 RL training logs, taken from the published
+#     paper-artifacts-383 release asset (paper-artifacts-383-rl-policies-382.zip,
+#     which carries them as training_logs_381/);
+#   * m2a_contaminated_429/  the 381-era 429-quarantine evidence, from the
+#     published paper-artifacts-381-m2a-contaminated-429.zip asset;
+#   * m2b_381/  the 381-era legacy M2b leg, from the published
+#     paper-artifacts-381-m2b.zip asset (byte-identical to the 383 bundle's own
+#     m2b/ leg, verified cell by cell);
+#
+# and the 381-era screen leg's own cells (the pre-repair m2a leg that the M2b
+# leg's basis was measured on) survive in
+# stage4_verify/lightning_383/synth383/m2a, which the legacy-quarantine and
+# screen-repair-status checks read.
+#
+# bundle_381/ gathers them back into one bundle-shaped directory.
+# The paths are overridable so a future run can point at a restored bundle.
 BUNDLE_381 = SHARED / "paper_artifacts_381"
+RECOVERY_381 = SHARED / "recovery_2026-12-07"
+BUNDLE_381_RECONSTRUCTED = RECOVERY_381 / "bundle_381"
+BUNDLE_381_M2A = Path(
+    os.environ.get(
+        "SAEA_BUNDLE_381_M2A",
+        str(SHARED / "stage4_verify" / "lightning_383" / "synth383" / "m2a"),
+    )
+)
+BUNDLE_381_QUARANTINE = Path(
+    os.environ.get(
+        "SAEA_BUNDLE_381_QUARANTINE",
+        str(RECOVERY_381 / "m2a_contaminated_429"),
+    )
+)
 
 FAILURES: list[str] = []
 
@@ -180,19 +215,14 @@ def main() -> int:
         [py, "docs/reviewer_response/check_m2b_commit_range.py", "--bundle", str(bundle)],
         strict=not args.dry_run,
     )
-
-    # ---- 6. the provenance and accounting checks ---------------------------
-    run(
-        "the M2b leg's commit range",
-        [py, "docs/reviewer_response/check_m2b_commit_range.py", "--bundle", str(bundle)],
-        strict=not args.dry_run,
-    )
     run(
         "the 381-era M2a quarantine paragraph",
         [
             py,
             "docs/reviewer_response/check_m2a_legacy_quarantine.py",
-            "--bundle-381", str(BUNDLE_381),
+            "--bundle-381", str(BUNDLE_381_RECONSTRUCTED),
+            "--m2a-dir", str(BUNDLE_381_M2A),
+            "--quarantine-dir", str(BUNDLE_381_QUARANTINE),
         ],
     )
     run(

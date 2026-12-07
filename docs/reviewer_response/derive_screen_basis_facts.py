@@ -36,14 +36,48 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import re
 from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-BUNDLE_381 = Path("/home/user/OpenBot/Shared/paper_artifacts_381")
-BUNDLE_382 = Path("/home/user/OpenBot/Shared/paper_artifacts_382")
-BUNDLE_383 = Path("/home/user/OpenBot/Shared/paper_artifacts_383")
+# The 381-era bundle was deleted on 2026-12-07 (accidentally, by another
+# agent, while the M2b lightning leg was running).  Its screen legs survive:
+# the pre-repair m2a leg in stage4_verify/lightning_383/synth383/m2a, the
+# m2b leg and the 429-quarantine evidence in recovery_2026-12-07/ (both
+# restored from the published paper-artifacts-383 release assets).  They are
+# gathered into a reconstructed bundle at
+# recovery_2026-12-07/bundle_381, whose m2b and m2a_contaminated_429 legs
+# have the same cell counts (60 and 43) and the same cell manifests as the
+# deleted originals.
+#
+# The 382 bundle was deleted too.  The 383 bundle's matrix leg IS the
+# repaired 382 matrix the paper cites (same reviewed_commit 7c2d4a0b, same
+# 168-step basis), so 383 stands in for 382 here.
+#
+# The paths are overridable so a future run can point at a restored bundle.
+BUNDLE_381 = Path(
+    os.environ.get(
+        "SAEA_BUNDLE_381",
+        "/home/user/OpenBot/Shared/recovery_2026-12-07/bundle_381",
+    )
+)
+BUNDLE_382 = Path(
+    os.environ.get(
+        "SAEA_BUNDLE_382", "/home/user/OpenBot/Shared/paper_artifacts_383"
+    )
+)
+BUNDLE_383 = Path(
+    os.environ.get(
+        "SAEA_BUNDLE_383", "/home/user/OpenBot/Shared/paper_artifacts_383"
+    )
+)
+RECOVERY_381 = Path(
+    os.environ.get(
+        "SAEA_RECOVERY_381", "/home/user/OpenBot/Shared/recovery_2026-12-07"
+    )
+)
 
 SCREEN_LEGS = ("m2a", "m2b", "m2a_contaminated_429", "m2b_contaminated_429")
 

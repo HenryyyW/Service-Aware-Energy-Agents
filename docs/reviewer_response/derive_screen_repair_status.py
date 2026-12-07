@@ -29,8 +29,25 @@ import json
 import os
 from pathlib import Path
 
-B382 = Path("/home/user/OpenBot/Shared/paper_artifacts_382/matrix")
-B381 = Path("/home/user/OpenBot/Shared/paper_artifacts_381")
+B382 = Path(
+    os.environ.get(
+        "SAEA_BUNDLE_382_MATRIX",
+        "/home/user/OpenBot/Shared/paper_artifacts_383/matrix",
+    )
+)
+# The 381-era bundle and the 382 bundle were both deleted on 2026-12-07
+# (accidentally, by another agent, while the M2b lightning leg was running).
+# The 381-era screen leg survives in stage4_verify/lightning_383/synth383/m2a
+# -- the same pre-repair leg, cell for cell -- and the repaired matrix it is
+# compared against survives in paper_artifacts_383/matrix (the 383 bundle's
+# matrix leg IS the repaired 382 matrix the paper cites).  Both paths are
+# overridable so a future run can point at a restored bundle.
+B381 = Path(
+    os.environ.get(
+        "SAEA_BUNDLE_381_M2A",
+        "/home/user/OpenBot/Shared/stage4_verify/lightning_383/synth383/m2a",
+    )
+)
 # The output path can be redirected with SAEA_SCREEN_REPAIR_STATUS_OUT so the
 # committed copy in the repository is regenerated from this script rather than
 # edited by hand.
@@ -120,7 +137,7 @@ def compare_actions(a: Path, b: Path, nsteps: int):
     return diffs, obs_examples
 
 
-screen_cell = B381 / "m2a" / SCENARIO / f"{SCENARIO}_{CONTROLLER}_{SEED}"
+screen_cell = B381 / SCENARIO / f"{SCENARIO}_{CONTROLLER}_{SEED}"
 matrix_cell = B382 / "pool_tou" / SCENARIO / f"{SCENARIO}_{CONTROLLER}_{SEED}"
 
 n_screen, solar_screen = solar_kwh(screen_cell, STEPS)

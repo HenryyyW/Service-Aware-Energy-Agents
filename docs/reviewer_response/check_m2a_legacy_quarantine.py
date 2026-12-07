@@ -38,9 +38,17 @@ CELL = "scenario_d_llm_agent_123"
 QUARANTINE_DIR = "m2a_contaminated_429"
 
 
-def attempts(bundle_381: Path) -> List[Dict[str, object]]:
-    """The quarantined attempts of the cell, from the 381-era bundle."""
-    pattern = str(bundle_381 / QUARANTINE_DIR / f"*__{CELL}__*")
+def attempts(bundle_381: Path, quarantine_dir: Path = None) -> List[Dict[str, object]]:
+    """The quarantined attempts of the cell, from the 381-era bundle.
+
+    ``quarantine_dir`` overrides where the quarantined attempts are read
+    from.  The 381-era bundle was deleted on 2026-12-07, so the evidence is
+    now read from the recovered copy of the published release asset
+    (recovery_2026-12-07/m2a_contaminated_429/), which holds the same cell
+    directories.
+    """
+    root = Path(quarantine_dir) if quarantine_dir else bundle_381 / QUARANTINE_DIR
+    pattern = str(root / f"*__{CELL}__*")
     out = []
     for d in sorted(glob.glob(pattern)):
         cell = Path(d)
@@ -62,15 +70,21 @@ def attempts(bundle_381: Path) -> List[Dict[str, object]]:
     return out
 
 
-def usable_runs(bundle_381: Path) -> int:
+def usable_runs(bundle_381: Path, m2a_dir: Path = None,
+                quarantine_dir: Path = None) -> int:
     """The 381-era leg's usable base LLM-arm runs.
 
     A quarantined cell that was never re-run contributes no number, so the
     usable count is the published base cells minus the ones that were left
     out.  The base cells are the LLM-arm cells that are not repeats.
+
+    ``m2a_dir`` overrides where the leg's own cells are read from (the
+    381-era bundle's ``m2a/`` was deleted; the same pre-repair leg survives
+    in stage4_verify/lightning_383/synth383/m2a).
     """
     published = set()
-    for p in glob.glob(str(bundle_381 / "m2a" / "scenario_*" / "*")):
+    leg = Path(m2a_dir) if m2a_dir else bundle_381 / "m2a"
+    for p in glob.glob(str(leg / "scenario_*" / "*")):
         name = Path(p).name
         if not (Path(p) / "manifest.json").is_file():
             continue
@@ -79,14 +93,15 @@ def usable_runs(bundle_381: Path) -> int:
         if name.endswith("_r2"):
             continue
         published.add(name)
-    left_out = {a["run_id"] for a in attempts(bundle_381)}
+    left_out = {a["run_id"] for a in attempts(bundle_381, quarantine_dir)}
     return len(published - left_out)
 
 
-def check(tex: str, bundle_381: Path) -> List[str]:
+def check(tex: str, bundle_381: Path, m2a_dir: Path = None,
+          quarantine_dir: Path = None) -> List[str]:
     """The problems found (empty list = the paragraph holds)."""
     problems: List[str] = []
-    att = attempts(bundle_381)
+    att = attempts(bundle_381, quarantine_dir)
     if len(att) != 2:
         problems.append(f"expected 2 quarantined attempts, found {len(att)}")
         return problems
@@ -97,7 +112,7 @@ def check(tex: str, bundle_381: Path) -> List[str]:
     validity = {round(float(a["validity"]), 4) for a in att}
     costs = sorted(float(a["cost"]) for a in att)
     spread = costs[-1] / costs[0] if costs[0] else 0.0
-    usable = usable_runs(bundle_381)
+    usable = usable_runs(bundle_381, m2a_dir, quarantine_dir)
 
     # what the paper says, with the numbers as the paper writes them
     cell_tex = CELL.replace("_", r"\_")
@@ -145,6 +160,28 @@ def main() -> int:
         type=Path,
         help="the 381-era bundle (the leg that quarantined the cell)",
     )
+    ap.add_argument(
+        "--m2a-dir",
+        type=Path,
+        default=None,
+        help=(
+            "where the 381-era screen leg's own cells live (default: "
+            "<bundle-381>/m2a).  The 381 bundle was deleted on 2026-12-07; "
+            "the same pre-repair leg survives in "
+            "stage4_verify/lightning_383/synth383/m2a."
+        ),
+    )
+    ap.add_argument(
+        "--quarantine-dir",
+        type=Path,
+        default=None,
+        help=(
+            "where the quarantined attempts live (default: "
+            "<bundle-381>/m2a_contaminated_429).  The recovered copy of the "
+            "published release asset is recovery_2026-12-07/"
+            "m2a_contaminated_429."
+        ),
+    )
     ap.add_argument("--tex", type=Path, default=TEX)
     args = ap.parse_args()
     bundle = args.bundle_381.resolve()
@@ -152,13 +189,13 @@ def main() -> int:
         print(f"[legacy-quarantine] bundle not found: {bundle}", file=sys.stderr)
         return 2
     tex = args.tex.read_text()
-    problems = check(tex, bundle)
+    problems = check(tex, bundle, args.m2a_dir, args.quarantine_dir)
     if problems:
         print("[legacy-quarantine] FAIL:", file=sys.stderr)
         for p in problems:
             print(f"  {p}", file=sys.stderr)
         return 1
-    att = attempts(bundle)
+    att = attempts(bundle, args.quarantine_dir)
     print(
         f"[legacy-quarantine] OK: {CELL} --- {len(att)} attempts, "
         f"{att[0]['errors']} backend error(s), {att[0]['n429']} x 429, "
@@ -166,7 +203,8 @@ def main() -> int:
         f"{att[0]['validity']:.4f}, costs "
         f"{min(float(a['cost']) for a in att):.2f} and "
         f"{max(float(a['cost']) for a in att):.2f} USD, "
-        f"{usable_runs(bundle)} usable LLM-arm runs in that leg"
+        f"{usable_runs(bundle, args.m2a_dir, args.quarantine_dir)} usable "
+        "LLM-arm runs in that leg"
     )
     return 0
 

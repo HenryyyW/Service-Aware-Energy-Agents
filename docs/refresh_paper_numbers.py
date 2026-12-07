@@ -1061,12 +1061,51 @@ def build_quantities(b: Bundle) -> List[Q]:
         line_re=r"EV service, by contrast, is fully",
         source="matrix/pool_tou ev_completion_rate, scenario A per-arm means and the scenario B ceiling")
 
-    # -- RL is the most expensive controller --------------------------------
-    rl_costs = [central_arm(b.kpi("pool_tou", sc, "rl", "total_cost")) for sc in SCENARIOS]
-    rl_lit = ", ".join(f"${f(c)}$" for c in rl_costs)
-    add("abstract.rl_most_expensive", "REGEN", {"costs_A_E": [f(c) for c in rl_costs]},
-        [rl_lit], line_re=r"expensive controller in every scenario",
-        source="matrix/pool_tou rl_single total_cost mean per scenario")
+    # -- RL is the most expensive controller (where the bundle says so) ------
+    # The paper used to say "the most expensive controller in every
+    # scenario", but the pool-TOU leg's scenario B is priced by
+    # multi_agent above rl.  The claim is therefore derived: the arm's rank
+    # per scenario decides which scenarios it may be called the most
+    # expensive in, and the medians that go with it.
+    rl_costs = {sc: central_arm(b.kpi("pool_tou", sc, "rl", "total_cost"))
+                for sc in SCENARIOS}
+    rl_top: List[str] = []
+    rl_second: List[str] = []
+    rl_top_arm: Dict[str, str] = {}
+    rl_top_cost: Dict[str, float] = {}
+    for sc in SCENARIOS:
+        arms = {c: central_arm(b.kpi("pool_tou", sc, c, "total_cost"))
+                for c in ("rule_based", "centralized", "mpc", "multi_agent", "rl")}
+        order = sorted(arms, key=lambda c: arms[c])
+        if order[-1] == "rl":
+            rl_top.append(sc)
+        elif order[-2] == "rl":
+            rl_second.append(sc)
+            rl_top_arm[sc] = order[-1]
+            rl_top_cost[sc] = arms[order[-1]]
+    letters = "/".join(sc[-1].upper() for sc in rl_top)
+    top_lit = ", ".join(f"${f(rl_costs[sc])}$" for sc in rl_top)
+    second_lit = ""
+    if rl_second:
+        sc = rl_second[0]
+        second_lit = (
+            f"second-most expensive in {sc[-1].upper()} "
+            f"(${f(rl_costs[sc])}$ USD, behind "
+            f"\\agent{{{ctrl_tex(rl_top_arm[sc])}}}'s "
+            f"${f(rl_top_cost[sc])}$)"
+        )
+    add("abstract.rl_most_expensive", "REGEN",
+        {"costs": {sc: f(rl_costs[sc]) for sc in SCENARIOS},
+         "most_expensive_in": [sc[-1].upper() for sc in rl_top],
+         "second_most_expensive_in": [sc[-1].upper() for sc in rl_second],
+         "second_most_expensive_behind": {
+             sc: {"arm": rl_top_arm[sc], "cost": f(rl_top_cost[sc])}
+             for sc in rl_second}},
+        [f"The RL arm is the most expensive controller in {letters}",
+         top_lit, second_lit],
+        line_re=r"expensive controller in",
+        source="matrix/pool_tou per-scenario cost medians by controller (the "
+               "arm's rank per scenario decides the claim)")
 
     # -- Scenario C grid exchange (energy basis) ----------------------------
     gc = {}

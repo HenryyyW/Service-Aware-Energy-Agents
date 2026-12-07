@@ -584,8 +584,9 @@ all $p_{\mathrm{Holm}} < 0.0001$) and
 completes $0.420$ (A), $0.193$ (B), $0.420$ (C) of EV departure requirements
 against \agent{mpc}'s $0.997$/$0.102$/$0.991$: neither cost-minimal nor
 service-maximal, reported at that measured level. The RL arm is the most
-expensive controller in every scenario ($514.42$, $406.24$, $483.16$,
-$514.42$, $514.42$ USD median) and its retrained tabular policy leaves its
+expensive controller in A/C/D/E ($514.42$, $483.16$, $514.42$, $514.42$ USD
+median) and second-most expensive in B ($406.24$ USD, behind
+\agent{multi\_agent}'s $456.76$), and its retrained tabular policy leaves its
 observation coverage at most once per episode (unseen states in 0--1 of 168
 steps across the 50 RL runs; the RL fallback disclosure below) so the RL rows
 are read as near-pure-policy results with that disclosure. Under the
@@ -644,11 +645,12 @@ also bill differently under LMP ($-23.35$, $-82.58$, $-19.79$ USD for
 rule-based, multi-agent and centralized in A). The two legs agree on the
 cost-minimal arm in every scenario --- \agent{rule\_based} in A/C/D/E and
 \agent{mpc} in B (paired $+82.72 \pm 2.95$, $+10.77 \pm 8.02$, $+82.88 \pm 3.68$,
-$+82.83 \pm 2.81$ USD for centralized in A/B/C/E on the LMP leg) --- so the
+$+82.83 \pm 2.81$ USD for multi-agent in A/B/C/E on the LMP leg) --- so the
 regime switch re-bills and re-dispatches the price-aware arms without
 reordering the field. On the LMP leg's own 4th/5th order C is rl then mpc (on
-pool TOU it is mpc then rl), and the B 4th/5th pair is multi-agent then rl,
-overlapping by $1.11$ USD.
+pool TOU it is mpc then rl), and in B the adjacent pair rule-based |
+multi-agent (3rd/4th) overlaps by $1.11$ USD, the 4th/5th pair
+(multi-agent, rl) being disjoint.
 
 \textbf{Dispatch sensitivity is not billing sensitivity.} Cost is a function of
 prices on a fixed trajectory, so identical dispatch across regimes does not
