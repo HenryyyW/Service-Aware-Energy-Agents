@@ -2009,10 +2009,20 @@ def build_quantities(b: Bundle) -> List[Q]:
             n_bad = len(bad)
             if n_bad == 0:
                 quarantine_lit = "the final M2b run experienced none"
+            elif never_clean:
+                # Some cell(s) never produced a clean attempt, so they
+                # contribute no number.  The literal must not claim that
+                # every quarantined attempt was re-run clean.
+                quarantine_lit = (
+                    f"the final M2b run quarantined {n_bad} attempt(s) "
+                    f"({cause_phrase}); {len(never_clean)} cell(s) were never "
+                    "republished clean and contribute no number"
+                )
             else:
                 quarantine_lit = (
                     f"the final M2b run quarantined {n_bad} attempt(s) "
-                    f"({cause_phrase}), each re-run and published clean")
+                    f"({cause_phrase}), each re-run and published clean"
+                )
             add("m2b.quarantine", "REGEN",
                 {"attempts": len(attempts), "quarantined": n_bad,
                  "cells_retried": len(retried), "cells_never_clean": len(never_clean),
