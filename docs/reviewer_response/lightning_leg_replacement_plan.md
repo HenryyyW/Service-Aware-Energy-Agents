@@ -853,3 +853,79 @@ bundle. Rehearsed against the 384-shaped rehearsal bundle: the applier's dry
 run reports the six mechanical replacements and the one wording flip (the
 caption's reference clause, whose derived wording moves with the leg), and
 every other check passes.
+
+## 2026-12-07 — the 381 bundle and the M2b leg's output root were deleted under the runner
+
+Another agent deleted two directories under `/home/user/OpenBot/Shared/`
+while the M2b lightning leg was running:
+
+* `Shared/paper_artifacts_381` (3.5 GB) — the 381-era bundle of record;
+* `Shared/p2_code_repair_2026-12-05` (3.1 GB) — the whole lightning-leg tree,
+  including the M2b leg's output root.
+
+`Shared/paper_artifacts_382` was already gone before that (its matrix leg is
+the one the 383 bundle carries), and `venv-cl302-cpu` was already missing.
+`clver-measure` (271 M), `saea-381-fullepisode-storage` (1.4 G),
+`paper_artifacts` (905 M), `paper_artifacts_383` (1.9 G) and
+`stage4_verify` (3.0 G) all survive.
+
+**On-disk recovery is not available.** The volume is ext4 on `/dev/sda2`,
+which is `brw-rw---- root:disk`; the user is not in the `disk` group,
+`sudo -n` is refused, `debugfs` on the device returns "Permission denied",
+`extundelete`/`testdisk` are not installed, and there is no Trash directory.
+
+**The content is recoverable, and has been.** Two independent sources:
+
+* the published `paper-artifacts-383` GitHub release (repository
+  `HenryyyW/Service-Aware-Energy-Agents`) carries
+  `paper-artifacts-381-m2b.zip` (34,368,689 B),
+  `paper-artifacts-381-m2a-contaminated-429.zip` (36,069,082 B) and
+  `paper-artifacts-383-rl-policies-382.zip` (156,889 B, which carries the
+  ten `training_logs_381/`);
+* `Shared/stage4_verify/lightning_383/{synth383,rehearse383}` still hold the
+  381-era `m2a`, `m2b` and `m2a_contaminated_429` legs (commit `9f413f3e`,
+  `timestep_minutes=15`, no `effective_timestep_minutes`).
+
+What was restored, and how it was verified:
+
+| restored | from | check |
+| --- | --- | --- |
+| `recovery_2026-12-07/m2b_381/` (60 cells) | the published m2b zip | all 60 `manifest.json` files byte-identical to the 383 bundle's own `m2b/` leg |
+| `recovery_2026-12-07/m2a_contaminated_429/` (897 files) | the published 429-quarantine zip | `check_m2a_legacy_quarantine.py` passes: 2 attempts, 1 backend error, 1 x 429, 1 fallback, validity 0.9583, 82.90 and 229.27 USD, 99 usable LLM-arm runs |
+| `recovery_2026-12-07/rl_policies_381/` (ten training logs) | the published rl-policies zip | the ten `rl_policies_382/` policies are byte-identical to the 381 policies (all ten SHA-256 match), so the logs are the 381 logs |
+| `recovery_2026-12-07/bundle_381/` (a bundle-shaped reconstruction) | hard links to the above + `synth383/m2a` | `m2b` 60 cells and `m2a_contaminated_429` 43 cells, matching the committed `screen_basis_facts.json` exactly |
+
+The two repo-resident derivations that read the deleted bundles now read the
+recovered material and reproduce their committed outputs exactly:
+`derive_screen_repair_status.py` (26/26 keys) and
+`derive_screen_basis_facts.py` (96/96 keys, with the 383 bundle's matrix leg
+standing in for the 382 bundle's — same reviewed commit `7c2d4a0b`, same
+168-step basis). `run_final_pass_384.py` points the legacy-quarantine step at
+the reconstruction, and every path is overridable so a future run can point
+at a restored bundle.
+
+**What was not recoverable: the M2b leg's completed cells 1--28.** The runner
+survived the deletion because its stdout/stderr file descriptors point at the
+deleted log's inode, and it kept creating cells as it went, but the 28 cell
+directories it had already finished are gone. The runner's own log was
+salvaged through `/proc/<pid>/fd/` into
+`recovery_2026-12-07/m2b_lightning_resume2.log.recovered` (46 lines, cells
+1--29 with their costs, backend errors and fallback counts), together with
+`cell_verified_e_123.run_output.log.recovered`.
+
+**Two protections are now in place.**
+
+* A hard-link mirror, `Shared/mirror_m2b_leg.sh` →
+  `Shared/lightning_m2b_mirror/`, sweeps the leg every 120 s, so a deletion
+  of the source tree can no longer take the artefacts with it.
+* `Shared/recovery_m2b_rerun.sh` waits for the in-flight runner to exit and
+  then re-runs the same 60-cell plan with the same model, budget, timeout
+  and retry policy. The runner's own cached check skips the cells that
+  survive on disk and re-runs only the lost ones, so the leg stays a single
+  unpooled pass over the 60 planned cells. This is a re-run for lost
+  artefacts, not a re-measurement for a better number.
+
+The re-run is a cost, not a blocker: the plan, the model, the budget and the
+retry policy are unchanged, and the re-run cells' `git_commit` is the repo
+HEAD at the time, which touches no runtime path (`src/`, `experiments/`,
+`configs/`) — so `check_m2b_commit_range.py` still holds.
