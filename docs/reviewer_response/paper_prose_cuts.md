@@ -539,3 +539,53 @@ and the wrong metric label.
 Build after the correction: **26 pages** (window [20, 26]), 0 undefined
 references, 5 overfull hboxes of a budget of 5 --- the correction is
 page-neutral.
+
+## The paper claimed a partial overlap with the reference that the intervals contradict (2026-12-07)
+
+The main text's cost sentence ended "and the deterministic reference 183.03
+[117.96, 219.84] **partially**", and the appendix's "The cost of recovery"
+paragraph said the two epochs' verified arms "both overlap the reference
+**only partially**".
+
+Both are words, not numbers, so the mechanical applier could not move them
+--- and both are false. The recovery epoch's verified interval is
+[325.93, 421.17] and the bundle of record's reference interval is
+[117.96, 219.84]: the two do not overlap at all (width 0.00 USD), because
+the reference lies entirely below the arm. Only the *detection* epoch's
+verified interval [120.28, 172.66] overlaps the reference, and only partly
+(52.38 USD). The same word class was already handled for the
+verified-vs-unverified comparison (`m2b.intervals_wording`, which derives
+"disjoint" from the overlap width); the reference comparison had no such
+derivation, so the stale word would have survived a leg swap.
+
+The wording is now derived from the overlap widths, in three places:
+
+* the appendix caption's "detection-epoch verified vs the reference
+  intervals ... " and "recovery-epoch verified vs unverified intervals ..."
+  clauses (`m2b.overlaps`, via `pair_wording()`): a zero width yields "are
+  disjoint", a positive one "overlap by N USD";
+* the main text's recovery-epoch clause (`m2b.prose_headline`, via
+  `recovery_cost_clause()`): it states the relation against the unverified
+  arm and against the reference, and both are derived;
+* the appendix's "cost of recovery" paragraph (new quantity
+  `m2b.prose_appendix_cost`, via `appendix_cost_clause()`): it states the
+  widths instead of claiming a partial overlap.
+
+The quantities' scopes were also tightened: the caption's scope named the
+word "are", so it would have stopped finding the caption the moment the
+derived wording changed; it now names the pair ("detection-epoch verified
+vs unverified intervals"), which is stable across both variants and still
+matches the M2b caption and not the M2a screen's caption.
+
+New test `tests/test_paper_m2b_reference_wording.py` (7 tests) pins the
+derivation and the paper's state, and asserts that the word "partially" is
+gone from the paper.
+
+Gate after the change: refresh **131 quantities, 129 reproduced, 0
+mismatched, 2 external** (383 alone); the applier's dry run reports **0
+"need a manual edit"** against the bundle of record and, against a
+384-shaped rehearsal bundle, **6 mechanical replacements and exactly one
+flagged wording flip** (the caption's reference clause, which the leg's
+new numbers make disjoint) --- the applier refuses to guess a word, which
+is the point. Build: **26 pages**, 0 undefined references, 5 overfull
+hboxes of a budget of 5 --- page-neutral. Full suite: **973 passed**.

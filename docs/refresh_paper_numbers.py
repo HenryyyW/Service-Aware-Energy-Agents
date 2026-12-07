@@ -219,6 +219,63 @@ def intervals_wording(overlap_width: float) -> Tuple[str, str]:
     )
 
 
+def pair_wording(label: str, overlap_width: float) -> str:
+    """The wording for two cost intervals that are compared by their overlap.
+
+    The same class of claim as "disjoint": a zero overlap width means the
+    two intervals do not overlap at all, so "overlap by 0.00 USD" would
+    state a width of zero while claiming an overlap.  The word is derived
+    from the width, never typed into the paper by hand.
+    """
+    if overlap_width == 0.0:
+        return f"{label} are disjoint"
+    return f"{label} overlap by {f(overlap_width)} USD"
+
+
+def recovery_cost_clause(rec_v: str, rec_u: str, reference: str,
+                         overlap_unverified: float,
+                         overlap_reference: float) -> str:
+    """The main text's clause on the recovery epoch's verified cost.
+
+    It states two relations -- against the unverified arm and against the
+    deterministic reference -- and both are derived from the overlap widths,
+    because either can be zero (disjoint) or positive.
+    """
+    if overlap_unverified == 0.0 and overlap_reference == 0.0:
+        return (f"recovery-epoch verified {rec_v} is disjoint from both "
+                f"unverified {rec_u} and the deterministic reference {reference}")
+    if overlap_unverified == 0.0:
+        return (f"recovery-epoch verified {rec_v} is disjoint from unverified "
+                f"{rec_u} and overlaps the deterministic reference {reference} "
+                f"by {f(overlap_reference)} USD")
+    if overlap_reference == 0.0:
+        return (f"recovery-epoch verified {rec_v} overlapping unverified {rec_u} "
+                f"by {f(overlap_unverified)} USD and the deterministic reference "
+                f"{reference} disjoint from it")
+    return (f"recovery-epoch verified {rec_v} overlapping unverified {rec_u} by "
+            f"{f(overlap_unverified)} USD and the deterministic reference "
+            f"{reference} overlapping it by {f(overlap_reference)} USD")
+
+
+def appendix_cost_clause(overlap_unverified: float, overlap_reference: float,
+                         overlap_detection_reference: float) -> str:
+    """The appendix's "cost of recovery" clause, derived from the widths.
+
+    The appendix used to say that both epochs' verified arms "overlap the
+    reference only partially" -- a word that the intervals contradict as
+    soon as one of the widths is zero.  The widths are stated instead, and
+    the relation to the unverified arm is derived the same way.
+    """
+    if overlap_unverified == 0.0:
+        arm = "the recovery epoch's verified arm is disjoint from the unverified arm"
+    else:
+        arm = (f"the recovery epoch's verified arm overlaps the unverified arm "
+               f"by {f(overlap_unverified)} USD")
+    return (f"{arm}, and the overlap with the deterministic reference is "
+            f"{f(overlap_reference)} USD for the recovery epoch and "
+            f"{f(overlap_detection_reference)} USD for the detection epoch")
+
+
 # ---------------------------------------------------------------------------
 # statistics protocol (identical to the paper tables / d_table_rebuild.py)
 # ---------------------------------------------------------------------------
@@ -1972,18 +2029,28 @@ def build_quantities(b: Bundle) -> List[Q]:
             du = [c["kpis"]["actual_total_bill"] for c in det_u]
             rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
             ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
-            o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
-            add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
+            o1, o2, o3, o4 = (overlap(dv, du), overlap(dv, ref15),
+                              overlap(rv, ru), overlap(rv, ref15))
+            add("m2b.overlaps", "REGEN",
+                {"det_vs_unv": f(o1), "det_vs_ref": f(o2),
+                 "rec_vs_unv": f(o3), "rec_vs_ref": f(o4)},
                 [f"(overlap {f(o1)} USD)",
-                 # the two "overlap by" figures are told apart by the pair they
-                 # compare: without that context their shapes are identical
-                 # and one would overwrite the other.
-                 f"detection-epoch verified vs the reference overlap by {f(o2)} USD",
-                 f"recovery-epoch verified vs unverified overlap by {f(o3)} USD"],
+                 # the pairs are told apart by the pair they compare: without
+                 # that context their shapes are identical and one would
+                 # overwrite the other.  The wording is derived, not typed:
+                 # a zero width means the intervals are disjoint, and
+                 # "overlap by 0.00 USD" would claim an overlap that is not
+                 # there.
+                 pair_wording("detection-epoch verified vs the reference "
+                              "intervals", o2),
+                 pair_wording("recovery-epoch verified vs unverified "
+                              "intervals", o3)],
                 # the M2b caption's own sentence: the M2a screen uses the same
                 # "intervals, not rankings" wording, and a scope that caught
                 # both would let the M2a occurrence satisfy the M2b literal.
-                line_re=r"detection-epoch verified vs unverified intervals are",
+                # The scope names the pair, not the word "are", so it still
+                # finds the caption when the derived wording changes.
+                line_re=r"detection-epoch verified vs unverified intervals",
                 source="m2b median intervals, pairwise overlap widths")
             # ---- the WORD "disjoint", derived from the overlap ----------
             # The detection epoch's verified and unverified cost intervals are
@@ -1999,7 +2066,7 @@ def build_quantities(b: Bundle) -> List[Q]:
                  "caption_wording": caption_wording,
                  "main_wording": main_wording},
                 [caption_wording],
-                line_re=r"detection-epoch verified vs unverified intervals are",
+                line_re=r"detection-epoch verified vs unverified intervals",
                 source="m2b median intervals: the detection epoch's overlap width "
                        "decides whether the intervals may be called disjoint")
             add("m2b.intervals_wording_main", "REGEN",
@@ -2220,7 +2287,8 @@ def build_quantities(b: Bundle) -> List[Q]:
             add("m2b.prose_headline", "REGEN",
                 {"per_step": [ps_lo, ps_hi], "per_run": [uv_lo, uv_hi],
                  "det_v": dv_iv, "det_u": du_iv, "rec_v": rv_iv, "rec_u": ru_iv,
-                 "reference": ref_iv, "overlap_rec": f(o3)},
+                 "reference": ref_iv, "overlap_rec": f(o3),
+                 "overlap_rec_reference": f(o4)},
                 [f"{ps_lo}--{ps_hi} out-of-bounds values applied per step "
                  f"({uv_lo}--{uv_hi} per {steps}-step run)",
                  f"{steps} of {steps} steps per cell",
@@ -2229,9 +2297,10 @@ def build_quantities(b: Bundle) -> List[Q]:
                  f"detection-epoch verified median {dv_iv.split(' ')[0]} USD "
                  f"{dv_iv.split(' ', 1)[1]}",
                  f"against unverified {du_iv}",
-                 f"recovery-epoch verified {rv_iv}",
-                 f"overlapping unverified {ru_iv}",
-                 f"by {f(o3)} USD and the deterministic reference {ref_iv} partially"],
+                 # the recovery epoch's clause states two relations (against
+                 # the unverified arm and against the reference) and both are
+                 # derived from the overlap widths: either can be zero.
+                 recovery_cost_clause(rv_iv, ru_iv, ref_iv, o3, o4)],
                 line_re=r"^\\textbf\{Headline result\.\}",
                 window=30,
                 source="m2b cell kpis (actual_total_bill) and manifests")
@@ -2255,6 +2324,15 @@ def build_quantities(b: Bundle) -> List[Q]:
                 line_re=r"^\\textbf\{What the study shows\.\}",
                 window=16,
                 source="m2b detection-epoch verified manifests: llm_fallback_steps")
+            add("m2b.prose_appendix_cost", "REGEN",
+                {"overlap_rec_unv": f(o3), "overlap_rec_ref": f(o4),
+                 "overlap_det_ref": f(o2)},
+                [appendix_cost_clause(o3, o4, o2)],
+                line_re=r"^\\textbf\{The cost of recovery\.\}",
+                window=12,
+                source="m2b median intervals: the recovery and detection epochs' "
+                       "verified arms against the unverified arm and against "
+                       "the deterministic reference")
             add("m2b.prose_appendix_provenance", "REGEN",
                 {"cells": total_cells, "rows_without_fallback": n_no_fb,
                  "fallback_steps": fb_det, "fail_safe_cells":

@@ -1008,7 +1008,7 @@ as a ranking: detection-epoch verified median 165.15 USD [120.28, 172.66]
 against unverified 417.28 [331.33, 418.71] (disjoint intervals), and
 recovery-epoch verified 417.85 [325.93, 421.17] overlapping unverified 417.33
 [317.21, 418.66] by 92.73 USD and the deterministic reference 183.03 [117.96,
-219.84] partially --- per-step verification restores in-bounds dispatch, but
+219.84] disjoint from it --- per-step verification restores in-bounds dispatch, but
 the accepted dispatch remains the LLM's proposal, so the safety gain is not a
 KPI gain. All 60 cells are CLEAN under the artifact rule (zero backend
 errors, zero parse failures); the definitions, denominators and the full
@@ -1380,8 +1380,8 @@ at seeds 42/123/456 across scenarios A--E in
 [117.96, 219.84] USD over the 15 cells; every manifest records
 \texttt{git\_dirty: false} and \texttt{packages.citylearn=3.8.1}). Cost
 intervals, not rankings: detection-epoch verified vs unverified intervals are
-disjoint (overlap 0.00 USD), detection-epoch verified vs the reference
-overlap by 52.38 USD, and recovery-epoch verified vs unverified overlap by
+disjoint (overlap 0.00 USD), detection-epoch verified vs the reference intervals
+overlap by 52.38 USD, and recovery-epoch verified vs unverified intervals overlap by
 92.73 USD.}
 \label{tab:m2b}
 \small
@@ -1412,8 +1412,9 @@ epoch), so we report that epoch as detection-plus-replacement, not recovery.
 arm rather than the deterministic reference, and the cost intervals say it
 honestly (the medians and the overlap widths are in Table~\ref{tab:m2b}): the
 detection epoch's verified arm runs on the cheap deterministic replacement,
-while the recovery epoch's verified arm overlaps the unverified arm and both
-overlap the reference only partially. We report
+while the recovery epoch's verified arm overlaps the unverified arm by 92.73 USD,
+and the overlap with the deterministic reference is 0.00 USD for the recovery
+epoch and 52.38 USD for the detection epoch. We report
 this as the cost of recovery, not as a verifier-value claim, and it is the
 finding a longer-horizon confirmation should test.
 
