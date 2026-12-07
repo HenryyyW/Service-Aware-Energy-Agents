@@ -1367,6 +1367,10 @@ def build_quantities(b: Bundle) -> List[Q]:
         refs[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
     unv, ver = arms["llm_agent"], arms["llm_agent_verified"]
     screens_ready = bool(unv and ver and refs)
+    # Whether the bundle's M2b leg is the superseded pre-repair-basis leg.
+    # Computed inside the screen section (it needs the M2b cells); defaulted
+    # here so the checks below can always read it.
+    m2b_superseded = False
 
     if screens_ready:
         add("m2a.usable_base", "REGEN",
@@ -1778,6 +1782,16 @@ def build_quantities(b: Bundle) -> List[Q]:
                 for arm in ("llm_agent", "llm_agent_verified")
             )
         )
+        # Is the bundle's M2b leg the leg of record, or the superseded
+        # pre-repair-basis leg?  The leg of record carries the repaired time
+        # base (``effective_timestep_minutes``); the superseded leg does not.
+        # The sentences that describe the leg of record (its model, its commit
+        # provenance) are skipped against the superseded leg rather than
+        # checked against the wrong leg.
+        for _cdir, _man, _res in m2b_cells:
+            if _man.get("effective_timestep_minutes") is None:
+                m2b_superseded = True
+                break
 
         # ---- the leg's attempt-level quarantine accounting ----------
         # The leg re-runs every cell whose attempt breaks the artifact rule,
@@ -2227,6 +2241,10 @@ def build_quantities(b: Bundle) -> List[Q]:
                 rid = row.get("run_id")
                 if rid and rid not in commit_order:
                     commit_order.append(rid)
+            if not commit_order:
+                # no attempt manifest: fall back to the cells' own order
+                commit_order = [man.get("run_id") or cdir.name
+                                for cdir, man, res in b.screen_cells("m2b", "*")]
             commit_list = []
             dirty_cells = 0
             counted = 0
@@ -2240,7 +2258,15 @@ def build_quantities(b: Bundle) -> List[Q]:
                     commit_list.append(commit)
                 if man.get("git_dirty"):
                     dirty_cells += 1
-            if not commit_list:
+            if m2b_superseded:
+                add("m2b.commit_provenance", "SKIP",
+                    {"note": "this bundle's M2b leg is the superseded "
+                             "pre-repair-basis leg; the commit sentence "
+                             "describes the leg of record, so check it against "
+                             "the 384 bundle or the live-leg overlay"},
+                    [], None,
+                    source="m2b cells' manifests: effective_timestep_minutes")
+            elif not commit_list:
                 add("m2b.commit_provenance", "SKIP",
                     {"note": "the M2b cells record no git_commit"},
                     [], None,
@@ -2394,16 +2420,6 @@ def build_quantities(b: Bundle) -> List[Q]:
     # would pass even if the M2b sentence named the wrong model.
     m2b_ident = b.screen_leg_model("m2b")
     m2b_model = m2b_ident["models"][0] if len(m2b_ident["models"]) == 1 else None
-    # Is the bundle's M2b leg the leg of record, or the superseded
-    # pre-repair-basis leg?  The leg of record carries the repaired time base
-    # (``effective_timestep_minutes``); the superseded leg does not.  The model
-    # sentence describes the leg of record, so against the superseded leg the
-    # check is skipped with a note rather than made vacuous.
-    m2b_superseded = False
-    for _cdir, _man, _res in b.screen_cells("m2b", "*"):
-        if _man.get("effective_timestep_minutes") is None:
-            m2b_superseded = True
-            break
     if m2b_model and not m2b_superseded:
         add("m2b.model_identity", "REGEN",
             {"model": m2b_model, "backends": m2b_ident["backends"],

@@ -445,3 +445,11 @@ hboxes; refresh **128 quantities, 126 reproduced, 0 mismatched, 2 external**
 (383 alone) and **110 / 108 / 0 / 2** (383 with the live-leg overlay); the
 round trip restores 53 corrupted numbers byte-identically (the model literal
 is skipped against the legacy bundle and is covered against the 384 bundle).
+
+The same rule now covers the appendix's commit sentence: the legacy bundle's
+M2b leg is the superseded pre-repair-basis leg, so `m2b.commit_provenance` is
+SKIP with a note there instead of "SKIP: the M2b cells record no git_commit"
+(which was the wrong reason --- the cells do record a commit; the bundle
+ships no attempt manifest to order them by). When no attempt manifest is
+shipped at all, the quantity now falls back to the cells' own order rather
+than giving up.
