@@ -453,3 +453,28 @@ SKIP with a note there instead of "SKIP: the M2b cells record no git_commit"
 ships no attempt manifest to order them by). When no attempt manifest is
 shipped at all, the quantity now falls back to the cells' own order rather
 than giving up.
+
+## The applier sees through the paper's `\allowbreak` (2026-12-07)
+
+The applier's dry run against the live leg reported **"needs a manual edit"**
+for the two model-identity quantities --- for a literal that was already
+correct. The cause: the paper breaks its long literals with LaTeX's
+`\allowbreak` hint (which typesets as nothing), the refresh check's `norm()`
+strips it, and the applier matched its shape against the **raw** text. The
+model literal in the tex is `\texttt{nvidia/nemotron-3.5-\allowbreak
+lightning-30b-a3b}`; the literal the applier was looking for was the
+unbroken form.
+
+The applier now matches the shape against the normalized text and rewrites
+the **original** text, so the hint and the line breaks survive. The refresh
+module gained `norm_map()` (the normalized text plus, for each character,
+the index it came from), and `norm()` is now that function's first half, so
+the two cannot drift apart.
+
+Gate after the change: the applier's dry run reports **0 "need a manual
+edit"** against both the legacy bundle (23 quantity groups, 53 literals
+already present) and the live-leg overlay; the round trip still restores 53
+corrupted numbers byte-identically; the refresh is unchanged at **128
+quantities, 126 reproduced, 0 mismatched, 2 external** (383 alone) and
+**110 / 108 / 0 / 2** (live-leg overlay). `tests/test_paper_m2b_applier.py`
+(5 tests) pins the behaviour.

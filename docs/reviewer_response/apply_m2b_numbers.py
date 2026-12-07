@@ -147,25 +147,36 @@ def apply_literal(
     rewritten with the derived numbers: the same quantity is repeated in
     several paragraphs (the abstract, the section, the conclusion, the
     appendix), and a stale copy next to a current one must move as well.
+
+    The shape is matched against the NORMALIZED text -- the paper breaks its
+    long literals with LaTeX's ``\\allowbreak`` hint (which typesets as
+    nothing), and the refresh check's norm() strips it -- and the rewrite
+    happens in the ORIGINAL text, so the hint and the line breaks survive.
     """
-    pattern = shape_pattern(literal)
-    matches = [
-        m
-        for m in pattern.finditer(tex)
-        if any(start <= m.start() < end for start, end in ranges)
-    ]
-    if not matches:
+    pattern = shape_pattern(refresh.norm(literal))
+    normalized, index = refresh.norm_map(tex)
+    # every normalized match, mapped back to the original text
+    spans = []
+    for match in pattern.finditer(normalized):
+        if not match.end():
+            continue
+        start = index[match.start()]
+        end = index[match.end() - 1] + 1
+        if not any(s <= start < e for s, e in ranges):
+            continue
+        spans.append((start, end))
+    if not spans:
         return tex, "not-found", ""
     new_numbers = literal_numbers(literal)
     pieces = []
     changed = 0
     last = 0
-    for match in matches:
-        matched = match.group(0)
+    for start, end in spans:
+        matched = tex[start:end]
         old_numbers = literal_numbers(matched)
         replacement = swap_numbers(matched, old_numbers, new_numbers)
         if replacement is None:
-            where = ", ".join(str(tex.count("\n", 0, m.start()) + 1) for m in matches)
+            where = ", ".join(str(tex.count("\n", 0, s) + 1) for s, _ in spans)
             return (
                 tex,
                 "manual",
@@ -173,15 +184,15 @@ def apply_literal(
                 f"{len(old_numbers)} number(s) and the literal "
                 f"{len(new_numbers)}: refusing to guess",
             )
-        pieces.append(tex[last : match.start()])
+        pieces.append(tex[last:start])
         pieces.append(replacement)
-        last = match.end()
+        last = end
         if replacement != matched:
             changed += 1
     pieces.append(tex[last:])
     new_tex = "".join(pieces)
-    where = ", ".join(str(tex.count("\n", 0, m.start()) + 1) for m in matches)
-    detail = f"{len(matches)} occurrence(s) at line(s) {where}; " f"{changed} rewritten"
+    where = ", ".join(str(tex.count("\n", 0, s) + 1) for s, _ in spans)
+    detail = f"{len(spans)} occurrence(s) at line(s) {where}; " f"{changed} rewritten"
     return new_tex, ("replaced" if changed else "already"), detail
 
 

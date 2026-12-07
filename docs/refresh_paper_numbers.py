@@ -143,14 +143,61 @@ def brace(value: float, digits: int = 0) -> str:
     return f"{f(value, digits)}".replace(",", "{,}") if digits else f"{int(rnd(value, 0)):,}".replace(",", "{,}")
 
 
+def norm_map(text: str) -> Tuple[str, List[int]]:
+    """``norm(text)`` plus, for every character of the result, its index in
+    the input.
+
+    The applier needs both halves: it matches a *shape* against the
+    normalized text and then writes the derived numbers back into the
+    ORIGINAL text, so it has to know where each normalized character came
+    from.  The two are produced in one pass so they cannot drift apart.
+    """
+    out: List[str] = []
+    idx: List[int] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("\\allowbreak", i):
+            k = i + len("\\allowbreak")
+            j = k
+            while j < n and text[j].isspace():
+                j += 1
+            if j < n and text[j] == "{":
+                j += 1
+                if j < n and text[j] == "}":
+                    j += 1
+                i = j
+                continue
+            if j > k:  # \allowbreak followed by whitespace
+                i = j
+                continue
+        ch = text[i]
+        if ch.isspace():
+            j = i
+            while j < n and text[j].isspace():
+                j += 1
+            out.append(" ")
+            idx.append(i)
+            i = j
+            continue
+        out.append(ch)
+        idx.append(i)
+        i += 1
+    while out and out[0] == " ":
+        out.pop(0)
+        idx.pop(0)
+    while out and out[-1] == " ":
+        out.pop()
+        idx.pop()
+    return "".join(out), idx
+
+
 def norm(text: str) -> str:
     # LaTeX break hints typeset as nothing: \allowbreak is a zero-width
     # penalty, and \allowbreak{} adds no space either.  They are stripped here
     # so the paper can break a long model literal across lines (the literal is
     # unbreakable otherwise) without changing the literal the checks look for.
-    text = re.sub(r"\\allowbreak\s*\{\}", "", text)
-    text = re.sub(r"\\allowbreak\s+", "", text)
-    return re.sub(r"\s+", " ", text).strip()
+    return norm_map(text)[0]
 
 
 # ---------------------------------------------------------------------------
