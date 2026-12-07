@@ -826,3 +826,30 @@ checked by a script, and pinned by a test.
 
 The three corrections are page-neutral: the build is 26 pages with 0
 undefined references and 5 overfull hboxes of a budget of 5.
+
+## 2026-12-07 — the final pass is now one command
+
+The runbook's steps 5--11 were a list of commands; they are now
+`docs/reviewer_response/run_final_pass_384.py`, which runs them in order and
+prints each verdict:
+
+```bash
+python3 docs/reviewer_response/run_final_pass_384.py \
+  --leg-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b \
+  --quarantine-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b_contaminated
+```
+
+It builds the 384 bundle, regenerates the appendix artifacts, applies the M2b
+numbers mechanically, refreshes every bundle-derived quantity (0 mismatches
+required), proves the applier's round trip, re-runs the five provenance and
+accounting checks, builds the PDF and runs the page/reference/overfull gate.
+It exits non-zero if any gate fails, and it deletes nothing: the builder
+moves an existing output directory aside, and the appendix regenerator keeps
+the old files as `*_legacy_*`.
+
+`--dry-run` rehearses the whole pass without writing the appendix
+artifacts, the paper's numbers or the PDF, so it is safe to run against any
+bundle. Rehearsed against the 384-shaped rehearsal bundle: the applier's dry
+run reports the six mechanical replacements and the one wording flip (the
+caption's reference clause, whose derived wording moves with the leg), and
+every other check passes.
