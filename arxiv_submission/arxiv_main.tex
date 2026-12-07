@@ -1002,8 +1002,9 @@ proposal in every step of every cell (recorded
 demonstrably repairs rather than only rejects; with re-prompts themselves
 corrupted (detection epoch) no proposal is repaired by construction and every
 step ends on the deterministic replacement (24 of 24 steps per cell; the
-recorded 0.5 ``repair success'' field is that replacement rate, not a
-recovery-style repair rate). Cost is reported as distribution overlap, never
+recorded 0.5 ``repair success'' field is not a repair rate but the share of
+repair iterations that did not take the replacement --- 2 per step, the
+re-prompt and the replacement). Cost is reported as distribution overlap, never
 as a ranking: detection-epoch verified median 165.15 USD [120.28, 172.66]
 against unverified 417.28 [331.33, 418.71] (disjoint intervals), and
 recovery-epoch verified 417.85 [325.93, 421.17] overlapping unverified 417.33

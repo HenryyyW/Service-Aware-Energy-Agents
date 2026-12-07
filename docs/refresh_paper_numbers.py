@@ -2158,6 +2158,9 @@ def build_quantities(b: Bundle) -> List[Q]:
                     "repair_success": span(
                         f"{min(a.get('repair_success_rate') or 0.0 for a in ag):.3f}",
                         f"{max(a.get('repair_success_rate') or 0.0 for a in ag):.3f}"),
+                    "repair_iterations": span(
+                        min(a.get("repair_iterations") or 0 for a in ag),
+                        max(a.get("repair_iterations") or 0 for a in ag)),
                     "backend_errors": sum(a.get("llm_backend_errors") or 0 for a in ag),
                     "parse_failures": sum(a.get("llm_raw_parse_failures") or 0 for a in ag),
                     "calls": sum(a.get("llm_calls") or 0 for a in ag),
@@ -2284,16 +2287,35 @@ def build_quantities(b: Bundle) -> List[Q]:
                 line_re=r"hostile-proposer cells|applied per$",
                 window=6,
                 source="m2b manifests: verified cells, unrepaired violations per run")
+            # The recorded "repair success" field is not a repair rate in the
+            # detection epoch: it is (repair_iterations - fallback_steps) /
+            # repair_iterations, and two repair iterations are counted per step
+            # (the corrective re-prompt and the deterministic replacement that
+            # follows it).  The paper therefore states what the field counts
+            # and how many iterations are counted per step -- both derived, so
+            # a leg whose accounting differs cannot leave the sentence stale.
+            det_v_ratios = sorted({
+                int(c["agent"].get("repair_iterations") or 0)
+                / max(1, int(c["agent"].get("total_steps") or 0))
+                for c in det_v
+            })
+            ri_per_step = (
+                f"{det_v_ratios[0]:.0f}" if len(det_v_ratios) == 1
+                else f"{min(det_v_ratios):.0f}--{max(det_v_ratios):.0f}"
+            )
             add("m2b.prose_headline", "REGEN",
                 {"per_step": [ps_lo, ps_hi], "per_run": [uv_lo, uv_hi],
                  "det_v": dv_iv, "det_u": du_iv, "rec_v": rv_iv, "rec_u": ru_iv,
                  "reference": ref_iv, "overlap_rec": f(o3),
-                 "overlap_rec_reference": f(o4)},
+                 "overlap_rec_reference": f(o4),
+                 "repair_iterations_per_step": ri_per_step},
                 [f"{ps_lo}--{ps_hi} out-of-bounds values applied per step "
                  f"({uv_lo}--{uv_hi} per {steps}-step run)",
                  f"{steps} of {steps} steps per cell",
                  f"the recorded {float(summ['detection_verified']['repair_success'])} "
-                 f"``repair success'' field",
+                 f"``repair success'' field is not a repair rate but the share of "
+                 f"repair iterations that did not take the replacement --- "
+                 f"{ri_per_step} per step, the re-prompt and the replacement",
                  f"detection-epoch verified median {dv_iv.split(' ')[0]} USD "
                  f"{dv_iv.split(' ', 1)[1]}",
                  f"against unverified {du_iv}",

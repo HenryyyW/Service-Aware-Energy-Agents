@@ -589,3 +589,42 @@ flagged wording flip** (the caption's reference clause, which the leg's
 new numbers make disjoint) --- the applier refuses to guess a word, which
 is the point. Build: **26 pages**, 0 undefined references, 5 overfull
 hboxes of a budget of 5 --- page-neutral. Full suite: **973 passed**.
+
+## The paper read the recorded repair-success field backwards (2026-12-07)
+
+The main text's detection-epoch clause said: "every step ends on the
+deterministic replacement (24 of 24 steps per cell; the recorded 0.5
+``repair success'' field **is that replacement rate**, not a recovery-style
+repair rate)".
+
+It is not. The controller computes the field as
+`(repair_iterations - llm_fallback_steps) / repair_iterations`
+(`src/controllers/llm_agent.py`), and the detection epoch counts **two**
+repair iterations per step --- the corrective re-prompt and the
+deterministic replacement that follows it --- so the field reads
+(48 - 24) / 48 = 0.5. The replacement rate over *steps* is 24/24 = 1.0,
+and the fraction of steps actually repaired is 0. The 0.5 counts the 24
+re-prompt iterations, which the corruption made unusable as well. The
+appendix's table row was already right ("0.500 recorded (24/24 steps end in
+deterministic replacement; re-prompts corrupted by design, so no
+recovery-style repair rate is derived)"), so the paper contradicted itself
+in two places.
+
+The clause now reads: "the recorded 0.5 ``repair success'' field is not a
+repair rate but the share of repair iterations that did not take the
+replacement --- 2 per step, the re-prompt and the replacement". The rate
+and the iteration count are **derived** (`m2b.prose_headline` reads them
+from the cells' manifests), so a leg with a different accounting cannot
+leave the sentence stale.
+
+New checker `docs/reviewer_response/check_m2b_repair_accounting.py`
+recomputes the field from every verified cell of the leg
+(383 bundle: 30 cells, all consistent) and refuses the paper if it does
+not carry the derived reading; it also refuses the old wording outright.
+New test `tests/test_paper_m2b_repair_accounting.py` (3 tests).
+
+Gate after the change: refresh **131 quantities, 129 reproduced, 0
+mismatched, 2 external**; build **26 pages**, 0 undefined references, 5
+overfull hboxes of a budget of 5 --- page-neutral (the correction is
+slightly longer than the wording it replaces and the page count does not
+move).

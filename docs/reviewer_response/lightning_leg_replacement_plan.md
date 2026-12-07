@@ -760,3 +760,25 @@ mismatched, 2 external** (383 alone) and **110/108/0/2** with the live-leg
 overlay; applier dry run **0 "need a manual edit"** against the bundle of
 record; build **26 pages**, 0 undefined references, 5 overfull hboxes of a
 budget of 5; full suite **973 passed**.
+
+**One more false claim, found the same way.** The main text said the
+detection epoch's recorded 0.5 ``repair success`` field "is that
+replacement rate". The controller computes the field as
+`(repair_iterations - llm_fallback_steps) / repair_iterations` and counts
+two repair iterations per step (the re-prompt and the replacement), so
+0.5 = (48 − 24)/48; the replacement rate over steps is 24/24 and the
+fraction of steps repaired is 0. The clause now states what the field
+counts, with the rate and the iteration count derived from the cells, and
+`docs/reviewer_response/check_m2b_repair_accounting.py` recomputes the
+field from every verified cell of the leg (the live leg's 9 verified cells
+so far agree; the 383 bundle's 30 agree) and refuses the paper if it does
+not carry the derived reading.
+
+**The release packaging, rehearsed too.** `scripts/package_release_384.py`
+against the rehearsal bundle: 3,315 digest entries checked, 0 mismatches,
+0 indexed files absent; 753 matrix run directories (the manifest declares
+753), screen cells m2a 180 + m2b 60, 0 contract violations; 6 assets
+staged (`paper-artifacts-384.zip`, the 382 gate-evidence, the 381-era M2a
+quarantine and M2b assets, the 382 release aggregate and the RL policies
+with their 381 training logs) plus `INDEX.json`, `README_…md` and
+`SHA256SUMS.txt`.
