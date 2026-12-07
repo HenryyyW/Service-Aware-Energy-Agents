@@ -241,6 +241,14 @@ def main() -> int:
         "the paper's artifact pointers",
         [py, "docs/reviewer_response/check_bundle_paths.py", "--bundle", str(bundle)],
     )
+    run(
+        "the §4.5 worked-day reconciliation tables",
+        [
+            py,
+            "docs/reviewer_response/check_reconciliation_tables.py",
+            "--bundle", str(bundle),
+        ],
+    )
 
     # ---- 7. the build gate -------------------------------------------------
     paper = ROOT / "arxiv_submission"

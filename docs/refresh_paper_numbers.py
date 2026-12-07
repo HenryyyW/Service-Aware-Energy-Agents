@@ -1375,14 +1375,31 @@ def build_quantities(b: Bundle) -> List[Q]:
                              if x["scenario"] == sc
                              and canon_controller(x["controller"]) == "rl")
                       for sc in SCENARIOS} for leg in LEGS}
+    # The paper's per-scenario sums are a disclosure, so they are derived and
+    # checked like any other number.  The literal is the paper's own form:
+    # "(36, 10, 36, 36 and 35 steps summed over the ten seeds of A--E ...)".
+    sum_list = [ma_sums["pool_tou"][sc] for sc in SCENARIOS]
+    sum_lit = (
+        "(" + ", ".join(str(v) for v in sum_list[:-1]) + " and " + str(sum_list[-1])
+        + " steps summed over the ten seeds of A--E respectively)"
+    )
     add("fallback.multi_agent_sums", "STEP",
-        {"multi_agent_per_scenario_sum": ma_sums["pool_tou"], "rl_per_scenario_sum": rl_sums["pool_tou"]},
-        [],  # report-only: the per-scenario sum form is the new disclosure, not a
-             # literal that exists in the committed paper
-        line_re=r"falls back to the rule-based policy in 1--24",
+        {"multi_agent_per_scenario_sum": ma_sums["pool_tou"],
+         "rl_per_scenario_sum": rl_sums["pool_tou"],
+         "legs_agree": all(ma_sums[leg] == ma_sums["pool_tou"] for leg in LEGS)},
+        [sum_lit],
+        line_re=r"steps summed over the ten seeds of A--E",
         source="matrix/pool_tou controller_fallback_steps summed per scenario over the 10 seeds")
-    add("fallback.multi_agent", "STEP", {"per_leg": ma_fb, "others_zero": others_zero},
-        [f"{ma_fb['pool_tou'][0]}--{ma_fb['pool_tou'][1]} of the 168 steps in every one of the 50 runs of each of the three legs"],
+    # The paper says the range holds "in every one of the 50 runs of each of
+    # the three legs", so the range is taken over all three legs: if one leg
+    # differed, the literal would move and the sentence would have to be
+    # rewritten.
+    ma_lo = min(ma_fb[leg][0] for leg in LEGS if leg in ma_fb)
+    ma_hi = max(ma_fb[leg][1] for leg in LEGS if leg in ma_fb)
+    add("fallback.multi_agent", "STEP",
+        {"per_leg": ma_fb, "others_zero": others_zero,
+         "range_over_all_legs": [ma_lo, ma_hi]},
+        [f"{ma_lo}--{ma_hi} of the 168 steps in every one of the 50 runs of each of the three legs"],
         line_re=r"controller itself also falls back",
         source="controller_fallback_steps, multi_agent, all three legs")
 
@@ -1422,12 +1439,14 @@ def build_quantities(b: Bundle) -> List[Q]:
         w10 = max(v10) - min(v10)
         if w5 > 0:
             widths.append(w10 / w5)
+    inv_ratios = [r[1] for r in ratios]
     add("repro.ci_tightening", "REGEN",
         {"groups": len(ratios), "ratio": f(statistics.median([r[0] for r in ratios]), 3),
-         "inverse": f(statistics.median([r[1] for r in ratios]), 3),
+         "inverse": f(statistics.median(inv_ratios), 3),
+         "inverse_mean": f(statistics.fmean(inv_ratios), 3),
+         "inverse_min": f(min(inv_ratios), 3), "inverse_max": f(max(inv_ratios), 3),
          "width_ratio_median_protocol": f(statistics.median(widths), 3) if widths else None},
-        [f"factor of\n{f(statistics.median([r[0] for r in ratios]), 3)} (median five-seed/ten-seed half-width ratio {f(statistics.median([r[1] for r in ratios]), 3)}",
-         f"over the {len(ratios)} scenario $\\times$ controller groups"],
+        [f"factor of\n{f(statistics.median([r[0] for r in ratios]), 3)} (median five-seed/ten-seed half-width ratio {f(statistics.median(inv_ratios), 3)}; mean {f(statistics.fmean(inv_ratios), 3)}, range\n[{f(min(inv_ratios), 3)}, {f(max(inv_ratios), 3)}], over the {len(ratios)} scenario $\\times$ controller groups"],
         line_re=r"moving from 5 to 10 seeds",
         source=("matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the "
                 "mean-CI convention, width_ratio_median_protocol is the D1 median-protocol "
