@@ -503,3 +503,39 @@ Gate after the change: refresh **130 quantities, 128 reproduced, 0
 mismatched, 2 external** (383 alone); the round trip restores 55 corrupted
 numbers byte-identically; the applier's dry run reports **0 "need a manual
 edit"**.
+
+## The appendix's M2a quarantine paragraph named the wrong leg (2026-12-07)
+
+The per-cell appendix ends with a disclosure about a cell the M2a screen
+quarantined: "`scenario_d_llm_agent_123` (the *unverified* arm at seed 123;
+both attempts hit one HTTP 429 in 24 steps ... validity 0.9583), left out of
+the **99** usable LLM-arm runs", with the two attempts costing 82.90 and
+229.27 USD.
+
+Every number in that paragraph is right, but it describes the **381-era**
+M2a screen, not the screen this paper measures. The current screen's cell
+`scenario_d_llm_agent_123` published clean on its first attempt (0 backend
+errors, validity 1.000, 103.15 USD), the current screen yielded **100**
+usable base LLM-arm runs (the main text says so), and the current screen's
+own quarantined attempts (12 cells, 28 attempts, all re-run and published
+clean) are accounted for in the conclusion and the limitations. The
+paragraph was also mislabelling the metric: 0.9583 is the
+*controller-config* (LLM per-step) validity --- the agent-block field of the
+same name in `result.json` is the generic binary constraint flag, which is
+what the main text's parenthetical at the provenance list warns about.
+
+The paragraph now reads "The **381-era** M2a screen quarantined one cell on
+the same rule ... left out of **that leg's** 99 usable LLM-arm runs; its
+evidence ships as `paper-artifacts-381-m2a-contaminated-429.zip`", and the
+metric is the controller-config one.
+
+Every number in it is now checked, by
+`docs/reviewer_response/check_m2a_legacy_quarantine.py`, which reads the
+381-era bundle's `m2a_contaminated_429/` evidence and the leg's published
+base cells (99 usable runs = 100 published base cells minus the one left
+out). It refuses a wrong cost, the wrong leg, the wrong usable-run count
+and the wrong metric label.
+
+Build after the correction: **26 pages** (window [20, 26]), 0 undefined
+references, 5 overfull hboxes of a budget of 5 --- the correction is
+page-neutral.

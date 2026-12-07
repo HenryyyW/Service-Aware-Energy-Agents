@@ -1482,13 +1482,14 @@ rec. & a--e & 42/123/456 & verified & 48 & 0 & 0 & 1.0000 & CLEAN (15 cells) \\
 \end{tabular}
 \end{table}
 
-The M2a screen quarantines one cell on the same rule:
+The 381-era M2a screen quarantined one cell on the same rule:
 \texttt{scenario\_d\_llm\_agent\_123} (the \emph{unverified} arm at seed 123;
 both attempts hit one HTTP 429 in 24 steps,
 \texttt{llm\_backend\_errors} $=1$, \texttt{llm\_backend\_error\_429\_count}
-$=1$, \texttt{llm\_fallback\_steps} $=1$, controller-level first-attempt
-validity 0.9583), left out of the 99 usable LLM-arm runs and reported here for
-completeness. Its two attempts cost 82.90 and 229.27 USD respectively --- the
+$=1$, \texttt{llm\_fallback\_steps} $=1$, controller-config first-attempt
+validity 0.9583), left out of that leg's 99 usable LLM-arm runs; its
+evidence ships as \texttt{paper-artifacts-381-m2a-contaminated-429.zip}.
+Its two attempts cost 82.90 and 229.27 USD respectively --- the
 same cell, the same seed, a $\approx 2.8\times$ spread --- which is the hosted
 proposer's nondeterminism at work (one model call was replaced by the
 deterministic fallback in each attempt, and the remaining 23 proposals were
