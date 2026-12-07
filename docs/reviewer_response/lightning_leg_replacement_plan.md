@@ -611,6 +611,9 @@ number).
 * the tab:m2b caption's "disjoint intervals" claim, if the new leg's
   detection-epoch intervals are no longer disjoint (the overlap literal is
   derived; the word "disjoint" is not);
+* the tab:m2b caption's **reference** clause, if the new leg's detection-epoch
+  verified interval no longer overlaps the reference interval (the same
+  class of word; the derived wording is printed by the applier's report);
 * the appendix's "What the study shows" label, if the new leg's detection
   epoch does not end on the deterministic replacement in every step.
 
@@ -686,3 +689,74 @@ a wrong model in a different sentence does not leak into the check. Against
 the legacy 383 bundle the two quantities are SKIP with a note (that bundle's
 M2b leg is the superseded pre-repair-basis leg); against the live-leg
 overlay they are REGEN and the literal is found exactly at L1108 and L976.
+
+## 2026-12-07 02:30 UTC — the final pass rehearsed end to end, while the leg runs
+
+The leg is at 17 of 60 cells (one attempt quarantined and re-run clean), so
+the final pass cannot run yet --- but every step of it can be rehearsed, and
+two of them were: the bundle build and the refresh/applier chain.
+
+**The bundle build, rehearsed with a complete 60-cell leg.** The builder was
+run with the 383 bundle's own (legacy) M2b leg as `--leg-root`, into
+`/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/rehearse_384`. It
+reported: 60 cells classified CLEAN by the runner's own rule, 60 M2b cells
+copied, 15 reference cells copied, digests written --- the exact shape the
+real run will have. (The rehearsal bundle is hard-linked to the source for
+the unchanged legs, so it costs ~40 MB, not 1.9 GB.) Against the *live*
+leg, `run_screen_leg.classify()` agrees with the attempt manifest on all 16
+finished cells, and the 17th cell directory is the one in flight (no
+`result.json` yet) --- the builder's completeness gate catches that before
+it copies anything.
+
+**The refresh/applier chain, rehearsed against that bundle.** The refresh
+reported 5 mismatches, all of them reference-dependent: the 384 bundle's
+`m2b/reference_basis/` holds the **M2a screen's 15 repaired-basis reference
+cells** (median 226.42 [209.03, 315.59] USD), while the paper still carries
+the 381-era reference cells' numbers (median 183.03 [117.96, 219.84] USD).
+Those reference numbers are final (the M2a screen leg is unchanged and hard
+-linked into the 384 bundle); only the arms' intervals still move with the
+leg. The applier's dry run turned the five into **6 mechanical
+replacements and 0 "need a manual edit"**.
+
+**One wording flip is expected, and the applier flags it.** With the new
+reference interval, the detection epoch's verified interval and the reference
+interval no longer overlap, so the caption's clause changes from "overlap by
+52.38 USD" to "are disjoint" --- a *word*, which the applier refuses to
+guess. The wording is derived (`pair_wording()`), so step 4's report will
+print the exact sentence to write; the paper's two other reference-overlap
+claims (the main text's recovery clause and the appendix's cost-of-recovery
+clause) are shape-stable and move by themselves.
+
+**The commit-range claim, checked against the live leg.** The live leg's 17
+cells record 13 distinct commits (7 with `git_dirty=true`), spanning
+`dc2355ce..d8ce4d2`. Across that range `src/` and `configs/` did not change,
+and the only runtime-path change is the screen runner's formatting
+(`6e0a939`, black) --- its parsed code is identical, which is what
+`check_m2b_commit_range.py` tests. The harness fixes (the 512-token budget
+pin, the env-driven runner paths) were committed at 07:02--07:14, before the
+leg started at 15:41, so every cell of the leg ran the fixed runner. The
+appendix's commit sentence therefore still holds; its numbers (the commit
+count and the dirty count) are derived by `m2b.commit_provenance` and move
+on their own.
+
+**The model sentence, checked against the live leg.** With the leg-root
+overlay, `m2b.model_identity` and `m2b.model_identity_section` are REGEN:
+both resolve to `nvidia/nemotron-3.5-lightning-30b-a3b` (backend `api`,
+temperature 0.0, prompt `llm_dispatch_v2`) and the literal is found exactly
+at the two sentences that name the leg's model (L1108 and L976). The
+quarantine disclosure is REGEN too: 18 attempts, 1 quarantined (backend
+errors, no rate-limit refusals, no parse failures), 1 cell re-run clean, 0
+cells never clean --- which is what the paper says.
+
+**What the rehearsal changed in the machinery.** The caption's scope named
+the word "are" (`... intervals are`), so it would have stopped finding the
+caption the moment the derived wording changed; it now names the pair. The
+reference-overlap wording is derived in three places (caption, main text,
+appendix). Both are covered by `tests/test_paper_m2b_reference_wording.py`
+(7 tests) and `tests/test_paper_m2b_intervals_wording.py` (4 tests).
+
+**Gate at that point:** refresh **131 quantities, 129 reproduced, 0
+mismatched, 2 external** (383 alone) and **110/108/0/2** with the live-leg
+overlay; applier dry run **0 "need a manual edit"** against the bundle of
+record; build **26 pages**, 0 undefined references, 5 overfull hboxes of a
+budget of 5; full suite **973 passed**.
