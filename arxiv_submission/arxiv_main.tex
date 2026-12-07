@@ -628,7 +628,7 @@ basis, not an accounting defect.
 \label{sec:lmp}
 
 250 runs under \texttt{lmp} pricing (5 controllers $\times$ 5 scenarios $\times$
-10 seeds, leg of record \texttt{paper\_}\allowbreak\texttt{artifacts\_382/}\allowbreak\texttt{matrix/lmp} with
+10 seeds, leg of record \texttt{paper\_}\allowbreak\texttt{artifacts\_384/}\allowbreak\texttt{matrix/lmp} with
 \texttt{lmp\_}-prefixed RL policies retrained under v3.8.1;
 settlement active in every scenario). The
 central finding is a \emph{price-awareness split}: only the two price-aware
@@ -677,7 +677,7 @@ the name is used in that sense throughout.
 
 \begin{table}[htbp]
 \centering
-\caption{Scenario D under LMP (settlement-inclusive, leg of record \texttt{paper\_artifacts\_382/}\allowbreak\texttt{matrix/lmp} with \texttt{lmp\_}-prefixed RL policies retrained under CityLearn v3.8.1). The LMP RL row is half-fallback by construction --- the \texttt{lmp\_}-encoder policy hits 83--86 unseen states of 168 steps (49--52\%, mean 49.8\%) in all 50 LMP-leg runs, so roughly half of each episode runs the rule-based policy --- and is therefore not read as a pure-RL result.}
+\caption{Scenario D under LMP (settlement-inclusive, leg of record \texttt{paper\_artifacts\_384/}\allowbreak\texttt{matrix/lmp} with \texttt{lmp\_}-prefixed RL policies retrained under CityLearn v3.8.1). The LMP RL row is half-fallback by construction --- the \texttt{lmp\_}-encoder policy hits 83--86 unseen states of 168 steps (49--52\%, mean 49.8\%) in all 50 LMP-leg runs, so roughly half of each episode runs the rule-based policy --- and is therefore not read as a pure-RL result.}
 \label{tab:d-lmp}
 \begin{tabular}{lccccc}
 \toprule
@@ -1125,7 +1125,8 @@ separate invocation recorded in the \texttt{*\_d\_rerun} audit subsets:
 cost 177.4142116642228 USD, peak 29.21070098876953 kW, EV completion
 0.02857142857142857, zero voltage violations; the three release-gate reports
 (dispatch regimes, time base, source layer) are archived with their SHA-256
-digests under \texttt{Shared/paper\_artifacts\_382\_gate\_evidence/}, and the
+digests in the release asset \texttt{paper-}\allowbreak\texttt{artifacts-384-gate-evidence-382.zip} (on the build
+machine, \texttt{Shared/paper\_artifacts\_382\_gate\_evidence/}), and the
 382 completion record binds each leg and its re-run subset to its
 protected-root invocation). (2)
 \emph{Config
@@ -1261,8 +1262,9 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     fell back after the transport was introduced. The quarantined attempts are shipped as
     evidence and contribute no number, and their cost is reported as
     operational cost rather than as part of the arm's cost distribution. The
-    381-era episode (43 M2a cells, 663 backend errors, shipped under
-    \texttt{paper\_artifacts\_381/m2a\_contaminated\_429/}) is the same
+    381-era episode (43 M2a cells, 663 backend errors, shipped as the release
+    asset \texttt{paper-}\allowbreak\texttt{artifacts-381-m2a-contaminated-429.zip} and, inside the
+    bundle, as \texttt{m2a\_contaminated/}) is the same
     provider behaviour seen without any transport.
     \item \textbf{Gini measurement gap}: the fairness coefficient does not reflect settlement redistribution; inequality claims are deferred until a settlement-aware metric exists.
     \item \textbf{Synthetic weather file (authoring acceptance)}: the weather
