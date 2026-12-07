@@ -2387,18 +2387,62 @@ def build_quantities(b: Bundle) -> List[Q]:
 
     # ---- the M2b leg's hosted-model identity (a different leg, a
     #      possibly different model: it is regenerated, never assumed) ---
+    # The check is scoped to the ONE sentence that names the M2b leg's model
+    # ("the M2b hostile-proposer leg uses <model>").  A wide scope would let
+    # the paper's other model literals satisfy it -- the model's name appears
+    # in the abstract, the screen section and the appendix -- and the check
+    # would pass even if the M2b sentence named the wrong model.
     m2b_ident = b.screen_leg_model("m2b")
     m2b_model = m2b_ident["models"][0] if len(m2b_ident["models"]) == 1 else None
-    if m2b_model:
+    # Is the bundle's M2b leg the leg of record, or the superseded
+    # pre-repair-basis leg?  The leg of record carries the repaired time base
+    # (``effective_timestep_minutes``); the superseded leg does not.  The model
+    # sentence describes the leg of record, so against the superseded leg the
+    # check is skipped with a note rather than made vacuous.
+    m2b_superseded = False
+    for _cdir, _man, _res in b.screen_cells("m2b", "*"):
+        if _man.get("effective_timestep_minutes") is None:
+            m2b_superseded = True
+            break
+    if m2b_model and not m2b_superseded:
         add("m2b.model_identity", "REGEN",
             {"model": m2b_model, "backends": m2b_ident["backends"],
              "temperatures": m2b_ident["temperatures"],
              "prompt_versions": m2b_ident["prompt_versions"]},
             [f"\\texttt{{{m2b_model}}}"],
-            line_re=r"The M2b screen|hostile-proposer|hostile proposer",
-            source="m2b cell manifests, agent.agent_model / prompt_version")
+            line_re=M2B_MODEL_SCOPE_RE, window=M2B_MODEL_SCOPE_WINDOW,
+            source="m2b cell manifests, agent.agent_model / prompt_version "
+                   "(checked against the sentence that names the M2b leg's model)")
+        # the section's own sentence names the leg's model a second time
+        # ("The M2b leg is a separate leg on the same hosted model as the M2a
+        # screen: <model>"), and it must name the leg's model too.
+        add("m2b.model_identity_section", "REGEN",
+            {"model": m2b_model, "backends": m2b_ident["backends"],
+             "temperatures": m2b_ident["temperatures"]},
+            [f"\\texttt{{{m2b_model}}}"],
+            line_re=M2B_MODEL_SECTION_SCOPE_RE,
+            window=M2B_MODEL_SCOPE_WINDOW,
+            source="m2b cell manifests, agent.agent_model (checked against "
+                   "sec:m2b's sentence that names the M2b leg's model)")
+    elif m2b_superseded:
+        add("m2b.model_identity", "SKIP",
+            {"models": m2b_ident["models"], "model": m2b_model,
+             "note": "this bundle's M2b leg is the superseded pre-repair-basis "
+                     "leg (no effective_timestep_minutes); the model sentence "
+                     "describes the leg of record, so check it against the 384 "
+                     "bundle or the live-leg overlay"},
+            [], None,
+            source="m2b cell manifests, effective_timestep_minutes")
+        add("m2b.model_identity_section", "SKIP",
+            {"models": m2b_ident["models"], "model": m2b_model,
+             "note": "the bundle's M2b leg is the superseded pre-repair-basis leg"},
+            [], None,
+            source="m2b cell manifests, effective_timestep_minutes")
     else:
         add("m2b.model_identity", "SKIP",
+            {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
+            [], None, source="m2b cell manifests, agent.agent_model")
+        add("m2b.model_identity_section", "SKIP",
             {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
             [], None, source="m2b cell manifests, agent.agent_model")
 
@@ -2738,6 +2782,18 @@ def build_quantities(b: Bundle) -> List[Q]:
     p1_authoring_quantities(add)
 
     return qs
+
+
+# The two sentences that name the M2b leg's hosted model, and how narrowly
+# each is scoped.  The window is one line: the model's name appears in the
+# abstract, the screen section, the limitations and the appendix, so a wider
+# scope would let any of those satisfy the check and the check would pass
+# even when the M2b sentence names the wrong model.  A regression test
+# (tests/test_paper_m2b_model_scope.py) pins these.
+M2B_MODEL_SCOPE_RE = r"hostile-proposer leg uses"
+M2B_MODEL_SECTION_SCOPE_RE = (
+    r"The M2b leg is a separate leg on the same hosted model as the")
+M2B_MODEL_SCOPE_WINDOW = 1
 
 
 # ---------------------------------------------------------------------------

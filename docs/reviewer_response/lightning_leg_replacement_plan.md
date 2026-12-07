@@ -642,3 +642,47 @@ python3 scripts/package_release_384.py \
 then the Project Manager pushes the branch, opens the PR, merges it and
 creates the `paper-artifacts-384` release with the staged assets (the shell
 agents hold no GitHub credentials).
+
+## 2026-12-07 — two wording fixes the re-run forced, found while the leg ran
+
+The M2b leg was re-run, so two sentences that described the *old* leg's
+status became wrong. Both are in the limitations' "Screen legs and the
+time-base repair" item, and neither is a number:
+
+1. "The earlier 381-era M2b leg was produced before the two time-base
+   repairs and **was not re-run**" → "The earlier 381-era M2b leg's
+   **artifacts** were produced before the two time-base repairs and were
+   **not regenerated**". The leg *was* re-run (on the lightning model); what
+   was not re-run is the 381-era artifacts, which stay published as the
+   legacy asset.
+2. "on **the reference cell** (scenario A, `multi_agent`, seed 123) the
+   recorded day-1 PV is 45.52 kWh ..." → "on **that leg's reference cell**
+   (...)". The 384 bundle's `m2b/reference_basis/` now holds the M2a
+   screen's 15 repaired-basis reference cells, so "the reference cell" was
+   ambiguous: the 45.52 kWh figure belongs to the *legacy* leg's own
+   reference cell, which is published in `paper-artifacts-381-m2b.zip` and
+   contributes no number to the 384 bundle.
+
+The per-cell appendix caption's commit reference (`f1434b2c`) is **not** the
+leg's commit: it is CityLearn v3.8.1's own commit, and it does not move with
+the leg. The runbook's wording list called it the leg's commit reference;
+that was wrong, and the caption is left as it is.
+
+## 2026-12-07 — the model sentence is checked against the leg, tightly
+
+`m2b.model_identity` used a wide scope (the default 18-line window around
+any line mentioning the M2b screen or the hostile proposer). The model's
+name appears in the abstract, the screen section, the limitations and the
+appendix, so that scope let any of those satisfy the check: against the
+legacy 383 bundle the check "passed" by finding the laguna comparator
+literal in the abstract, and it would have passed with a wrong model in the
+M2b sentence itself.
+
+The check is now scoped to the one sentence that names the M2b leg's model
+(`hostile-proposer leg uses`, window 1) plus the section's second sentence
+(`m2b.model_identity_section`), and `tests/test_paper_m2b_model_scope.py`
+proves the two properties: a wrong model in the M2b sentence is caught, and
+a wrong model in a different sentence does not leak into the check. Against
+the legacy 383 bundle the two quantities are SKIP with a note (that bundle's
+M2b leg is the superseded pre-repair-basis leg); against the live-leg
+overlay they are REGEN and the literal is found exactly at L1108 and L976.

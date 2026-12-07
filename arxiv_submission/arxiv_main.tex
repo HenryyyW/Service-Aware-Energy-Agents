@@ -1211,12 +1211,12 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     re-run after both repairs (its manifests record
     \texttt{effective\_timestep\_minutes=60}), so its 24-step cells run on the
     same integration clock as the M2a screen's reference cells and the matrix
-    legs. The earlier 381-era M2b leg was produced before the two time-base
-    repairs and was not re-run --- all 60 of its manifests record
+    legs. The earlier 381-era M2b leg's artifacts were produced before the two
+    time-base repairs and were not regenerated --- all 60 of its manifests record
     \texttt{timestep\_minutes=15} with no \texttt{effective\_timestep\_minutes}
     field, at commits \texttt{9f413f3e}/\texttt{30efd45}, while the released
     matrix legs record a 60-minute effective step at \texttt{7c2d4a0}. The
-    pre-repair integration factor is 0.25 h: on the reference cell (scenario A,
+    pre-repair integration factor is 0.25 h: on that leg's reference cell (scenario A,
     \texttt{multi\_agent}, seed 123) the recorded day-1 PV is 45.52 kWh where
     the corrected basis gives 182.09 kWh, so the energy-priced part of that
     leg's bills is understated 4-fold (peak kW is unaffected); 23 of that

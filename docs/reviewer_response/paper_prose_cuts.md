@@ -406,6 +406,42 @@ main text's "the recorded 0.5 ``repair success'' field" (the detection epoch's
 replacement rate) is checked too (`m2b.prose_headline`) --- it was the last
 number in `sec:m2b` that no quantity covered.
 
-Build: **26 pages**, 0 undefined references, 5 overfull hboxes. Refresh: 127
-quantities, 0 mismatched; the round trip restores 54 corrupted numbers
+Build: **26 pages**, 0 undefined references, 5 overfull hboxes. Refresh: 128
+quantities, 0 mismatched; the round trip restores 53 corrupted numbers
 byte-identically.
+
+## The M2b model sentence is now checked against the leg, tightly (2026-12-07)
+
+The paper's central claim is that it names **one** hosted model and that the
+M2b hostile-proposer leg ran on it. The gate checked the model's name, but
+with a wide scope: `line_re="The M2b screen|hostile-proposer|hostile proposer"`
+and the default 18-line window. The model's name appears in the abstract, the
+screen section, the limitations and the appendix, so that scope let any of
+those satisfy the check --- the check would have passed **even if the M2b
+sentence named the wrong model**. The wide scope also hid a real mismatch:
+against the legacy 383 bundle the check "passed" by finding the laguna
+comparator literal in the abstract, not because the M2b sentence was right.
+
+The check is now scoped to the one sentence that names the M2b leg's model
+(`hostile-proposer leg uses`, window 1) and to the section's second sentence
+("The M2b leg is a separate leg on the same hosted model as the M2a screen:
+<model>"), a new quantity `m2b.model_identity_section`. Two properties are
+now proven rather than asserted, by
+`tests/test_paper_m2b_model_scope.py` (5 tests):
+
+* a wrong model in the M2b sentence is **caught**;
+* a wrong model in a *different* sentence (the M2a one) does **not** leak
+  into the check.
+
+Against the **legacy** 383 bundle the two quantities are now SKIP with a
+note, not silently green: that bundle's M2b leg is the superseded
+pre-repair-basis leg (its manifests carry no `effective_timestep_minutes`),
+and the model sentence describes the leg of record. Checked against the
+live-leg overlay the quantities are REGEN and the literal is found exactly at
+the M2b sentence (L1108) and at the section sentence (L976).
+
+Gate after the change: **26 pages**, 0 undefined references, 5 overfull
+hboxes; refresh **128 quantities, 126 reproduced, 0 mismatched, 2 external**
+(383 alone) and **110 / 108 / 0 / 2** (383 with the live-leg overlay); the
+round trip restores 53 corrupted numbers byte-identically (the model literal
+is skipped against the legacy bundle and is covered against the 384 bundle).
