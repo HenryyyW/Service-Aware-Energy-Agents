@@ -2019,8 +2019,9 @@ def build_quantities(b: Bundle) -> List[Q]:
                  f"0 unrepaired violations in all {ver_cells} verified cells",
                  f"holds in all {total_cells} paired cells",
                  f"All {total_cells} cells are CLEAN under the artifact rule (zero backend "
-                 f"errors, zero parse failures)"],
-                line_re=r"unverified cells of both epochs|verified cells|paired cells|artifact rule",
+                 f"errors, zero parse failures)",
+                 f"CLEAN {total_cells} / CONTAMINATED 0"],
+                line_re=r"unverified cells of both epochs|verified cells|paired cells|artifact rule|cell-level artifact count",
                 source="m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)")
             add("m2b.detections", "REGEN",
                 {k: v["detections"] for k, v in summ.items()},
@@ -2119,6 +2120,8 @@ def build_quantities(b: Bundle) -> List[Q]:
                 [f"{ps_lo}--{ps_hi} out-of-bounds values applied per step "
                  f"({uv_lo}--{uv_hi} per {steps}-step run)",
                  f"{steps} of {steps} steps per cell",
+                 f"the recorded {float(summ['detection_verified']['repair_success'])} "
+                 f"``repair success'' field",
                  f"detection-epoch verified median {dv_iv.split(' ')[0]} USD "
                  f"{dv_iv.split(' ', 1)[1]}",
                  f"against unverified {du_iv}",

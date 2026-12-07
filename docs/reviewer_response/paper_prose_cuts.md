@@ -384,3 +384,28 @@ Build after the cuts and the new disclosure: **26 pages** (window [20, 26]),
 0 undefined references, **5 overfull hboxes wider than 20 pt of a budget of
 5**. Refresh: **127 quantities, 125 reproduced, 0 mismatched, 2 external**;
 the round trip restores 49 corrupted numbers byte-identically.
+
+## A stale manifest claim in the `tab:m2b` caption (2026-12-06)
+
+The caption said: "the append-only runner manifest additionally shows **two
+stale CONTAMINATED rows** for detection-epoch verified cells from before the
+detection-epoch fail-safe rule landed". That describes the **381-era** leg's
+manifest. The 384 bundle ships the new leg's attempt manifest, whose only
+quarantined attempt is a current one (a hosted backend error), and the
+appendix's provenance paragraph now states that attempt explicitly.
+
+The caption therefore reads:
+
+> Every published cell of both pilots carries zero backend errors and zero
+> parse failures; the cell-level artifact count is CLEAN 60 / CONTAMINATED 0,
+> and the leg's quarantined attempts are shipped as evidence and accounted for
+> below.
+
+The artifact count is now a derived literal (`m2b.counts`), and the
+main text's "the recorded 0.5 ``repair success'' field" (the detection epoch's
+replacement rate) is checked too (`m2b.prose_headline`) --- it was the last
+number in `sec:m2b` that no quantity covered.
+
+Build: **26 pages**, 0 undefined references, 5 overfull hboxes. Refresh: 127
+quantities, 0 mismatched; the round trip restores 54 corrupted numbers
+byte-identically.

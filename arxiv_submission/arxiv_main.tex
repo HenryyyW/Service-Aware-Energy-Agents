@@ -1369,12 +1369,10 @@ Definitions and denominators, stated once: ``fallback steps'' is the recorded
 median [min, max] over the cell set (never as a mean: a single hosted-proposer
 run is not reproducible, Section~\ref{sec:repro}), and ``unsafe acceptance''
 is the summed \texttt{llm\_unrepaired\_violations} over the set (the
-out-of-bounds values the unverified arm applies as proposed). Every run of
+out-of-bounds values the unverified arm applies as proposed). Every published cell of
 both pilots carries zero backend errors and zero parse failures; the
-append-only runner manifest additionally shows two stale \texttt{CONTAMINATED}
-rows for detection-epoch verified cells from before the detection-epoch
-fail-safe rule landed, whose restored artifacts classify CLEAN/fail-safe under
-the current rule (cell-level artifact count: CLEAN 60 / CONTAMINATED 0).
+cell-level artifact count is CLEAN 60 / CONTAMINATED 0, and the leg's
+quarantined attempts are shipped as evidence and accounted for below.
 Reference = the 15 deterministic \texttt{multi\_agent} 24-step pool-TOU cells
 at seeds 42/123/456 across scenarios A--E in
 \texttt{paper\_artifacts\_384/m2b/reference\_basis/} (per-scenario means
