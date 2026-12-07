@@ -708,3 +708,29 @@ cells' manifests (`m2b.commit_provenance`).
 
 Gate after the three corrections: build **26 pages**, 0 undefined references,
 5 overfull hboxes of a budget of 5 --- page-neutral.
+
+### 4. The older matrices' names collided with the bundle's cited subsets
+
+The same paragraph said the earlier B-axis matrices (`matrix_full`,
+`matrix_p2p`, `m52_benchmark`) and "the scenario-D re-run matrices
+(`matrix_d_rerun*`)" predate the 2026-11-12 economics/settlement rework, that
+their KPI tables are "cited nowhere as numbers (they remain in the artifacts
+for provenance)".
+
+The old `matrix_d_rerun*` experiment directories are not in the published
+bundle (the bundle ships the 2026-12-02 `*_d_rerun` audit subsets instead),
+so "they remain in the artifacts for provenance" did not hold for the
+artifacts the paper cites --- and the name collided with the bundle's
+subsets, whose numbers the paper now quotes as the determinism probe. The
+clause now reads "(they are not in the published bundle)" and the parenthetical
+says "the older scenario-D re-run matrices (`matrix_d_rerun*`, not the bundle's
+`*_d_rerun` audit subsets)".
+
+For the record, the paper's *old* probe cell came from the 2026-11-13/14
+B-axis re-run: `docs/baxis_rerun_note.md` names "scenario_e x mpc x 42" among
+that run's determinism probes, on commits `9763bd7b0`/`05a925219` and the
+3.0.2-era code. The sentence was citing an older run's probe as evidence for
+the current legs.
+
+Page-neutral: build **26 pages**, 0 undefined references, 5 overfull hboxes
+of a budget of 5.
