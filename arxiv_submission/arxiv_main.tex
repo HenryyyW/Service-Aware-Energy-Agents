@@ -320,23 +320,24 @@ Five scenarios (Table~\ref{tab:scenarios}) differ in device mix and stressors.
 Each runs ten seeds (42, 123, 456, 789, 999, 1234, 2024, 3456, 5555,
 8888) $\times$ five controllers $= 250$ runs per regime, under three regimes
 (pool TOU, LMP, bilateral P2P) for 750 runs. The legs of record are the
-complete three-regime re-run executed 2026-11-29 on the final code under
-CityLearn v3.8.1 (commit \texttt{f1434b2c}, every manifest
+complete three-regime re-run executed 2026-12-02 at the reviewed commit
+\texttt{7c2d4a0b} under CityLearn v3.8.1 (every manifest
 \texttt{git\_dirty=false} and \texttt{packages.citylearn=3.8.1}):
 \texttt{paper\_artifacts\_384/matrix/pool\_tou},
 \texttt{paper\_artifacts\_384/matrix/lmp} (RL policies with the
 \texttt{lmp\_} prefix, retrained under v3.8.1), and
 \texttt{paper\_artifacts\_384/matrix/p2p}. Every run carries a manifest with
 \texttt{git\_dirty=false} and its \texttt{pricing\_regime}; same-seed repeats
-are bit-identical (verified by per-cell probes, e.g.\ scenario E $\times$ MPC
-$\times$ seed 42 re-run and compared KPI-for-KPI). The
+are bit-identical (verified by the per-cell re-run subsets, e.g.\ scenario D
+$\times$ \agent{rule\_based} $\times$ seed 42, re-run in a separate invocation
+and compared KPI-for-KPI). The
 earlier B-axis matrices (\texttt{matrix\_full}, \texttt{matrix\_p2p},
 \texttt{m52\_benchmark}) and the scenario-D re-run matrices
 (\texttt{matrix\_d\_rerun*} ) predate the 2026-11-12 economics/settlement
 rework and the action-delivery repair; their KPI tables are superseded and
 cited nowhere as numbers (they remain in the artifacts for provenance). The
 2026-11-13/14 three-regime re-run (\texttt{baxis\_rerun\_*}) is likewise
-superseded by the 2026-11-29 v3.8.1 legs of record above; a 62-cell paired
+superseded by the 2026-12-02 v3.8.1 legs of record above; a 62-cell paired
 audit across the deterministic legs found a maximum relative cost difference
 of $1.6 \times 10^{-5}$\% between the two CityLearn versions, so the version
 move itself changes no deterministic number beyond that bound (the earlier
@@ -1115,13 +1116,15 @@ wherever a matrix completed.
 \textbf{Determinism evidence.} (1) \emph{Same-seed bit-identity}: every run of the
 three matrix legs carries the same reviewed git commit (\texttt{7c2d4a0b}) with
 \texttt{git\_dirty=false}, and a deterministic cell re-run under the same seed
-reproduces the recorded KPIs byte-for-byte (probe cell: scenario E $\times$ MPC
-$\times$ seed 42 under CityLearn v3.8.1,
-cost 426.3486692551061878 USD, peak 54.9823656082153320 kW, EV completion 1.0,
-zero grid violations; the release gates verify the re-run legs
-artifact-for-artifact against the protected roots, and their three reports
+reproduces the recorded KPIs byte-for-byte (probe cell: scenario D $\times$
+\agent{rule\_based} $\times$ seed 42 under CityLearn v3.8.1, re-run in a
+separate invocation recorded in the \texttt{*\_d\_rerun} audit subsets:
+cost 177.4142116642228 USD, peak 29.21070098876953 kW, EV completion
+0.02857142857142857, zero voltage violations; the three release-gate reports
 (dispatch regimes, time base, source layer) are archived with their SHA-256
-digests under \texttt{Shared/paper\_artifacts\_382\_gate\_evidence/}). (2)
+digests under \texttt{Shared/paper\_artifacts\_382\_gate\_evidence/}, and the
+382 completion record binds each leg and its re-run subset to its
+protected-root invocation). (2)
 \emph{Config
 distinctness}: each scenario has a distinct \texttt{scenario\_config\_sha256}
 per seed. (3) \emph{CI tightening}: moving from 5 to 10 seeds shrinks the
@@ -1464,7 +1467,8 @@ the prompt hashes, prompt version, model and endpoint that reproduce it.
 \begin{table}[htbp]
 \centering
 \caption{Per-cell detail for all 60 M2b cells (5 scenarios $\times$ 3 seeds $\times$ 2 arms
-$\times$ 2 epochs; CityLearn v3.8.1, commit \texttt{f1434b2c}). Every cell is CLEAN under the
+$\times$ 2 epochs; CityLearn v3.8.1; the cells' commit range and dirty flags
+are disclosed in the provenance note above). Every cell is CLEAN under the
 artifact rule. The full per-cell table (status, calls, backend errors, parse failures,
 fallback steps, unrepaired violations, repair success and keep-verdict per cell) ships as
 the committed CSV \texttt{docs/reviewer\_response/e1\_cells.csv} next to this paper's

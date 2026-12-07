@@ -782,3 +782,47 @@ staged (`paper-artifacts-384.zip`, the 382 gate-evidence, the 381-era M2a
 quarantine and M2b assets, the 382 release aggregate and the RL policies
 with their 381 training logs) plus `INDEX.json`, `README_…md` and
 `SHA256SUMS.txt`.
+
+## 2026-12-07 — three false provenance claims fixed while the leg runs
+
+The M2b leg was at 25 of 60 cells when the matrix section was audited against
+the bundle of record. Three claims were false; all three are now corrected,
+checked by a script, and pinned by a test.
+
+1. **The legs-of-record sentence named the superseded matrix.** It said
+   "executed 2026-11-29 on the final code under CityLearn v3.8.1 (commit
+   `f1434b2c`)". The bundle's 750 matrix manifests all record `7c2d4a0b`
+   (clean, CityLearn 3.8.1, 60-minute effective step) and the bundle's own
+   plan file is `timebase_382_2026-12-02`; the cells' `result.json` files
+   record the same date. The sentence now reads "executed 2026-12-02 at the
+   reviewed commit `7c2d4a0b`", and the second dated reference agrees.
+   Checker: `docs/reviewer_response/check_matrix_legs_provenance.py`
+   (commit prefix, dirty flag, CityLearn version, run date, second dated
+   reference). Test: `tests/test_paper_matrix_provenance.py`.
+
+2. **The determinism probe named a cell that was never re-run.** "Scenario E x
+   MPC x seed 42" was run once; its cost value is shared with scenarios A and
+   D because A/D/E are bit-identical by construction inside one leg. The
+   bundle's `*_d_rerun` subsets are the real evidence: a second, separate
+   invocation of scenario D x rule_based x seed 42 whose `kpis.json`,
+   `manifest.json` and `failure_history.json` are byte-identical to the main
+   leg's cell, in all three regimes. The paper now names that cell, and the
+   numbers are derived rather than typed (cost 177.4142116642228 USD, peak
+   29.21070098876953 kW, EV completion 0.02857142857142857, zero voltage
+   violations). The three archived gate reports are the dispatch-regime,
+   time-base and source-layer checks; the protected-root binding is in the
+   382 completion record, so the sentence no longer claims an
+   artifact-for-artifact protected-root comparison that no report performs.
+   Checker: `docs/reviewer_response/check_determinism_probe.py` (writes
+   `docs/reviewer_response/determinism_probe_result.json`). Test:
+   `tests/test_paper_determinism_probe.py`.
+
+3. **The per-cell M2b caption named a commit the cells do not record.** The
+   caption's `f1434b2c` is the 381-era main commit --- not "CityLearn
+   v3.8.1's own commit", as the 2026-12-07 note above assumed. The caption
+   now carries no commit of its own and points at the derived provenance note
+   (`m2b.commit_provenance`), which the refresh tool regenerates from the
+   cells' manifests.
+
+The three corrections are page-neutral: the build is 26 pages with 0
+undefined references and 5 overfull hboxes of a budget of 5.

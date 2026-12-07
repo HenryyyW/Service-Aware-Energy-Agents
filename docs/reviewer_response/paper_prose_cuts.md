@@ -628,3 +628,83 @@ mismatched, 2 external**; build **26 pages**, 0 undefined references, 5
 overfull hboxes of a budget of 5 --- page-neutral (the correction is
 slightly longer than the wording it replaces and the page count does not
 move).
+
+## Three false provenance claims in the matrix section (2026-12-07)
+
+The final pass audited the matrix legs-of-record wording against the bundle
+the paper cites, and found three claims that were false. All three are
+provenance/evidence claims, not numbers, so the mechanical applier cannot
+move them and they had to be rewritten.
+
+### 1. The legs-of-record sentence named the superseded matrix
+
+The main text said: "The legs of record are the complete three-regime re-run
+executed **2026-11-29** on **the final code** under CityLearn v3.8.1 (commit
+**f1434b2c**, every manifest git_dirty=false and packages.citylearn=3.8.1)".
+
+The bundle's 750 matrix manifests all record commit
+`7c2d4a0bd498c8d3d18a4dd90e9e842b02afd517` (`git_dirty=false`,
+`packages.citylearn=3.8.1`, `effective_timestep_minutes=60`), and the bundle
+manifest's matrix leg names the plan
+`/home/user/.saea-approvals/timebase_382_2026-12-02/run_plan.json` --- the
+2026-12-02 time-base/P2P-order repair re-run. The cells' own `result.json`
+files record the same date. `f1434b2c` is the 381-era main commit
+("ci: invoke gated pytest through Python"), and the paper's own appendix
+(L1116, L1219, L1230) already named `7c2d4a0b`, so the sentence contradicted
+the paper. "on the final code" was also dropped: 23 runtime-path files
+differ between `7c2d4a0b` and the paper's HEAD.
+
+The sentence now reads "executed 2026-12-02 at the reviewed commit
+`7c2d4a0b`", and the second place that names the legs by date ("superseded by
+the 2026-11-29 v3.8.1 legs of record above") agrees with it.
+
+`docs/reviewer_response/check_matrix_legs_provenance.py` now checks the
+sentence against the bundle: the named commit must be a prefix of the commit
+every matrix manifest records, the dirty flag and CityLearn version must
+match, the named date must match both the cells' own run dates and the
+bundle's plan date, and the second dated reference must agree. It passes
+against the 383 bundle. New test
+`tests/test_paper_matrix_provenance.py` (7 tests).
+
+### 2. The determinism probe named a cell that was never re-run
+
+The appendix's determinism evidence said "a deterministic cell re-run under
+the same seed reproduces the recorded KPIs byte-for-byte (probe cell: scenario
+E x MPC x seed 42 ... cost 426.3486692551061878 USD ...); the release gates
+verify the re-run legs artifact-for-artifact against the protected roots".
+
+No second invocation of scenario E x MPC x seed 42 exists. The byte-for-byte
+agreement found for its cost value comes from scenarios A, D and E being
+bit-identical by construction inside one leg (three separate cells, one
+value), and the bundle's copy is byte-identical to the protected root's
+original because it is the same invocation. The three archived gate reports
+are the dispatch-regime, time-base and source-layer checks; they do not
+compare artifacts against the protected roots (the protected-root binding is
+in the 382 completion record, shipped as the release-aggregate asset).
+
+The bundle's own `*_d_rerun` audit subsets are the real evidence: a second,
+separate invocation of scenario D x rule_based x seed 42 (a different
+`start_time` and a different output directory) whose `kpis.json`,
+`manifest.json` and `failure_history.json` are byte-identical to the main
+leg's cell, in all three regimes. The paper now names that cell, and the
+numbers are derived: cost 177.4142116642228 USD, peak 29.21070098876953 kW,
+EV completion 0.02857142857142857, zero voltage violations.
+
+New checker `docs/reviewer_response/check_determinism_probe.py` proves the
+byte-identity, proves the two invocations are separate, derives the numbers
+and refuses the paper if its sentence does not carry them; the derived
+artifact is `docs/reviewer_response/determinism_probe_result.json` (written
+by `--write`). New test `tests/test_paper_determinism_probe.py` (6 tests).
+
+### 3. The per-cell M2b caption named a commit the cells do not record
+
+The appendix caption said "CityLearn v3.8.1, commit `f1434b2c`". The M2b
+cells record their own commit range (17 commits so far in the live leg, 9 in
+the 383 bundle's superseded leg), and the runbook's note that `f1434b2c` is
+"CityLearn v3.8.1's own commit" was itself wrong: it is the 381-era main
+commit. The caption now carries no commit of its own and points at the
+derived provenance note above it, which the refresh tool regenerates from the
+cells' manifests (`m2b.commit_provenance`).
+
+Gate after the three corrections: build **26 pages**, 0 undefined references,
+5 overfull hboxes of a budget of 5 --- page-neutral.
