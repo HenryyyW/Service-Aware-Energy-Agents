@@ -526,3 +526,119 @@ What the three legs move, in one line each:
   statement (wording).
 
 Drafts for every wording entry: `docs/reviewer_response/lightning_leg_wording_drafts.md`.
+
+## The final pass, as a runbook (written 2026-12-06, before the leg lands)
+
+Everything below is a command with its acceptance check. Nothing is typed:
+the numbers come from the bundle, the prose decisions are listed explicitly.
+
+### 1. The leg is complete
+
+```bash
+python3 - <<'PY'
+import json, collections
+rows = [json.loads(l) for l in open(
+    "/home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b/m2b_serial_manifest.jsonl")]
+print("attempts:", len(rows), "cells:", len({r["run_id"] for r in rows}),
+      collections.Counter(r["verdict"] for r in rows))
+PY
+```
+Acceptance: 60 distinct cells, every cell with a CLEAN attempt, no cell
+without one.
+
+### 2. Build the bundle of record
+
+```bash
+python3 scripts/build_bundle_384.py \
+  --source-bundle /home/user/OpenBot/Shared/paper_artifacts_383 \
+  --leg-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b \
+  --quarantine-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b_contaminated \
+  --out /home/user/OpenBot/Shared/paper_artifacts_384 \
+  --reviewed-commit <the bundle's reviewed commit>
+```
+Acceptance: the script's own report (digest entries, 60 M2b cells, 15
+reference cells, no contract violation) and `paper_artifacts_384/DIGESTS.json`
+re-verifying against the bundle's files.
+
+### 3. Rebuild the appendix artifacts from that bundle
+
+```bash
+python3 docs/reviewer_response/regen_m2b_leg_of_record.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384 --label paper_artifacts_384
+```
+Acceptance: the script refuses unless the bundle carries 30 detection + 30
+recovery cells and the 15 reference cells; the previous files stay as
+`*_legacy_*`.
+
+### 4. Move the numbers
+
+```bash
+# what moves, and what needs a wording decision
+PYTHONPATH=. python3 docs/refresh_paper_numbers.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384 \
+  --revision WORKTREE --out docs/refresh_out/384
+
+# apply the derived numbers mechanically (dry run first: it prints every edit)
+python3 docs/reviewer_response/apply_m2b_numbers.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384
+python3 docs/reviewer_response/apply_m2b_numbers.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384 --apply
+```
+Acceptance: the applier reports 0 "need a manual edit"; the refresh then
+reports **0 mismatches**.
+
+### 5. The two checks the numbers cannot decide
+
+```bash
+python3 docs/reviewer_response/check_m2b_numbers_roundtrip.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384
+python3 docs/reviewer_response/check_m2b_commit_range.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384
+```
+Acceptance: the round trip restores every corrupted number byte-identically;
+the commit-range check reports no semantic runtime-path change.
+
+If the commit-range check reports a semantic change, the appendix's commit
+sentence is wrong and has to be re-written (it is a wording decision, not a
+number).
+
+### 6. The wording decisions the numbers do not make
+
+* the per-cell appendix caption's commit reference (currently `f1434b2c`): it
+  becomes the leg's commit range, which step 5 prints;
+* the case-study paragraph, if the new cell's repair accounting differs from
+  what the paragraph says (the check in step 4 reports it);
+* the tab:m2b caption's "disjoint intervals" claim, if the new leg's
+  detection-epoch intervals are no longer disjoint (the overlap literal is
+  derived; the word "disjoint" is not);
+* the appendix's "What the study shows" label, if the new leg's detection
+  epoch does not end on the deterministic replacement in every step.
+
+### 7. The build gate
+
+```bash
+cd arxiv_submission && pdflatex -interaction=nonstopmode -halt-on-error arxiv_main \
+  && bibtex arxiv_main \
+  && pdflatex -interaction=nonstopmode -halt-on-error arxiv_main \
+  && pdflatex -interaction=nonstopmode -halt-on-error arxiv_main
+cd .. && python3 scripts/check_paper_build.py \
+  --log arxiv_submission/arxiv_main.log --pdf arxiv_submission/arxiv_main.pdf \
+  --min-pages 20 --max-pages 26 --max-overfull 5 --overfull-pt 20
+```
+Acceptance: 26 pages, 0 undefined references, at most 5 overfull hboxes wider
+than 20 pt. If the page count grows, cut pure redundancy only, and record the
+cut in `docs/reviewer_response/paper_prose_cuts.md`.
+
+### 8. Release
+
+```bash
+python3 scripts/package_release_384.py \
+  --bundle /home/user/OpenBot/Shared/paper_artifacts_384 \
+  --staging <staging dir> \
+  --gate-evidence <path> --quarantine-381 <path> --m2b-381 <path> \
+  --release-aggregate-382 <path> --rl-policies-382 <path> \
+  --rl-training-logs-381 <path>
+```
+then the Project Manager pushes the branch, opens the PR, merges it and
+creates the `paper-artifacts-384` release with the staged assets (the shell
+agents hold no GitHub credentials).
