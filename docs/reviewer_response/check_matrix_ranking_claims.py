@@ -117,6 +117,19 @@ def interval_overlap(a: Dict[str, float], b: Dict[str, float]) -> float:
     return min(a["max"], b["max"]) - max(a["min"], b["min"])
 
 
+def ev_completion(bundle: Path, leg: str, scenario: str, controller: str) -> float:
+    """The arm's mean EV completion rate over the leg's seeds."""
+    values = [
+        float(row.get("ev_completion_rate") or 0.0)
+        for row in leg_rows(bundle, leg)
+        if str(row.get("scenario")) == f"scenario_{scenario}"
+        and str(row.get("controller")) == controller
+    ]
+    if not values:
+        return 0.0
+    return statistics.mean(values)
+
+
 def derived(bundle: Path) -> Dict[str, object]:
     """Everything the three claims are decided by."""
     tou = per_arm(bundle, "pool_tou")
@@ -134,6 +147,9 @@ def derived(bundle: Path) -> Dict[str, object]:
         ctrl: paired_deltas(bundle, "lmp", ctrl)
         for ctrl in ("centralized", "multi_agent")
     }
+    # the pool-TOU service trade-off paragraph (Section 4)
+    tou_b = tou["scenario_b"]
+    tou_overlap_b = interval_overlap(tou_b["mpc"], tou_b["centralized"])
     return {
         "tou": tou,
         "lmp": lmp,
@@ -143,11 +159,20 @@ def derived(bundle: Path) -> Dict[str, object]:
         "lmp_b_adjacent": adjacent,
         "lmp_b_overlapping": overlapping,
         "lmp_deltas": deltas,
+        "tou_b_overlap": tou_overlap_b,
+        "tou_b_order": tou_order["b"],
+        "ev_multi": {
+            sc: ev_completion(bundle, "pool_tou", sc, "multi_agent")
+            for sc in ("a", "b", "c")
+        },
+        "ev_mpc": {
+            sc: ev_completion(bundle, "pool_tou", sc, "mpc") for sc in ("a", "b", "c")
+        },
     }
 
 
-def fmt(value: float) -> str:
-    return f"{value:.2f}"
+def fmt(value: float, digits: int = 2) -> str:
+    return f"{value:.{digits}f}"
 
 
 def check(tex: str, bundle: Path) -> List[str]:
@@ -184,9 +209,7 @@ def check(tex: str, bundle: Path) -> List[str]:
         )
     b_rl = tou["scenario_b"]["rl"]["median"]
     b_top = tou["scenario_b"][d["tou_order"]["b"][-1]]["median"]
-    if (
-        f"second-most expensive in B (${fmt(b_rl)}$ USD, behind" not in flat
-    ):
+    if f"second-most expensive in B (${fmt(b_rl)}$ USD, behind" not in flat:
         problems.append(
             "the paper does not state that RL is second-most expensive in "
             f"scenario B (RL {fmt(b_rl)} USD, behind {fmt(b_top)} USD)"
@@ -206,7 +229,10 @@ def check(tex: str, bundle: Path) -> List[str]:
                 f"the paper does not carry the bundle's LMP-B overlap "
                 f"(${fmt(width)}$ USD)"
             )
-        if f"{rank}rd/{rank + 1}th" not in flat and f"{rank}th/{rank + 1}th" not in flat:
+        if (
+            f"{rank}rd/{rank + 1}th" not in flat
+            and f"{rank}th/{rank + 1}th" not in flat
+        ):
             problems.append(
                 f"the paper does not name the overlapping pair's ranks "
                 f"({rank}/{rank + 1})"
@@ -234,8 +260,12 @@ def check(tex: str, bundle: Path) -> List[str]:
         arm = m.group(2).replace("-", "_")
         numbers = [float(x) for x in re.findall(r"[-+]?\d+\.\d+", m.group(1))]
         for (sc, (mean, half)), value, half_value in zip(
-            (("scenario_a", want["scenario_a"]), ("scenario_b", want["scenario_b"]),
-             ("scenario_c", want["scenario_c"]), ("scenario_e", want["scenario_e"])),
+            (
+                ("scenario_a", want["scenario_a"]),
+                ("scenario_b", want["scenario_b"]),
+                ("scenario_c", want["scenario_c"]),
+                ("scenario_e", want["scenario_e"]),
+            ),
             numbers[::2],
             numbers[1::2],
         ):
@@ -253,9 +283,107 @@ def check(tex: str, bundle: Path) -> List[str]:
             problems.append(
                 f"the paper attributes the LMP deltas to {arm}, but they are "
                 "multi-agent's (centralized's are "
-                + ", ".join(fmt(other[sc][0]) for sc in ("scenario_a", "scenario_b",
-                                                         "scenario_c", "scenario_e"))
+                + ", ".join(
+                    fmt(other[sc][0])
+                    for sc in ("scenario_a", "scenario_b", "scenario_c", "scenario_e")
+                )
                 + ")"
+            )
+
+    # ---- 4. the pool-TOU service trade-off paragraph -----------------------
+    # The paragraph's medians, the B overlap, the EV-completion means and the
+    # "disjoint at display precision" statement are all decided by the
+    # bundle's pool-TOU leg.
+    rb = {sc: tou[f"scenario_{sc}"]["rule_based"] for sc in SCENARIOS}
+    want_rb = ", ".join(f"${fmt(rb[sc]['median'])}$" for sc in ("a", "c", "d", "e"))
+    if want_rb not in flat:
+        problems.append(
+            "the paper's rule_based medians for A/C/D/E are not the bundle's "
+            f"({want_rb})"
+        )
+    # The paper reports the medians with "median [min, max]" as the reporting
+    # form; the per-scenario bounds are in tab:d-kpis, not in this sentence,
+    # so only the medians are gated here.
+    b_mpc = tou["scenario_b"]["mpc"]
+    want_mpc_b = (
+        f"${fmt(b_mpc['median'])}$ [{fmt(b_mpc['min'])}, {fmt(b_mpc['max'])}] USD"
+    )
+    if want_mpc_b not in flat:
+        problems.append(
+            "the paper's mpc median [min, max] for scenario B is not the "
+            f"bundle's ({want_mpc_b})"
+        )
+    width = d["tou_b_overlap"]
+    if width <= 0:
+        problems.append(
+            "the bundle's pool-TOU scenario-B mpc|centralized intervals do not "
+            "overlap, so the paper's overlap claim must be rewritten"
+        )
+    elif f"overlaps by ${fmt(width)}$ USD" not in flat:
+        problems.append(
+            "the paper does not carry the bundle's pool-TOU scenario-B "
+            f"mpc|centralized overlap (${fmt(width)}$ USD)"
+        )
+    # the mpc|centralized pair must be the adjacent pair the paper names
+    tou_b_order = d["tou_b_order"]
+    try:
+        i_mpc = tou_b_order.index("mpc")
+        i_cen = tou_b_order.index("centralized")
+    except ValueError:
+        i_mpc = i_cen = -1
+    if i_mpc >= 0 and abs(i_mpc - i_cen) != 1:
+        problems.append(
+            "the bundle's pool-TOU scenario-B order is "
+            f"{' < '.join(tou_b_order)}, so mpc and centralized are not "
+            "adjacent; the paper's overlap sentence must follow the bundle"
+        )
+    # multi_agent's rank: third in A/C/D/E, fifth in B
+    for sc in ("a", "c", "d", "e"):
+        rank = d["tou_order"][sc].index("multi_agent") + 1
+        if rank != 3:
+            problems.append(
+                f"the bundle's pool-TOU scenario {sc.upper()} ranks "
+                f"multi_agent {rank}th, not third; the paper's sentence must "
+                "follow the bundle"
+            )
+    b_rank = (
+        tou_b_order.index("multi_agent") + 1 if "multi_agent" in tou_b_order else -1
+    )
+    if b_rank != 5:
+        problems.append(
+            f"the bundle's pool-TOU scenario B ranks multi_agent {b_rank}th, "
+            "not fifth; the paper's sentence must follow the bundle"
+        )
+    # the EV-completion means: the paper writes them with the scenario label
+    # between them ("$0.420$ (A), $0.193$ (B), $0.420$ (C)")
+    want_ev_multi = ", ".join(
+        f"${fmt(d['ev_multi'][sc], 3)}$ ({sc.upper()})" for sc in ("a", "b", "c")
+    )
+    want_ev_mpc = "/".join(f"${fmt(d['ev_mpc'][sc], 3)}$" for sc in ("a", "b", "c"))
+    if want_ev_multi not in flat:
+        problems.append(
+            "the paper's multi_agent EV completion for A/B/C is not the "
+            f"bundle's ({want_ev_multi})"
+        )
+    if want_ev_mpc not in flat:
+        problems.append(
+            "the paper's mpc EV completion for A/B/C is not the bundle's "
+            f"({want_ev_mpc})"
+        )
+    # the "disjoint at display precision" statement: the two arms' intervals
+    # must not overlap in A/C/D/E
+    for sc in ("a", "c", "d", "e"):
+        if (
+            interval_overlap(
+                tou[f"scenario_{sc}"]["rule_based"],
+                tou[f"scenario_{sc}"]["centralized"],
+            )
+            > 0
+        ):
+            problems.append(
+                f"the bundle's scenario {sc.upper()} rule_based and "
+                "centralized intervals overlap, so the paper's 'disjoint at "
+                "display precision' statement must be rewritten"
             )
 
     return problems
@@ -283,6 +411,15 @@ def main() -> int:
         f"overlap ({fmt(d['lmp_b_overlapping'][0][3])} USD between "
         f"{d['lmp_b_overlapping'][0][1]} and {d['lmp_b_overlapping'][0][2]}) and "
         "the LMP paired-delta attribution match the bundle"
+    )
+    print(
+        "[matrix-ranking] OK: the pool-TOU service trade-off paragraph matches "
+        f"the bundle (rule_based A/C/D/E medians, mpc B "
+        f"${fmt(d['tou']['scenario_b']['mpc']['median'])}$ "
+        f"[{fmt(d['tou']['scenario_b']['mpc']['min'])}, "
+        f"{fmt(d['tou']['scenario_b']['mpc']['max'])}], the B mpc|centralized "
+        f"overlap {fmt(d['tou_b_overlap'])} USD, and the multi_agent/mpc EV "
+        "completion means)"
     )
     return 0
 

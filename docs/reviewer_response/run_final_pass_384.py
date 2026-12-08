@@ -271,6 +271,18 @@ def main() -> int:
         "the CityLearn-version claim",
         [py, "docs/reviewer_response/check_version_audit.py"],
     )
+    run(
+        "the screen-repair paragraph",
+        [py, "docs/reviewer_response/check_screen_repair_status.py"],
+    )
+    run(
+        "the scenario-E failure-injection coverage",
+        [
+            py,
+            "docs/reviewer_response/check_scenario_e_coverage.py",
+            "--bundle", str(bundle),
+        ],
+    )
 
     # ---- 7. the build gate -------------------------------------------------
     paper = ROOT / "arxiv_submission"

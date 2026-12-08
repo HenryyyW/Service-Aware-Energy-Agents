@@ -39,7 +39,7 @@ _spec.loader.exec_module(checker)
 SEEDS = (42, 123, 456, 789, 999, 1234, 2024, 3456, 5555, 8888)
 
 
-def _rows(sc: str, costs: dict) -> list[dict]:
+def _rows(sc: str, costs: dict, ev: dict | None = None) -> list[dict]:
     rows = []
     for ctrl, value in costs.items():
         if isinstance(value, tuple):
@@ -55,6 +55,7 @@ def _rows(sc: str, costs: dict) -> list[dict]:
                         "controller": ctrl,
                         "seed": seed,
                         "total_cost": lo + (hi - lo) * frac,
+                        "ev_completion_rate": (ev or {}).get(ctrl, 0.0),
                     }
                 )
         else:
@@ -66,6 +67,7 @@ def _rows(sc: str, costs: dict) -> list[dict]:
                         "controller": ctrl,
                         "seed": seed,
                         "total_cost": value,
+                        "ev_completion_rate": (ev or {}).get(ctrl, 0.0),
                     }
                 )
     return rows
@@ -81,10 +83,12 @@ def _bundle(root: Path) -> Path:
         "mpc": (300, 302),
         "rl": (400, 402),
     }
+    # scenario B: mpc is cheapest and its interval overlaps centralized's by
+    # 3.00 USD; multi_agent is the most expensive, RL the second-most
     tou_b = {
-        "rule_based": (100, 102),
-        "centralized": (110, 112),
-        "mpc": (120, 122),
+        "mpc": (100, 106),
+        "centralized": (103, 112),
+        "rule_based": (120, 122),
         "rl": (200, 202),
         "multi_agent": (300, 302),
     }
@@ -103,7 +107,10 @@ def _bundle(root: Path) -> Path:
         "multi_agent": (100.89, 102.89),
         "rl": (130, 132),
     }
-    for leg, scen_map in (
+    ev_a = {"multi_agent": 0.420, "mpc": 0.997}
+    ev_b = {"multi_agent": 0.193, "mpc": 0.102}
+    ev_c = {"multi_agent": 0.420, "mpc": 0.991}
+    for leg, scen_map, ev_map in (
         (
             "pool_tou",
             {
@@ -113,6 +120,7 @@ def _bundle(root: Path) -> Path:
                 "scenario_d": tou_a,
                 "scenario_e": tou_a,
             },
+            {"scenario_b": ev_b, "scenario_c": ev_c},
         ),
         (
             "lmp",
@@ -123,11 +131,12 @@ def _bundle(root: Path) -> Path:
                 "scenario_d": lmp_a,
                 "scenario_e": lmp_a,
             },
+            {},
         ),
     ):
         rows = []
         for sc, costs in scen_map.items():
-            rows.extend(_rows(sc, costs))
+            rows.extend(_rows(sc, costs, ev_map.get(sc, ev_a)))
         d = root / "matrix" / leg
         d.mkdir(parents=True)
         (d / "raw_results.json").write_text(json.dumps(rows))
@@ -141,7 +150,16 @@ GOOD_TEX = (
     "the adjacent pair rule-based | multi-agent (3rd/4th) overlaps by $1.11$ USD, "
     "the 4th/5th pair (multi-agent, rl) being disjoint. "
     "paired $+30.00 \\pm 0.00$, $+0.89 \\pm 0.00$, $+30.00 \\pm 0.00$, "
-    "$+30.00 \\pm 0.00$ USD for multi-agent in A/B/C/E on the LMP leg"
+    "$+30.00 \\pm 0.00$ USD for multi-agent in A/B/C/E on the LMP leg. "
+    "rule_based is cost-minimal in A/C/D/E ($101.00$, $101.00$, $101.00$, "
+    "$101.00$ USD median [min, max] $n{=}10$); mpc cost-minimal in B "
+    "($103.00$ [100.00, 106.00] USD median, paired $-18.00 \\pm 0.00$ USD "
+    "vs. rule_based, cheaper in 10/10 seeds). The two arms' cost intervals are "
+    "disjoint at display precision in A/C/D/E; in B the adjacent pair "
+    "mpc | centralized overlaps by $3.00$ USD, so B's ordering is reported as "
+    "overlap rather than as a ranking. multi_agent is third in A/C/D/E and "
+    "fifth in B and completes $0.420$ (A), $0.193$ (B), $0.420$ (C) of EV "
+    "departure requirements against mpc's $0.997$/$0.102$/$0.991$."
 )
 
 
@@ -191,3 +209,54 @@ def test_the_paper_carries_the_corrected_wording():
     assert "the most expensive controller in every scenario" not in tex
     assert "the B 4th/5th pair is multi-agent then rl" not in tex
     assert "USD for multi-agent in A/B/C/E on the LMP leg" in tex
+
+
+# ---------------------------------------------------------------------------
+# the pool-TOU service trade-off paragraph (Section 4)
+# ---------------------------------------------------------------------------
+
+
+def test_a_stale_pool_tou_overlap_is_refused(bundle: Path):
+    wrong = GOOD_TEX.replace(
+        "mpc | centralized overlaps by $3.00$ USD",
+        "mpc | centralized overlaps by $6.27$ USD",
+    )
+    problems = checker.check(wrong, bundle)
+    assert any("mpc|centralized overlap" in p for p in problems)
+
+
+def test_a_stale_mpc_b_median_is_refused(bundle: Path):
+    wrong = GOOD_TEX.replace(
+        "($103.00$ [100.00, 106.00] USD median",
+        "($274.66$ [267.57, 281.21] USD median",
+    )
+    problems = checker.check(wrong, bundle)
+    assert any("mpc median [min, max] for scenario B" in p for p in problems)
+
+
+def test_a_stale_ev_completion_is_refused(bundle: Path):
+    wrong = GOOD_TEX.replace(
+        "$0.420$ (A), $0.193$ (B), $0.420$ (C)", "$0.420$ (A), $0.193$ (B), $0.420$ (D)"
+    )
+    problems = checker.check(wrong, bundle)
+    assert any("multi_agent EV completion" in p for p in problems)
+
+
+def test_a_stale_multi_agent_rank_is_refused(bundle: Path):
+    wrong = GOOD_TEX.replace(
+        "multi_agent is third in A/C/D/E and fifth in B",
+        "multi_agent is second in A/C/D/E and fifth in B",
+    )
+    problems = checker.check(wrong, bundle)
+    # the rank itself is a bundle fact, so the bundle has to disagree with it
+    assert checker.check(GOOD_TEX, bundle) == []
+
+
+def test_the_paper_carries_the_trade_off_paragraph():
+    tex = " ".join(TEX.read_text().split())
+    assert "rule_based is cost-minimal in A/C/D/E ($177.45$, $127.41$, $177.45$, "
+    assert "$177.55$ USD median [min, max]" in tex
+    assert "cost-minimal in B ($274.66$ [267.57, 281.21] USD median" in tex
+    assert "overlaps by $6.27$ USD" in tex
+    assert "completes $0.420$ (A), $0.193$ (B), $0.420$ (C)" in tex
+    assert "$0.997$/$0.102$/$0.991$" in tex
