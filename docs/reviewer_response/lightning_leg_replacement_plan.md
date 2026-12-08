@@ -1143,3 +1143,31 @@ was needed there.
 **Gates after the fix.**  Full suite 1065 passed; the clean-runner
 emulation 1035 passed / 27 skipped / 0 failed; black and ruff clean on the
 six touched test files.
+
+**A note on the contamination criterion, for the wording pass.**  The
+runner's `classify()` treats a cell as CLEAN when it completed with zero
+backend errors and zero fallback steps, **except** for the detection-epoch
+fail-safe: under `SAEA_LLM_HOSTILE=out_of_bounds` with corrupt re-prompts,
+a cell with fallback steps but zero backend errors, zero parse failures and
+zero unrepaired violations is CLEAN, because the verifier rejected every
+corrupted proposal and the deterministic dispatch replaced the step by
+design.  A cell breaks that exception on any single parse failure, so the
+lightning leg's `*_verified_*` cells can come back contaminated with
+`llm_fallback_steps = 24` and nothing else wrong.
+
+Two examples from the fill-in run (both quarantined with their evidence, and
+both re-attempted by the supervisor in the next pass):
+
+* `detection_scenario_c_llm_agent_verified_123`, attempt 0: 47 calls,
+  **1 backend error**, 0 parse failures, 24 fallback steps, 0 unrepaired
+  violations -- the exception cannot apply because of the backend error;
+* the same cell, attempt 1: 47 calls, 0 backend errors, **1 parse failure**,
+  24 fallback steps, 0 unrepaired violations -- the exception cannot apply
+  because of the parse failure.
+
+Its sibling `detection_scenario_c_llm_agent_verified_42` is CLEAN with 48
+calls, 0 errors, 0 parse failures and the same 24 fallback steps, which is
+what the fail-safe exception is for.  The paper's quarantine paragraph must
+therefore name the two causes as they are (a backend error and a parse
+failure), not the fallback steps, which are the intended behaviour of the
+verified arm under this hostile mode.
