@@ -18,9 +18,14 @@ What this script does
    screen* (the repaired 60-minute basis, which is the basis the new M2b leg
    runs on) into ``m2b/reference_basis/`` with a PROVENANCE.json that states
    the basis;
-4. regenerates ``DIGESTS.json`` for the screen legs and rewrites the
+4. copies the 50-cell fallback-mode ablation leg into ``ablation/`` -- the
+   leg was re-measured on the leg of record's basis (CityLearn 3.8.1, the
+   repaired 60-minute effective time base, reviewed commit 7c2d4a0b) because
+   the figure the paper used to report matched no surviving artefact;
+5. regenerates ``DIGESTS.json`` for the screen legs and rewrites the
    ``BUNDLE_MANIFEST.json`` entry for the M2b leg with the new leg's own
-   provenance (model, endpoint settings, prompt versions, time base).
+   provenance (model, endpoint settings, prompt versions, time base) and adds
+   an entry for the ablation leg.
 
 Nothing is deleted: an existing output directory is refused, and ``--replace``
 moves it aside (``<out>.replaced-<stamp>``) instead of removing it.
@@ -35,6 +40,7 @@ Usage::
         --source-bundle /home/user/OpenBot/Shared/paper_artifacts_383 \
         --leg-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b \
         --quarantine-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b_contaminated \
+        --ablation-root /home/user/OpenBot/Shared/paper_artifacts_384/ablation_384_serial \
         --out /home/user/OpenBot/Shared/paper_artifacts_384
 """
 
@@ -60,6 +66,10 @@ ARMS = ("llm_agent", "llm_agent_verified")
 SCENARIOS = ("a", "b", "c", "d", "e")
 SEEDS = (42, 123, 456)
 REFERENCE_SEEDS = (42, 123, 456)
+
+# The fallback-mode ablation leg: 5 scenarios x 2 arms x 5 seeds.
+ABLATION_SEEDS = (42, 123, 456, 789, 999)
+ABLATION_CELLS = 50
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +159,16 @@ def expected_run_ids() -> List[str]:
     return ids
 
 
+def expected_ablation_ids() -> List[str]:
+    """The 50 cell ids of the fallback-mode ablation leg."""
+    return [
+        f"scenario_{scenario}_{arm}_{seed}"
+        for scenario in SCENARIOS
+        for arm in ARMS
+        for seed in ABLATION_SEEDS
+    ]
+
+
 def normalize_attempt(row: dict, reviewed_commit: str) -> dict:
     """The bundle's attempt-manifest schema (the 383 bundle's rows)."""
     detail = dict(row.get("detail") or {})
@@ -175,6 +195,12 @@ def main() -> int:
     ap.add_argument("--source-bundle", required=True, type=Path)
     ap.add_argument("--leg-root", required=True, type=Path)
     ap.add_argument("--quarantine-root", type=Path, default=None)
+    ap.add_argument(
+        "--ablation-root",
+        type=Path,
+        default=None,
+        help="the re-measured fallback-mode ablation leg (copied into ablation/)",
+    )
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument(
         "--mode",
@@ -344,6 +370,75 @@ def main() -> int:
         json.dumps(provenance, indent=1) + "\n"
     )
 
+    # ---- 3b. the re-measured fallback-mode ablation leg -------------------
+    # The figure the paper used to report for the ablation's wall time
+    # matched no surviving artefact (the legacy bundle's per-run walls are
+    # 14.9--41.6 s, median 19.3 s -- the paper's range was that bundle's
+    # GROUP-MEAN range mislabelled as a per-run range -- and the surviving
+    # 3.8.1 parity leg runs on the pre-repair time base).  The leg was
+    # therefore re-measured on the leg of record's basis, so the leg that
+    # backs Section 4.3 ships with the bundle that the paper cites.
+    ablation_digests: Dict[str, dict] = {}
+    ablation_sample: dict = {}
+    if args.ablation_root and args.ablation_root.is_dir():
+        abl_by_id = {run_id: path for run_id, path in leg_cells(args.ablation_root)}
+        abl_wanted = expected_ablation_ids()
+        abl_missing = [r for r in abl_wanted if r not in abl_by_id]
+        if abl_missing:
+            print(
+                f"[refuse] the ablation leg is missing {len(abl_missing)} cell(s): "
+                f"{abl_missing[:5]}",
+                file=sys.stderr,
+            )
+            return 2
+        for run_id in abl_wanted:
+            src_cell = abl_by_id[run_id]
+            dst_cell = out / "ablation" / src_cell.parent.name / run_id
+            copy_tree(src_cell, dst_cell, "copy")
+            ablation_digests[f"{src_cell.parent.name}/{run_id}"] = digests_for_cell(
+                dst_cell
+            )
+            if not ablation_sample:
+                ablation_sample = json.loads((dst_cell / "manifest.json").read_text())
+        print(f"[copy] ablation/: {len(abl_wanted)} cell(s)")
+        abl_provenance = {
+            "path": "ablation/",
+            "source_leg_root": str(args.ablation_root),
+            "purpose": (
+                "the fallback-mode ablation (Section 4.3): the verification "
+                "machinery is exercised against a deterministic rule-based "
+                "proposer, so the two arms are KPI-identical and the "
+                "verification loop never fires"
+            ),
+            "backend": "fallback (deterministic rule-based proposer; zero hosted "
+            "LLM calls, so the leg costs no API spend)",
+            "regime": ablation_sample.get("pricing_regime"),
+            "timestep_minutes": ablation_sample.get("timestep_minutes"),
+            "effective_timestep_minutes": ablation_sample.get(
+                "effective_timestep_minutes"
+            ),
+            "history_steps": ablation_sample.get("history_steps"),
+            "git_commit": ablation_sample.get("git_commit"),
+            "git_dirty": ablation_sample.get("git_dirty"),
+            "packages": ablation_sample.get("packages"),
+            "cells": sorted(ablation_digests),
+            "cell_count": len(ablation_digests),
+            "runner": (
+                "docs/reviewer_response/run_ablation_384.py (one cell at a time, "
+                "--workers 1, so the published per-run wall time is uncontended)"
+            ),
+            "why_re_measured": (
+                "the wall time the paper used to report matched no surviving "
+                "artefact; the leg was re-measured on the leg of record's basis "
+                "instead of restated from a stale bundle"
+            ),
+        }
+        (out / "ablation" / "PROVENANCE.json").write_text(
+            json.dumps(abl_provenance, indent=1) + "\n"
+        )
+    else:
+        print("[warn] no --ablation-root given: the bundle carries no ablation/ leg")
+
     # ---- 4. the digests and the manifest ---------------------------------
     src_digests = json.loads((src / "DIGESTS.json").read_text())
     digests = {
@@ -354,6 +449,8 @@ def main() -> int:
         },
         "convention": src_digests.get("convention", ""),
     }
+    if ablation_digests:
+        digests["legs"]["ablation"] = ablation_digests
     (out / "DIGESTS.json").write_text(json.dumps(digests, indent=1) + "\n")
 
     manifest = json.loads((src / "BUNDLE_MANIFEST.json").read_text())
@@ -414,12 +511,37 @@ def main() -> int:
         "format": "raw failed attempts (uncompressed trajectories, run_output.log kept)",
         "source": str(args.quarantine_root) if args.quarantine_root else "",
     }
-    manifest["incomplete_cells"] = {"m2a": [], "m2b": []}
+    if ablation_digests:
+        manifest["legs"]["ablation"] = {
+            "source": (
+                "fallback-mode ablation leg, RE-MEASURED on the leg of record's "
+                "basis (the figure the paper used to report matched no surviving "
+                "artefact)"
+            ),
+            "backend": "fallback",
+            "hosted_llm_calls": 0,
+            "basis": (
+                "the same basis as the matrix leg of record "
+                f"(timestep_minutes={ablation_sample.get('timestep_minutes')}, "
+                "effective_timestep_minutes="
+                f"{ablation_sample.get('effective_timestep_minutes')}, "
+                f"regime={ablation_sample.get('pricing_regime')})"
+            ),
+            "citylearn": (ablation_sample.get("packages") or {}).get("citylearn"),
+            "git_commit": ablation_sample.get("git_commit"),
+            "git_dirty": ablation_sample.get("git_dirty"),
+            "cells": len(ablation_digests),
+            "cell_ids": sorted(ablation_digests),
+            "leg_root": str(args.ablation_root) if args.ablation_root else "",
+            "provenance": "ablation/PROVENANCE.json",
+        }
+    manifest["incomplete_cells"] = {"m2a": [], "m2b": [], "ablation": []}
     (out / "BUNDLE_MANIFEST.json").write_text(json.dumps(manifest, indent=1) + "\n")
 
     print(
         f"[done] {out} written: {len(wanted)} M2b cells, "
-        f"{len(ref_cells)} reference cells, {len(m2b_digests)} digested cells"
+        f"{len(ref_cells)} reference cells, {len(m2b_digests)} digested cells, "
+        f"{len(ablation_digests)} ablation cells"
     )
     return 0
 

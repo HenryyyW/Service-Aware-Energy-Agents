@@ -341,8 +341,9 @@ numbers (they are not in the published bundle). The
 superseded by the 2026-12-02 v3.8.1 legs of record above; a 62-cell paired
 audit across the deterministic legs found a maximum relative cost difference
 of $1.6 \times 10^{-5}$\% between the two CityLearn versions, so the version
-move itself changes no deterministic number beyond that bound (the earlier
-``+4.21\% shift'' was an unpatched-adapter artefact, retired in
+move itself changes no deterministic number beyond that bound (an earlier
+reported version-to-version cost shift was an unpatched-adapter artefact,
+retired in
 Section~\ref{sec:limitations}). A
 further 50-run fallback-mode
 ablation and a 180-cell paired real-LLM screen (100 base LLM-arm, 30 repeat
@@ -867,11 +868,12 @@ limit reduction included.
 \subsection{Ablation: Verified vs. Unverified Agents}
 \label{sec:ablation}
 
-All 50 fallback-mode ablation runs (\texttt{agent\_backend: fallback}) use a
+All 50 fallback-mode ablation runs (\texttt{agent\_backend: fallback}, CityLearn
+v3.8.1 on the leg-of-record basis) use a
 deterministic rule-based proposer. Under it both LLM arms are KPI-identical to
 \agent{rule\_based} and the verification machinery never fires:
 first-attempt validity 1.000, repairs 0.00/step, verification failures 0.00,
-unparseable outputs 0.00, wall time 16--33\,s per run (median 20.8\,s), no arm
+unparseable outputs 0.00, wall time 7.7--8.9\,s per run (median 8.3\,s), no arm
 separation. The null result has two causes: the fallback proposer emits
 in-bounds proposals, so the verification loop never triggers; and both arms
 share one clamp-repair path downstream, so execution-level behaviour is
@@ -1155,7 +1157,9 @@ the repaired basis, with \texttt{screen\_manifest.jsonl}, \texttt{transport/}
 and \texttt{probe/}) and the M2b hostile-proposer leg (the lightning re-run on
 the repaired basis, \texttt{m2b/}, 60 cells, with its 15 reference cells under
 \texttt{m2b/reference\_basis/} and its quarantined attempts under
-\texttt{m2b\_contaminated/}). Beside it
+\texttt{m2b\_contaminated/}) and the fallback-mode ablation leg
+(\texttt{ablation/}, 50 cells, re-measured on the same repaired 3.8.1 basis as
+the matrix legs). Beside it
 ship the release-gate reports
 (\texttt{paper-artifacts-384-gate-evidence-382.zip}), the 381-era
 provider-failure quarantine evidence that motivated the transport
@@ -1169,7 +1173,8 @@ paper's M2b numbers no longer come from), the 382 completion record
 with the ten 381 training logs beside them, already trained on the 1-hour
 observation clock). The bundle's matrix and M2a legs are byte-identical to the
 published 383 bundle's, which stays published; the legacy 3.0.2 bundle remains
-at \texttt{Shared/}\allowbreak\texttt{paper\_artifacts/}. The M2b per-cell list,
+at \texttt{Shared/}\allowbreak\texttt{paper\_artifacts/} and backs no number
+reported here. The M2b per-cell list,
 the reference cells, the Table 7 audit trail and the LLM-screen analysis
 reports are version-controlled under \texttt{docs/}; the Scenario-C
 grid-exchange numbers quoted in Section~4 are re-derived from the 3.8.1 bundle
@@ -1205,15 +1210,10 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     \texttt{finish\_reason=stop}, all parse-clean), and every call's reasoning
     trace had a different length
     (13749--46108 characters).
-    The same cell re-run is therefore a different draw: the paired repeat design covers
-    30 base/repeat pairs with a cost ratio of median
-    0.9948 [0.3363,
-    5.3895], so every LLM-arm cost is reported as
-    median [min, max] with $n$ and no LLM-arm cost claim rests on a single
-    run. The hosted arms also deliver no EV service in this window (completion
-    $0.000$ in all 100 base cells),
-    so the screen is a service null as well as a safety null and the arms'
-    lower bills are partly a service difference.
+    The same cell re-run is therefore a different draw; Section~\ref{sec:m2a}
+    reports the 30 base/repeat pairs and the reporting rule. The hosted arms
+    also deliver no EV service in this window, so the screen is a service null
+    as well as a safety null (Section~\ref{sec:m2a}).
     \item \textbf{Horizon and seeds}: 24-step (one-day) horizons and 3-seed pilots; the pre-registered significance criterion is reserved for the full-length run.
     \item \textbf{Screen legs and the time-base repair}: the M2b leg was
     re-run after both repairs (its manifests record
@@ -1268,20 +1268,14 @@ grid-limit reductions, component failures. Attacks limited to failure-injection 
     provider behaviour seen without any transport.
     \item \textbf{Gini measurement gap}: the fairness coefficient does not reflect settlement redistribution; inequality claims are deferred until a settlement-aware metric exists.
     \item \textbf{Synthetic weather file (authoring acceptance)}: the weather
-    item of the authoring corpus (c07) passes because a Singapore weather
-    file is resolvable in the environment
-    (\texttt{data/weather\_files/singapore.csv}, 8{,}760 hourly rows in
-    CityLearn format). That file is a synthetic tropical profile authored for
-    this acceptance test, not measured data: no measured Singapore weather
-    ships with the CityLearn datasets in this environment (each dataset
-    carries one weather.csv). The item is reported as passing on synthetic
-    data with the provenance disclosed in the artifact's README, and the
-    authoring-acceptance coverage is 7 of 8 domains accordingly; the weather
-    token is a resolvable synthetic stand-in, not measured coverage, and the
-    paired probe in Section~\ref{sec:authoring} shows it drives no reported
-    KPI in this dataset.
+    item (c07) passes on a synthetic tropical profile, not measured data ---
+    no measured Singapore weather ships with the CityLearn datasets in this
+    environment (each dataset carries one weather.csv) --- so it is reported
+    as synthetic-data resolvability (Section~\ref{sec:authoring}), and the
+    authoring-acceptance coverage is 7 of 8 domains accordingly; the paired
+    probe there shows the weather token drives no reported KPI.
     \item \textbf{Failure-injection coverage}: the reported scenario-E runs use the paper's aggressive failure configuration (EV charger severity 1.0, grid-service limit reduced to 95\% of the import limit, identical in all three regime legs; A/B/C/D use the standard configuration). No injected failure produces a grid-level violation in any of the 150 runs, so detection and recovery are reported as empty rather than claimed.
-    \item \textbf{CityLearn version}: all reported results were produced under CityLearn v3.8.1 (pinned in \texttt{pyproject.toml}/\texttt{uv.lock}, enforced in CI; the v3.0.2 profile is retained as a gated CI job). A 62-cell paired audit across four controllers, scenarios A--E, seeds 42/7/2023 and the LMP, null-ablation, P2P and RL legs found a maximum relative cost difference of $1.58 \times 10^{-5}$\% between the two versions, with identical EV-completion and failure histories, so the version move does not move the deterministic results beyond that bound. An earlier measurement that reported a +4.21\% cost shift between the versions was taken with an unpatched adapter (the 3.8.1 schema-validation changes were not yet handled) and is retired: it was an adapter artefact, not a CityLearn effect, and no number in this paper derives from it.
+    \item \textbf{CityLearn version}: all reported results were produced under CityLearn v3.8.1 (pinned in \texttt{pyproject.toml}/\texttt{uv.lock}, enforced in CI; the v3.0.2 profile is retained as a gated CI job). A 62-cell paired audit across four controllers, scenarios A--E, seeds 42/7/2023 and the LMP, null-ablation, P2P and RL legs found a maximum relative cost difference of $1.58 \times 10^{-5}$\% between the two versions, with identical EV-completion and failure histories, so the version move does not move the deterministic results beyond that bound. An earlier measurement that reported a cost shift between the versions was taken with an unpatched adapter (the 3.8.1 schema-validation changes were not yet handled) and is retired: it was an adapter artefact, not a CityLearn effect, and no number in this paper derives from it.
 \end{enumerate}
 
 \subsection{Case Study: Verified Repair Under a Corrupted Proposer}

@@ -955,3 +955,85 @@ from the recovered copies rather than re-downloaded, and the
 `paper-artifacts-384-rl-policies-382.zip` asset carries the recovered
 `training_logs_381/` beside the ten policies, exactly as the published 383
 asset does.
+
+## 2026-12-08 — the §4.3 ablation wall time: re-measured on the 3.8.1 basis
+
+**The defect.** The paper reported the ablation's wall time as "16--33 s per
+run (median 20.8 s)".  That figure matched **no surviving artefact**:
+
+| artefact | basis | per-run walls | the paper's figure |
+|---|---|---|---|
+| `Shared/paper_artifacts/ablation` (legacy) | CityLearn **3.0.2**, `timestep_minutes: 60` configured, `history_steps: 168` | 14.9--41.6 s, median 19.3 s | its **group-mean** range 16.03--32.69 s, median 20.24 s --- mislabelled as a per-run range |
+| the 381-era bundle | CityLearn 3.8.1, pre-repair time base | 8.5--14.8 s, median 9.1 s (`docs/number_inventory_381_refresh.md:215`) | no |
+| `saea-381-fullepisode-storage/legs/cl381/null/` | CityLearn 3.8.1, pre-repair time base | 9.2--12.9 s, median 11.6 s (10 cells only) | no |
+
+The figure was flagged on 2026-12-01 and never fixed.  It also conflicted
+with the appendix's blanket scope statement ("all reported results were
+produced under CityLearn v3.8.1"), because the only artefact behind it was
+the 3.0.2 bundle.
+
+**The fix: re-measure, not restate.**  The ablation is `agent_backend:
+fallback` --- the deterministic rule-based proposer --- so it makes **zero
+hosted LLM calls** and costs no API spend, no tokens and no quota.  The
+whole 50-cell leg was re-run locally.
+
+Basis (the leg of record's basis, so the leg is comparable to the matrix leg
+it is checked against):
+
+* CityLearn **3.8.1** (the reviewed commit's pinned version),
+* the **repaired** 60-minute effective time base
+  (`timestep_minutes: 15` + `effective_timestep_minutes: 60`,
+  `history_steps: 168`) --- the same basis as the 383 bundle's matrix and M2a
+  legs,
+* the `pool_tou` regime, the same regime as the matrix leg of record,
+* the reviewed commit `7c2d4a0b` --- the commit the 383 bundle's matrix
+  legs were produced at --- from the clean worktree
+  `/home/user/OpenBot/Shared/saea-rerun-383`,
+* 5 scenarios x 2 arms (`llm_agent`, `llm_agent_verified`) x 5 seeds
+  (42, 123, 456, 789, 999) = 50 cells,
+* `--workers 1`, one cell at a time, so the published **per-run** wall time
+  is uncontended and matches the reproduction recipe.
+
+**The result.**  Every cell: `agent_backend: fallback`, `llm_calls: 0`,
+CityLearn 3.8.1, `effective_timestep_minutes: 60`, `git_commit:
+7c2d4a0b`, `git_dirty: false`, first-attempt validity 1.000, repairs 0,
+verification failures 0, unparseable outputs 0 --- and each cell's
+energy/service KPIs are **bit-identical** to the 383 matrix `rule_based`
+cell for the same scenario/seed.
+
+Wall time: **7.7--8.9 s per run (median 8.3 s)**.  The concurrent pass
+(2 workers, kept as the contention cross-check) gave 7.9--9.2 s (median
+8.7 s).
+
+**What ships.**  The leg is copied into the 384 bundle as `ablation/` (50
+cells, `DIGESTS.json` entries, `ablation/PROVENANCE.json`, a
+`BUNDLE_MANIFEST.json` entry naming the commit, the CityLearn version, the
+effective time base and the fallback backend), and the paper's clause is
+derived by `docs/refresh_paper_numbers.py` (`ablation.wall_time`) rather
+than typed.  `docs/reviewer_response/check_ablation_claims.py` gates every
+Section 4.3 claim against the cells, and the final pass runs it.
+
+**The scope statement.**  Because the re-measured leg is on 3.8.1, **no
+reported number now comes from the legacy 3.0.2 bundle**, so the appendix's
+blanket "all reported results were produced under CityLearn v3.8.1" holds.
+The artifacts paragraph now says so ("the legacy 3.0.2 bundle ... backs no
+number reported here").
+
+**Commands.**
+
+```
+# 1. run the leg (detached; the mirror hard-links every file as a deletion shield)
+bash /home/user/OpenBot/Shared/run_ablation_384_serial.sh
+
+# 2. check every Section 4.3 claim against it
+python3 docs/reviewer_response/check_ablation_claims.py \
+    --bundle /home/user/OpenBot/Shared/paper_artifacts_384 \
+    --leg-root /home/user/OpenBot/Shared/paper_artifacts_384/ablation_384_serial \
+    --tex arxiv_submission/arxiv_main.tex
+
+# 3. the final pass (builds the bundle with ablation/, applies, refreshes, builds the PDF)
+python3 docs/reviewer_response/run_final_pass_384.py \
+    --leg-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b \
+    --quarantine-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b_contaminated \
+    --ablation-root /home/user/OpenBot/Shared/paper_artifacts_384/ablation_384_serial
+```

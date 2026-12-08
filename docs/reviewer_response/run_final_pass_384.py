@@ -46,6 +46,12 @@ DEFAULT_LEG = SHARED / "p2_code_repair_2026-12-05" / "lightning_legs" / "m2b"
 DEFAULT_QUARANTINE = (
     SHARED / "p2_code_repair_2026-12-05" / "lightning_legs" / "m2b_contaminated"
 )
+# The re-measured fallback-mode ablation leg (the figure the paper used to
+# report matched no surviving artefact, so the leg was re-measured on the
+# leg of record's basis: CityLearn 3.8.1, repaired 60-minute effective time
+# base, reviewed commit 7c2d4a0b).  It is fallback-mode, so it costs no
+# hosted spend.
+DEFAULT_ABLATION = SHARED / "paper_artifacts_384" / "ablation_384_serial"
 # The 381-era bundle.  It was deleted on 2026-12-07 (accidentally, by another
 # agent, while this leg was running).  Everything the final pass needs from it
 # has been recovered into recovery_2026-12-07/:
@@ -114,6 +120,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--leg-root", type=Path, default=DEFAULT_LEG)
     ap.add_argument("--quarantine-root", type=Path, default=DEFAULT_QUARANTINE)
+    ap.add_argument("--ablation-root", type=Path, default=DEFAULT_ABLATION)
     ap.add_argument("--source-bundle", type=Path, default=DEFAULT_SOURCE)
     ap.add_argument("--bundle", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--reviewed-commit", default="")
@@ -146,6 +153,7 @@ def main() -> int:
                 "--source-bundle", str(args.source_bundle),
                 "--leg-root", str(args.leg_root),
                 "--quarantine-root", str(args.quarantine_root),
+                "--ablation-root", str(args.ablation_root),
                 "--out", str(bundle),
                 "--reviewed-commit", commit,
                 "--replace",
@@ -248,6 +256,20 @@ def main() -> int:
             "docs/reviewer_response/check_reconciliation_tables.py",
             "--bundle", str(bundle),
         ],
+    )
+    run(
+        "the §4.3 ablation claims",
+        [
+            py,
+            "docs/reviewer_response/check_ablation_claims.py",
+            "--bundle", str(bundle),
+            "--leg-root", str(args.ablation_root),
+            "--tex", str(ROOT / "arxiv_submission" / "arxiv_main.tex"),
+        ],
+    )
+    run(
+        "the CityLearn-version claim",
+        [py, "docs/reviewer_response/check_version_audit.py"],
     )
 
     # ---- 7. the build gate -------------------------------------------------

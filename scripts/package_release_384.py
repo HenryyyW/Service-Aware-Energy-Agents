@@ -79,7 +79,8 @@ def write_readme(staging: Path, index: dict, summary: dict) -> None:
         "three `*_d_rerun` audit subsets), the `m2a` lightning screen leg (180 published-clean "
         "cells), `m2a_contaminated/` quarantine evidence, `m2b/` (60 hostile-proposer cells) "
         "with `m2b/reference_basis/` (15 reference cells), `m2b_contaminated/` (the M2b leg's "
-        "quarantined attempts), `probe/`, `transport/`, `screen_manifest.jsonl`, "
+        "quarantined attempts), `ablation/` (the 50 fallback-mode ablation cells, re-measured "
+        "on the leg of record's basis), `probe/`, `transport/`, `screen_manifest.jsonl`, "
         "`BUNDLE_MANIFEST.json` and `DIGESTS.json` |",
         f"| `paper-artifacts-{TAG}-gate-evidence-382.zip` | "
         f"{pkg.human(next((a['bytes'] for a in index['assets'] if 'gate-evidence' in a['name']), 0))} "
@@ -148,6 +149,17 @@ def write_readme(staging: Path, index: dict, summary: dict) -> None:
         "(model `nvidia/nemotron-3.5-lightning-30b-a3b`); the matrix, M2a and reference "
         "legs of this bundle are byte-identical to the published 383 bundle's, and the 383 "
         "release stays published.",
+        "",
+        "## Ablation provenance (the §4.3 wall-time figure)",
+        "",
+        "The `ablation/` leg is the fallback-mode ablation (50 cells: 5 scenarios x 2 arms x "
+        "5 seeds). It was **re-measured on the leg of record's basis** --- CityLearn "
+        f"{(manifest.get('legs') or {}).get('ablation', {}).get('citylearn')}, the repaired "
+        "60-minute effective time base, "
+        f"`{(manifest.get('legs') or {}).get('ablation', {}).get('git_commit', '')[:7]}` --- "
+        "because the wall time the paper used to report matched no surviving artefact. The "
+        "leg is fallback-mode (the deterministic rule-based proposer), so it made zero hosted "
+        "LLM calls and cost no API spend.",
         "",
     ]
     (staging / f"README_paper-artifacts-{TAG}.md").write_text("\n".join(lines))

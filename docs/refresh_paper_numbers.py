@@ -559,6 +559,48 @@ class Bundle:
                 vals.append(agent["wall_clock_seconds"])
         return vals
 
+    def ablation_agent_stats(self) -> dict:
+        """The ablation leg's verification-machinery counters, per cell.
+
+        Section 4.3 reports that the verification machinery never fires under
+        the fallback proposer: first-attempt validity 1.000, repairs 0.00 per
+        step, verification failures 0.00 and unparseable outputs 0.00.  The
+        counters live in each cell's manifest ``agent`` block, so the claim is
+        derived from the cells rather than asserted.
+        """
+        out = {
+            "cells": 0,
+            "validity": [],
+            "repairs": [],
+            "failures": [],
+            "unparseable": [],
+            "backends": [],
+            "llm_calls": [],
+            "commits": [],
+            "citylearn": [],
+            "effective_timestep": [],
+            "regimes": [],
+        }
+        for _, manifest, _ in self.screen_cells("ablation", ""):
+            agent = manifest.get("agent") or {}
+            out["cells"] += 1
+            out["validity"].append(float(agent.get("first_attempt_validity") or 0.0))
+            out["repairs"].append(int(agent.get("repair_iterations") or 0))
+            vf = agent.get("verification_failures") or {}
+            out["failures"].append(
+                sum(int(v) for v in vf.values()) if isinstance(vf, dict) else 0
+            )
+            out["unparseable"].append(int(agent.get("unparseable_outputs") or 0))
+            out["backends"].append(agent.get("agent_backend"))
+            out["llm_calls"].append(agent.get("llm_calls"))
+            out["commits"].append(manifest.get("git_commit"))
+            out["citylearn"].append((manifest.get("packages") or {}).get("citylearn"))
+            out["effective_timestep"].append(
+                manifest.get("effective_timestep_minutes")
+            )
+            out["regimes"].append(manifest.get("pricing_regime"))
+        return out
+
     # -- attempt-level screen manifest ---------------------------------------
     def screen_manifest(self) -> List[dict]:
         """Attempt-level rows of the screen runner manifest, if the bundle ships it.
@@ -1519,7 +1561,45 @@ def build_quantities(b: Bundle) -> List[Q]:
             {"min": f(min(walls), 1), "max": f(max(walls), 1),
              "median": f(statistics.median(walls), 1), "n": len(walls)},
             [f"wall time {f(min(walls), 1)}--{f(max(walls), 1)}\\,s per run (median {f(statistics.median(walls), 1)}\\,s)"],
-            line_re=r"wall time 16--33|wall time", source="ablation/*/result.json agent.wall_clock_seconds")
+            line_re=r"wall time", source="ablation/*/result.json agent.wall_clock_seconds")
+
+    # -- ablation: the verification machinery never fires (STEP) --------------
+    # Section 4.3's four null counters are derived from the leg's own cells,
+    # so they cannot drift away from the artefacts that back them.
+    abl = b.ablation_agent_stats()
+    if abl["cells"]:
+        validity = min(abl["validity"]) if abl["validity"] else 0.0
+        validity_max = max(abl["validity"]) if abl["validity"] else 0.0
+        repairs = max(abl["repairs"]) if abl["repairs"] else 0
+        failures = max(abl["failures"]) if abl["failures"] else 0
+        unparseable = max(abl["unparseable"]) if abl["unparseable"] else 0
+        add("ablation.verification_nulls", "STEP",
+            {"cells": abl["cells"], "validity": f(validity, 3),
+             "repairs": f(float(repairs), 2), "failures": f(float(failures), 2),
+             "unparseable": f(float(unparseable), 2),
+             "backend": sorted({str(x) for x in abl["backends"]}),
+             "citylearn": sorted({str(x) for x in abl["citylearn"]}),
+             "effective_timestep": sorted({str(x) for x in abl["effective_timestep"]})},
+            [f"first-attempt validity {f(validity, 3)}",
+             f"repairs {f(float(repairs), 2)}/step",
+             f"verification failures {f(float(failures), 2)}",
+             f"unparseable outputs {f(float(unparseable), 2)}"],
+            line_re=r"first-attempt validity",
+            source="ablation/*/manifest.json agent block")
+
+        # The leg's shape and its basis: the count the paper quotes, the
+        # fallback backend (no hosted calls, so no API spend) and the basis
+        # the paper's blanket CityLearn-version statement covers.
+        add("ablation.leg_basis", "STEP",
+            {"cells": abl["cells"], "backend": sorted({str(x) for x in abl["backends"]}),
+             "llm_calls": sorted({str(x) for x in abl["llm_calls"]}),
+             "commits": sorted({str(x) for x in abl["commits"]}),
+             "citylearn": sorted({str(x) for x in abl["citylearn"]}),
+             "effective_timestep": sorted({str(x) for x in abl["effective_timestep"]}),
+             "regimes": sorted({str(x) for x in abl["regimes"]})},
+            [f"All {abl['cells']} fallback-mode ablation runs"],
+            line_re=r"fallback-mode ablation runs",
+            source="ablation/*/manifest.json")
 
     # -- M2a screen (safety metrics; medians, never means) --------------------
     # -- M2a/M2b screens (safety metrics; medians, never means) ---------------

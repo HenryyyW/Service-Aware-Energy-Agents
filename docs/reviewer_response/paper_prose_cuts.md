@@ -734,3 +734,77 @@ the current legs.
 
 Page-neutral: build **26 pages**, 0 undefined references, 5 overfull hboxes
 of a budget of 5.
+
+### 5. The §4.3 ablation wall time: re-measured, not restated (2026-12-08)
+
+The paper reported the ablation's wall time as "16--33 s per run (median
+20.8 s)".  That figure matched **no surviving artefact**: the legacy 3.0.2
+bundle's per-run walls are 14.9--41.6 s (median 19.3 s) --- the paper's
+range was that bundle's *group-mean* range (16.03--32.69 s) mislabelled as a
+per-run range --- and the surviving 3.8.1 parity leg runs on the pre-repair
+time base.  The stale figure had been flagged on 2026-12-01
+(`docs/number_inventory_381_refresh.md`) and never fixed.
+
+The fix chosen is **re-measure**, not restate: the ablation is
+`agent_backend: fallback` (the deterministic rule-based proposer), so it
+makes **zero hosted LLM calls** and costs no API spend.  The 50 cells were
+re-run on the leg of record's basis (CityLearn 3.8.1, repaired 60-minute
+effective time base, `pool_tou`, reviewed commit `7c2d4a0b`) by
+`docs/reviewer_response/run_ablation_384.py`, one cell at a time
+(`--workers 1`), so the published per-run wall time is uncontended.  The
+concurrent pass (2 workers) is kept as the contention cross-check: it gives
+7.9--9.2 s (median 8.7 s) against the serial pass's **7.7--8.9 s (median
+8.3 s)**.
+
+The leg ships inside the 384 bundle as `ablation/` (50 cells, digests, a
+PROVENANCE.json and a `BUNDLE_MANIFEST.json` entry),
+`docs/reviewer_response/check_ablation_claims.py` gates every Section 4.3
+claim against it (the basis, the fallback backend, the zero hosted calls, the
+KPI-identity with `rule_based`, the four null counters and the wall-time
+figure), and the paper's clause is now **derived** by
+`docs/refresh_paper_numbers.py` (`ablation.wall_time`) instead of typed.
+
+Because the re-measured leg is on 3.8.1, no reported number comes from the
+legacy 3.0.2 bundle any more, so the appendix's blanket "all reported
+results were produced under CityLearn v3.8.1" statement holds.  The paper
+now says so explicitly ("the legacy 3.0.2 bundle ... backs no number
+reported here").
+
+### 6. Three appendix-vs-main-text duplicates that paid for the change
+
+The re-measure cost the paper ~5 lines, so three **verbatim-duplicate**
+passages were compressed.  No caveat, disclosure or scope statement was cut;
+each one survives in the main text.
+
+| # | Where | What was cut | What survives it |
+|---|---|---|---|
+| 1 | the appendix's M2a screen item | the restatement of the 30 base/repeat pairs, the cost-ratio median [min, max] and the per-arm reporting rule | the main text's `sec:m2a` "Repeat pairs and the attempt-level accounting" paragraph (the gated literal `(cost-ratio median 0.9948 [0.3363, 5.3895])` is there) |
+| 2 | the same item | the restatement of the service null ("the screen is a service null as well as a safety null and the arms' lower bills are partly a service difference") and of the `$0.000$` EV completion in all 100 base cells | the main text's `sec:m2a` paragraph (lines 905--917) states both, with the same numbers |
+| 3 | the appendix's "Synthetic weather file" item | the restatement of the c07 pass, the file path, the 8,760-row count and the CityLearn-format note | the main text's authoring paragraph (lines 427--440) states all of it; the appendix keeps the *unique* facts (no measured Singapore weather ships with the datasets, the 7 of 8 domain coverage and the paired-probe pointer) |
+
+The appendix's **attempt-level accounting** (208 attempts, 28 quarantined,
+12 cells retried, the two-cause split) was NOT compressed: it is a
+refresh-gated literal (`m2a.contamination_accounting`), so it is the copy
+that has to stay.
+
+Gate after the change: build **26 pages**, 0 undefined references, 5
+overfull hboxes of a budget of 5 --- the budget is unchanged and the page
+count is unchanged.
+
+### 7. The retired "+4.21 %" version shift had no evidence behind it
+
+The appendix disclosed an earlier measurement of "a +4.21 % cost shift
+between the versions" and called it an unpatched-adapter artefact.  The
+number itself is not backed by anything in the repository or in the parity
+evidence (`saea-381-fullepisode-storage/parity/`): the audit's own rejected
+set is the ~29.6 % one, and it is rejected.  The paper now states the
+retirement without the number ("An earlier measurement that reported a cost
+shift between the versions was taken with an unpatched adapter ... and is
+retired").  The caveat is unchanged; only the unsupported figure is gone.
+
+The surviving version-audit numbers are now **gated**:
+`docs/reviewer_response/check_version_audit.py` derives the cell count (28 +
+34 = 62), the bound (1.582516e-05 % -> `1.58 x 10^-5 %`), the
+EV-completion identity and the failure-history identity from the audit's own
+machine-readable snapshots, and checks the paper carries them (and the
+setup section's rounded `1.6 x 10^-5 %`).
