@@ -28,12 +28,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
 ROOT = Path(__file__).resolve().parents[2]
 TEX = ROOT / "arxiv_submission" / "arxiv_main.tex"
+CONFIG = ROOT / "configs" / "scenario_e.yaml"
 
 LEGS = ("pool_tou", "lmp", "p2p")
 
@@ -88,6 +90,38 @@ def derived_literals(d: Dict[str, object]) -> List[str]:
     ]
 
 
+def scenario_e_config() -> Dict[str, object]:
+    """The failure severities the scenario-E config actually injects.
+
+    The paper states the injected severities ("at severity 1.0") and the
+    grid-service limit reduction ("to 95\\% of the import limit").  Those are
+    configuration facts, so they are read from ``configs/scenario_e.yaml``
+    rather than trusted.  The config has not changed since the matrix legs'
+    commit (``git diff 7c2d4a0b HEAD -- configs/`` is empty), so the file at
+    HEAD is the file the legs ran.
+    """
+    text = CONFIG.read_text()
+    asset_severities: List[float] = []
+    grid_severity: Optional[float] = None
+    current: Optional[str] = None
+    for line in text.splitlines():
+        m = re.match(r"\s*failure_type:\s*\"?([a-z_]+)\"?", line)
+        if m:
+            current = m.group(1)
+            continue
+        m = re.match(r"\s*severity:\s*([0-9.]+)", line)
+        if m and current:
+            if current == "grid_limit":
+                grid_severity = float(m.group(1))
+            else:
+                asset_severities.append(float(m.group(1)))
+            current = None
+    return {
+        "asset_severities": sorted(set(asset_severities)),
+        "grid_limit_severity": grid_severity,
+    }
+
+
 def check(bundle: Path, tex: Optional[str] = None) -> List[str]:
     """Every problem found; an empty list means the claim holds."""
     problems: List[str] = []
@@ -115,6 +149,20 @@ def check(bundle: Path, tex: Optional[str] = None) -> List[str]:
             f"({d['violations']}); the paper's 'no injected failure produces a "
             "grid-level violation' claim must be rewritten"
         )
+
+    # the injected severities are configuration facts
+    cfg = scenario_e_config()
+    if cfg["asset_severities"] != [1.0]:
+        problems.append(
+            "the scenario-E config injects asset failures at severities "
+            f"{cfg['asset_severities']}, not [1.0]"
+        )
+    if cfg["grid_limit_severity"] != 0.95:
+        problems.append(
+            "the scenario-E config's grid-service limit severity is "
+            f"{cfg['grid_limit_severity']}, not 0.95"
+        )
+
     if tex is None:
         return problems
     normalized = norm(tex)
@@ -124,6 +172,16 @@ def check(bundle: Path, tex: Optional[str] = None) -> List[str]:
                 "the paper does not carry the derived scenario-E clause "
                 f"{literal!r}"
             )
+    if not re.search(r"severity 1\.0", normalized):
+        problems.append(
+            "the paper does not state the injected failure severity (1.0)"
+        )
+    if not re.search(
+        r"grid-service limit (?:reduction|reduced) to 95\\%", normalized
+    ):
+        problems.append(
+            "the paper does not state the grid-service limit reduction (95\\%)"
+        )
     return problems
 
 
@@ -143,7 +201,12 @@ def main() -> int:
     print(f"  member_cost_coverage values: {d['coverages']}")
     print(f"  members interrupted per run: {d['interrupted']}")
     print(f"  grid-level violations across the cells: {d['violations']}")
+    cfg = scenario_e_config()
+    print(f"  config asset-failure severities: {cfg['asset_severities']}")
+    print(f"  config grid-service limit severity: {cfg['grid_limit_severity']}")
     print(f"  the paper must carry: {derived_literals(d)}")
+    print("  the paper must carry: 'severity 1.0' and "
+          "'grid-service limit reduction to 95\\\\%'")
 
     tex = args.tex.read_text() if args.tex and args.tex.is_file() else None
     problems = check(bundle, tex)

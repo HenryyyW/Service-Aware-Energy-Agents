@@ -1037,3 +1037,77 @@ python3 docs/reviewer_response/run_final_pass_384.py \
     --quarantine-root /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b_contaminated \
     --ablation-root /home/user/OpenBot/Shared/paper_artifacts_384/ablation_384_serial
 ```
+
+## 2026-12-08: the M2b leg's state, and the fill-in re-run
+
+**What the runner's summary said, and what the disk said.**  The runner
+(python `experiments/run_screen_leg.py --plan m2b`) finished its loop over
+the 60 planned cells at 04:31:49 UTC on 2026-12-08 and wrote
+`m2b_serial_summary.json` with `counts = {CLEAN: 55, CONTAMINATED: 6,
+FAILED: 0}`.  **That count is not a disk count.**  The runner increments
+`counts["CLEAN"]` for a cell it finds on disk at the *start* of its loop
+(the "CLEAN (cached)" branch, `experiments/run_screen_leg.py:816`), so the
+28 cells that the 2026-12-07 deletion had already removed are still counted
+in the tally.  The disk held **27 clean cells** (28 after the first
+recovered cell landed), and the manifest held 33 attempt rows (27 CLEAN,
+6 CONTAMINATED).  The rule for reading this leg is therefore unchanged and
+worth restating: **always recount `kpis.json` on disk; never trust
+`m2b_serial_summary.json`'s counts.**
+
+**The runner is gone; the leg is 33 cells short.**  The runner exited
+normally at 04:31:49 UTC; the mirror and the earlier recovery chain died
+in the same OpenBot restart (the harness kills the session's process group).
+The leg root holds 27 clean cells; the 60-cell plan needs 60.
+
+**The fill-in re-run.**  `Shared/m2b_fill_supervisor.sh` re-runs the same
+plan with the same model, budget, timeout and retry policy, from a **clean
+worktree** at `85f7d67`:
+
+* `85f7d67` is the commit the original leg started from and an ancestor of
+  every later commit, and it carries all three harness fixes (`01ba7c9`,
+  `8ed58f6`) --- `7c2d4a0b` (the matrix legs' commit) does **not**, so the
+  screen runner cannot be run from it;
+* `git diff 85f7d67 HEAD -- src/ configs/ experiments/ backend/` is
+  **empty**: the runtime path is byte-identical across the leg's whole
+  commit range, so the recovered cells run exactly the code the 27
+  surviving cells ran;
+* the clean tree makes the recovered cells' manifests record
+  `git_dirty=false` (the 27 surviving cells recorded a mix of dirty and
+  clean trees, because the paper work was editing the worktree while the
+  leg ran --- that mix is disclosed, not hidden);
+* the runner's own cached check skips the 27 surviving cells, so this is a
+  recovery of lost artefacts, not a re-measurement, and it is not a
+  re-run-until-it-wins: every attempt is recorded, and a contaminated
+  attempt is quarantined with its evidence;
+* the attempt manifest is rotated per pass (unique part name per pass) and
+  recombined at the end with per-cell monotonic attempt numbers --- the
+  schema the 384 bundle's `m2b/screen_manifest.jsonl` uses.
+
+**Commands.**
+
+```
+# 1. the fill-in run (detached; the hard-link mirror is the deletion shield)
+setsid nohup /home/user/OpenBot/Shared/m2b_fill_supervisor.sh 6 \
+    >/home/user/OpenBot/Shared/m2b_fill_supervisor.out 2>&1 &
+
+# 2. the hard-link mirror (never deletes; it only adds links)
+setsid nohup /home/user/OpenBot/Shared/mirror_m2b_leg.sh \
+    >/home/user/OpenBot/Shared/mirror_m2b_leg.out 2>&1 &
+
+# 3. the state (the heartbeat carries the counts)
+cat /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b_fill_heartbeat
+find /home/user/OpenBot/Shared/p2_code_repair_2026-12-05/lightning_legs/m2b \
+    -mindepth 3 -maxdepth 3 -name kpis.json | wc -l
+```
+
+**Timing.**  The first recovered cell took ~39 minutes (48 hosted calls per
+cell, serial), so the 32 remaining cells need ~21 hours plus the retries:
+the leg should be complete on 2026-12-09, late afternoon UTC.
+
+**Two defects the fill-in run exposed, both fixed in the runner's
+environment, not in the runner.**  `python experiments/run_screen_leg.py`
+puts the script's own directory on `sys.path`, not the repo root, so
+`from experiments.llm_spend_guard import ...` fails unless the repo root
+is on `PYTHONPATH`; the supervisor exports `PYTHONPATH=$REPO` and the cells
+themselves run `python -m experiments.run_experiment` with `cwd=$REPO`, so
+they import the worktree's code.

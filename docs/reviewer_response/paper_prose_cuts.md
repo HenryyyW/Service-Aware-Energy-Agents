@@ -808,3 +808,49 @@ The surviving version-audit numbers are now **gated**:
 EV-completion identity and the failure-history identity from the audit's own
 machine-readable snapshots, and checks the paper carries them (and the
 setup section's rounded `1.6 x 10^-5 %`).
+
+### 8. Every remaining paper number is now claimed (2026-12-08)
+
+The audit tool (`docs/reviewer_response/audit_uncovered_numbers.py`) asked
+which of the paper's decimals **no** quantity claims.  It used to report
+68, because it only knew about the refresh tool's quantities: the dedicated
+checkers' numbers were invisible to it, and the LaTeX layout commands
+(`\includegraphics[width=0.7\textwidth]`, `\begin{subfigure}[b]{0.48
+\textwidth}`) were read as claims.  The tool now (a) strips the layout
+commands, (b) asks the checkers that **compute** their literals (the
+ranking claims, the three reconciliation tables, the version audit, the
+ablation wall time and the legacy quarantine) for their numbers, and (c)
+prints, for every remaining decimal, the checker that names it.
+
+**One wording change fell out of it.**  The RL fallback disclosure said
+"6 of 50 runs hit exactly one".  That count is *per leg*: each base-encoder
+leg (pool TOU, P2P) has 6 of 50 runs with one unseen step, and they are the
+**same six scenario--seed pairs** in both legs --- 12 of 100 runs overall.
+Read as the combined set, the old sentence was wrong, so it now says "6 of
+50 runs in each leg hit exactly one".  The count is derived by
+`fallback.rl_base` (`exactly_one_per_leg`, `n_per_leg`), which now claims
+the percentage and the per-leg count as literals.
+
+**Three more numbers became derived rather than typed.**
+
+* the float-summation bound: the measured maximum is 1.1369e-13 USD, so
+  the paper's `1.2 x 10^-13` is the two-significant-figure **ceiling** of
+  the measurement; `p2p.aggregate_identical` now claims it as a derived
+  literal (and the value dict carries the ceiling);
+* the member-bill paragraph's `p = 0.663` for `building_3` --- the one
+  member whose bill does not move significantly --- is now claimed by
+  `p2p.member_bills`;
+* the scenario-E configuration (the injected severity 1.0 and the
+  grid-service limit reduction to 95 %) is now gated by
+  `check_scenario_e_coverage.py`, which reads `configs/scenario_e.yaml`
+  (unchanged since `b152037`, i.e. unchanged across the matrix legs).
+
+**What is left.**  Against the bundle that carries the ablation leg, the
+only decimals no quantity and no checker names are the **M2b reference
+basis** numbers (183.03, 117.96, 219.84, 133.75, 186.24, 189.61, 52.38) ---
+the 381-era figures that the finished lightning M2b leg replaces.
+
+Gate after the change: refresh **132 quantities, 130 reproduced, 0
+mismatched, 2 external**; build **26 pages**, 0 undefined references, 5
+overfull hboxes of a budget of 5 --- the page count and the budget are
+unchanged.

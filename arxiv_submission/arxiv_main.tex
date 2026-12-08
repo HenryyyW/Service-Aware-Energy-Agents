@@ -698,7 +698,8 @@ CityLearn v3.8.1 cover 65--120 states per scenario (A/D/E 117, B 65, C 120); on
 an unseen state the controller falls back to the rule-based policy for that
 step, so the RL rows carry that disclosure. Per-scenario fallback counts over
 the 168-step episode differ by encoder: the base-encoder policies (pool TOU
-and P2P legs) hit 0--1 unseen steps (max 0.6\%; 6 of 50 runs hit exactly one),
+and P2P legs) hit 0--1 unseen steps (max 0.6\%; 6 of 50 runs in each leg hit
+exactly one),
 while the LMP-encoder policies hit 83--86 unseen steps (49--52\%) in all 50
 LMP-leg runs --- the LMP RL rows are therefore half-fallback by construction
 and are read with that caveat; the fallback reason is recorded per cell in the

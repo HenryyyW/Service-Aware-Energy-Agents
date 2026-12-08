@@ -1232,11 +1232,16 @@ def build_quantities(b: Bundle) -> List[Q]:
         DISPLAY_EPS = 0.005
         equal_display = sum(1 for d in paired if abs(d) < DISPLAY_EPS)
         max_delta = max(abs(d) for d in paired) if paired else 0.0
+        # The paper quotes the noise bound as a two-significant-figure
+        # ceiling on the measured maximum, so the literal is derived from the
+        # measurement and not transcribed: 1.1369e-13 -> "1.2".
+        noise_ceiling = (math.ceil(max_delta / 1e-13 * 10.0) / 10.0) if max_delta else 0.0
         add("p2p.aggregate_identical", "REGEN",
             {"identical_exact": identical, "of": len(paired),
              "identical_at_display_precision": equal_display,
-             "max_abs_delta_usd": repr(max_delta), "display_tolerance": DISPLAY_EPS},
-            [],  # report-only: the claim sentence was rewritten on 382
+             "max_abs_delta_usd": repr(max_delta), "display_tolerance": DISPLAY_EPS,
+             "noise_ceiling_x1e13": noise_ceiling},
+            [f"{noise_ceiling:.1f} \\times 10^{{-13}}"],
             None,
             source="matrix/{pool_tou,p2p} paired total_cost equality at display precision "
                    "(USD shown to 2 dp; the exact-float count 121/250 is float-summation "
@@ -1293,6 +1298,12 @@ def build_quantities(b: Bundle) -> List[Q]:
             lits.append(f"{lab} (${s(r['mean'])} \\pm {f(r['ci95'])}${close}")
         r0 = bill_rows["building_0"]
         lits.append(f"building\\_0 (${s(r0['mean'])} \\pm {f(r0['ci95'])}$, {p_text(r0['p'])})")
+        # building_3 is the one member whose bill does NOT move significantly;
+        # its p-value is part of the sentence, so it is gated too.
+        r3 = bill_rows["building_3"]
+        lits.append(
+            f"building\\_3 (${s(r3['mean'])} \\pm {f(r3['ci95'])}$, {p_text(r3['p'])})"
+        )
         add("p2p.member_bills", "REGEN", bill_rows, lits,
             line_re=r"Per-member all-in bills shift",
             source="settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds")
@@ -1379,12 +1390,25 @@ def build_quantities(b: Bundle) -> List[Q]:
     lmp_fb = [x["controller_fallback_steps"] for x in b.leg("lmp")
               if canon_controller(x["controller"]) == "rl"]
     lmp_mean_share = (100 * statistics.fmean(lmp_fb) / 168) if lmp_fb else float("nan")
+    base_lits = [
+        f"{base_min}--{base_max} of 168 steps per run under the base-encoder policies",
+        f"max {f(100 * base_max / 168, 1)}\\%",
+    ]
+    ex_per_leg = {fb[l]["exactly_one"] for l in base_legs}
+    n_per_leg = {fb[l]["n"] for l in base_legs}
+    if len(ex_per_leg) == 1 and len(n_per_leg) == 1:
+        # The count is per leg.  Both base-encoder legs share one encoder and
+        # hit the same unseen states, so "6 of 50 runs" on its own reads as
+        # the combined set (which is 12 of 100); the literal says which it is.
+        base_lits.append(
+            f"{ex_per_leg.pop()} of {n_per_leg.pop()} runs in each leg hit exactly one"
+        )
     add("fallback.rl_base", "STEP",
         {"min": base_min, "max": base_max,
          "share_max_pct": f(100 * base_max / 168, 1),
          "exactly_one_per_leg": {k: fb[k]["exactly_one"] for k in base_legs},
          "n_per_leg": fb[base_legs[0]]["n"]},
-        [f"{base_min}--{base_max} of 168 steps per run under the base-encoder policies"],
+        base_lits,
         line_re=r"base-encoder policies", source="controller_fallback_steps, rl_single, pool_tou+p2p legs")
     if "lmp" not in fb:
         fb["lmp"] = {"min": 0, "max": 0, "n": 0, "exactly_one": 0}
