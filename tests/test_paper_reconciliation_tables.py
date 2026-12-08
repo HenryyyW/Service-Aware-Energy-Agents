@@ -9,6 +9,7 @@ gate, so these tests pin that a wrong cell is caught.
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -19,6 +20,12 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 CHECKER = REPO_ROOT / "docs" / "reviewer_response" / "check_reconciliation_tables.py"
 TEX = REPO_ROOT / "arxiv_submission" / "arxiv_main.tex"
 BUNDLE = Path("/home/user/OpenBot/Shared/paper_artifacts_383")
+
+# A clean CI runner has none of the measurement machine's evidence.  The
+# switch points the roots at nothing so the suite proves it skips there
+# instead of failing (tests/test_ci_runner_paths.py).
+if os.environ.get("SAEA_CI_ABSENT_EVIDENCE"):
+    BUNDLE = Path("/nonexistent/ci-evidence")
 
 pytestmark = pytest.mark.skipif(
     not BUNDLE.is_dir(), reason="the matrix bundle is not on this machine"

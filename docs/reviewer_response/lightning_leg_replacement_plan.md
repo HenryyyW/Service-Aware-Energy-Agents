@@ -1111,3 +1111,35 @@ puts the script's own directory on `sys.path`, not the repo root, so
 is on `PYTHONPATH`; the supervisor exports `PYTHONPATH=$REPO` and the cells
 themselves run `python -m experiments.run_experiment` with `cwd=$REPO`, so
 they import the worktree's code.
+
+## 2026-12-08: the pushed branch went red on CI, and why
+
+**What happened.**  The first push of the paper branch (`967da4c`) turned
+GitHub's three Python test jobs red.  The local suite passed (1062 tests),
+because the paper's evidence -- the bundles, the 381-era parity snapshots,
+the recovered 381-era quarantine -- lives on the measurement machine, not in
+the repository.  Two checks in `tests/test_paper_number_coverage.py` read
+that evidence without a guard: the version audit (which reads the parity
+snapshots) and the legacy quarantine (which reads the recovered attempts).
+On the measurement machine they pass; on a clean runner the evidence is
+absent, the checker derives nothing, and the assertions fail.  Every other
+paper test already skipped when its evidence was missing; these two did not.
+
+**How it was found.**  Not from the CI log -- the job logs need admin
+rights, which this agent does not have.  The failure was reproduced by
+emulating a clean runner locally: a throwaway copy of the repository with
+every machine-only path pointed at nothing.  That emulation is now a gate
+(`tests/test_ci_runner_paths.py`): it runs the evidence-dependent test files
+with `SAEA_CI_ABSENT_EVIDENCE=1` and requires a clean pass **with skips**,
+never a failure.  The five evidence-dependent test files now honour the
+switch, so the CI condition is executed inside CI.
+
+**The emulation also cleared one false alarm.**  `tests/test_paper_bundle_
+paths.py` names the 384 bundle, but `check_bundle_paths.py` compares bundle
+*names* and reads no file, so it passes on a clean runner; the first
+emulation failed it only because the sed had renamed the bundle.  No change
+was needed there.
+
+**Gates after the fix.**  Full suite 1065 passed; the clean-runner
+emulation 1035 passed / 27 skipped / 0 failed; black and ruff clean on the
+six touched test files.

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -23,6 +24,12 @@ ROOT = Path(__file__).resolve().parents[1]
 TEX = ROOT / "arxiv_submission" / "arxiv_main.tex"
 
 PARITY = Path("/home/user/OpenBot/Shared/saea-381-fullepisode-storage/parity")
+
+# A clean CI runner has none of the measurement machine's evidence.  The
+# switch points the roots at nothing so the suite proves it skips there
+# instead of failing (tests/test_ci_runner_paths.py).
+if os.environ.get("SAEA_CI_ABSENT_EVIDENCE"):
+    PARITY = Path("/nonexistent/ci-evidence")
 
 
 def _load(name: str, path: Path):

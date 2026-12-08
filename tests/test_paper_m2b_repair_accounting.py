@@ -15,6 +15,7 @@ verifies the reading against the leg's own cells.
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -22,6 +23,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 TEX = ROOT / "arxiv_submission" / "arxiv_main.tex"
+BUNDLE = Path("/home/user/OpenBot/Shared/paper_artifacts_383")
+
+# A clean CI runner has none of the measurement machine's evidence.  The
+# switch points the roots at nothing so the suite proves it skips there
+# instead of failing (tests/test_ci_runner_paths.py).
+if os.environ.get("SAEA_CI_ABSENT_EVIDENCE"):
+    BUNDLE = Path("/nonexistent/ci-evidence")
 
 
 def _load(name: str, path: Path):
@@ -80,7 +88,7 @@ def test_the_paper_states_the_derived_reading(tex):
 
 
 def test_the_checker_refuses_the_old_wording():
-    bundle = Path("/home/user/OpenBot/Shared/paper_artifacts_383")
+    bundle = BUNDLE
     if not bundle.is_dir():
         pytest.skip("the 383 bundle is not on this machine")
     tex = TEX.read_text()

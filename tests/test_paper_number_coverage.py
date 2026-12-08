@@ -21,6 +21,7 @@ These tests pin the three things that changed:
 from __future__ import annotations
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
@@ -30,6 +31,21 @@ ROOT = Path(__file__).resolve().parents[1]
 TEX = ROOT / "arxiv_submission" / "arxiv_main.tex"
 BUNDLE = Path("/home/user/OpenBot/Shared/paper_artifacts_383")
 SCRATCH = Path("/home/user/OpenBot/Shared/paper_artifacts_384_scratch")
+# The version audit reads the 381-era parity snapshots, and the legacy
+# quarantine reads the recovered 381-era contaminated attempts.  Both live
+# outside the repository, so a clean CI runner has neither: these two checks
+# are skipped there instead of failing.
+PARITY = Path("/home/user/OpenBot/Shared/saea-381-fullepisode-storage/parity")
+RECOVERY_381 = Path("/home/user/OpenBot/Shared/recovery_2026-12-07")
+
+# A clean CI runner has none of the measurement machine's evidence.  The
+# switch points the roots at nothing so the suite proves it skips there
+# instead of failing (tests/test_ci_runner_paths.py).
+if os.environ.get("SAEA_CI_ABSENT_EVIDENCE"):
+    BUNDLE = Path("/nonexistent/ci-evidence")
+    SCRATCH = Path("/nonexistent/ci-evidence")
+    PARITY = Path("/nonexistent/ci-evidence")
+    RECOVERY_381 = Path("/nonexistent/ci-evidence")
 
 
 def _load(name: str, path: Path):
@@ -100,12 +116,16 @@ def test_the_reconciliation_checker_is_asked_for_its_numbers(bundle: Path):
 
 
 def test_the_version_audit_is_asked_for_its_numbers():
+    if not PARITY.is_dir():
+        pytest.skip("the 381-era parity snapshots are not on this machine")
     claims = audit.computed_claims(BUNDLE)
     nums = claims.get("check_version_audit.py", set())
     assert "1.6" in nums
 
 
 def test_the_legacy_quarantine_is_asked_for_its_numbers():
+    if not (RECOVERY_381 / "m2a_contaminated_429").is_dir():
+        pytest.skip("the recovered 381-era quarantine is not on this machine")
     claims = audit.computed_claims(BUNDLE)
     nums = claims.get("check_m2a_legacy_quarantine.py", set())
     assert "2.8" in nums
