@@ -84,22 +84,54 @@ def test_the_paper_no_longer_claims_a_partial_overlap_with_the_reference(tex):
     assert "only partially" not in normalized
 
 
-def test_the_paper_carries_the_derived_wording(tex):
-    normalized = refresh.norm(tex)
-    assert (
-        refresh.pair_wording(
-            "detection-epoch verified vs the reference intervals", 52.38
-        )
-        in normalized
+BUNDLE = Path("/home/user/OpenBot/Shared/paper_artifacts_384")
+
+
+@pytest.fixture(scope="module")
+def bundle() -> Path:
+    if not BUNDLE.is_dir():
+        pytest.skip("the 384 bundle is not on this machine")
+    return BUNDLE
+
+
+def test_the_paper_carries_the_derived_wording(tex, bundle):
+    """The paper must carry the wording THIS bundle derives.
+
+    The wording used to be pinned to the numbers of one leg (52.38 USD for
+    the detection epoch's overlap with the reference, and the recovery
+    epoch's "disjoint" relation).  When the leg changed, those numbers
+    changed and the pinned expectations went stale -- so the expectations are
+    now derived from the bundle of record, by the same quantities the refresh
+    tool uses.
+    """
+    b = refresh.Bundle(bundle, refresh.leg_root_overlays({}))
+    quantities = {q.key: q for q in refresh.build_quantities(b)}
+    for key in (
+        "m2b.intervals_wording",
+        "m2b.intervals_wording_main",
+        "m2b.prose_headline",
+        "m2b.prose_appendix_cost",
+    ):
+        for literal in quantities[key].literals:
+            assert refresh.norm(literal) in refresh.norm(tex), f"{key}: {literal}"
+
+
+def test_the_case_study_relation_is_derived_from_the_gap(bundle):
+    """The case study's KPI relation follows the sign of the gap."""
+    b = refresh.Bundle(bundle, refresh.leg_root_overlays({}))
+    quantities = {q.key: q for q in refresh.build_quantities(b)}
+    literals = quantities["m2b.case_study"].literals
+    relations = [
+        lit
+        for lit in literals
+        if "USD cheaper" in lit or "USD dearer" in lit or "cost the same" in lit
+    ]
+    assert len(relations) == 1, literals
+    relation = relations[0]
+    assert "to within" not in relation
+    # the sign of the gap decides the word, so the relation cannot be stale
+    gap = float(quantities["m2b.case_study"].value["verified"]) - float(
+        quantities["m2b.case_study"].value["unverified"]
     )
-    assert (
-        refresh.recovery_cost_clause(
-            "417.85 [325.93, 421.17]",
-            "417.33 [317.21, 418.66]",
-            "183.03 [117.96, 219.84]",
-            92.73,
-            0.0,
-        )
-        in normalized
-    )
-    assert refresh.appendix_cost_clause(92.73, 0.0, 52.38) in normalized
+    assert ("cheaper" in relation) == (gap < 0)
+    assert ("dearer" in relation) == (gap > 0)

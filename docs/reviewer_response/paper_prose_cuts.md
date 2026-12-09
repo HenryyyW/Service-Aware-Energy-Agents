@@ -854,3 +854,56 @@ Gate after the change: refresh **132 quantities, 130 reproduced, 0
 mismatched, 2 external**; build **26 pages**, 0 undefined references, 5
 overfull hboxes of a budget of 5 --- the page count and the budget are
 unchanged.
+
+### 9. The M2b wording pass on the finished lightning leg (2026-12-09)
+
+The leg finished at 60/60 cells (70 attempts: 60 CLEAN, 10 quarantined, 7
+cells retried, 0 cells never clean), the bundle of record was built at
+`/home/user/OpenBot/Shared/paper_artifacts_384`, and the final pass found
+**two** quantities whose wording the numbers did not decide.  Both are now
+written, and both are derived rather than typed.
+
+**1. The recovery epoch's cost clause (§4).**  The leg's numbers moved the
+recovery-epoch verified interval to 429.94 [302.66, 450.99] against the
+unverified 441.50 [349.46, 455.61], and the deterministic reference to
+226.42 [209.03, 315.59].  The old clause called the reference interval
+"disjoint from it"; the derived overlap is 12.94 USD, so the word flips to
+"overlapping it by 12.94 USD".  The wording comes from the refresh tool's
+`recovery_cost_clause()`, which derives all three relations (disjoint or
+overlapping, against each arm) from the overlap widths, so it cannot be
+stale.
+
+**2. The case study's KPI claim (§4.6).**  The old sentence read "the two
+LLM arms cost the same to within 0.06 USD here" -- true while the cell's two
+arms cost the same.  On the repaired leg the verified arm is **66.27 USD
+cheaper** than the unverified arm in that cell, so the old sentence was
+false twice over: it named a relation the data no longer had, and it rested
+the "the safety gain is not a KPI gain" claim on it.  The claim is now
+scoped to what the leg supports: the safety gain is real and measurable at
+the proposal layer, the KPI difference in that one cell is not a pattern
+(the epoch's cost intervals overlap by 101.53 USD), and §4 says "not a
+**consistent** KPI gain".  The relation itself is derived: the refresh tool
+computes the sign of the gap and emits "cheaper", "dearer" or "cost the
+same", so a future leg cannot leave the old wording behind.
+
+**The cut that paid for it.**  The old case-study sentence ended "and both
+sit above the deterministic reference".  That clause was dropped: the three
+numbers it refers to are in the same sentence (455.61, 389.34 and the
+reference 226.42 USD), §4 states that the accepted dispatch remains the
+LLM's proposal, and the paper had no page budget left (26 pages, 5 of 5
+overfull hboxes).  No caveat, disclosure or scope statement was cut.
+
+**Gates after the pass.**  Refresh: 135 quantities, 133 reproduced, 0
+mismatched, 2 external.  Final pass: **every step passed** (the
+commit-range, legacy-quarantine, matrix-provenance, determinism-probe,
+repair-accounting, artifact-pointer, reconciliation, ablation, version-audit,
+screen-repair and scenario-E checks, plus the applier's round trip).
+Build: 26 pages, 0 undefined references, 5 overfull hboxes of a budget of 5.
+
+**A checker defect found on the way.**  The round-trip check matched its
+literals against the raw tex, so it never found the model literal the paper
+breaks with LaTeX's zero-width `\allowbreak` hint, and it reported a false
+failure ("2 literal(s) not found in their scope") on a paper whose numbers
+were all correct.  It now matches the way the applier matches -- normalized
+text, mapped back to the original -- and restores 59 corrupted numbers
+byte-identically.  A regression test pins it.

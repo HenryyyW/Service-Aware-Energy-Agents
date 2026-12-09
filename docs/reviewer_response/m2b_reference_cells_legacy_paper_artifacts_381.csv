@@ -1,0 +1,16 @@
+run_id,scenario,seed,total_cost,peak_demand_kw,ev_completion_rate,citylearn_version,git_commit,git_dirty,artifact
+scenario_a_multi_agent_42,scenario_a,42,219.837,34.25,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_a/scenario_a_multi_agent_42
+scenario_a_multi_agent_123,scenario_a,123,165.1751,23.0289,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_a/scenario_a_multi_agent_123
+scenario_a_multi_agent_456,scenario_a,456,183.8172,28.868,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_a/scenario_a_multi_agent_456
+scenario_b_multi_agent_42,scenario_b,42,141.0249,22.347,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_b/scenario_b_multi_agent_42
+scenario_b_multi_agent_123,scenario_b,123,142.2803,21.0481,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_b/scenario_b_multi_agent_123
+scenario_b_multi_agent_456,scenario_b,456,117.9586,18.3577,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_b/scenario_b_multi_agent_456
+scenario_c_multi_agent_42,scenario_c,42,211.8043,33.8097,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_c/scenario_c_multi_agent_42
+scenario_c_multi_agent_123,scenario_c,123,163.8963,23.0289,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_c/scenario_c_multi_agent_123
+scenario_c_multi_agent_456,scenario_c,456,183.025,28.5214,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_c/scenario_c_multi_agent_456
+scenario_d_multi_agent_42,scenario_d,42,219.837,34.25,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_d/scenario_d_multi_agent_42
+scenario_d_multi_agent_123,scenario_d,123,165.1751,23.0289,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_d/scenario_d_multi_agent_123
+scenario_d_multi_agent_456,scenario_d,456,183.8172,28.868,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_d/scenario_d_multi_agent_456
+scenario_e_multi_agent_42,scenario_e,42,219.837,34.25,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_e/scenario_e_multi_agent_42
+scenario_e_multi_agent_123,scenario_e,123,165.1751,23.0289,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_e/scenario_e_multi_agent_123
+scenario_e_multi_agent_456,scenario_e,456,183.8172,28.868,0.0,3.8.1,9f413f3e6d6e72e1a0889ac6add9602deb172949,False,paper_artifacts_381/m2a/scenario_e/scenario_e_multi_agent_456

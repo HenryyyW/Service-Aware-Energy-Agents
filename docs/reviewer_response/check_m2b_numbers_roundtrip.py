@@ -89,24 +89,34 @@ def corrupt(tex: str, bundle) -> tuple:
             for j in sorted(window):
                 start, end = offsets[j]
                 ranges.append((start, end))
-            pattern = shape_pattern(literal)
-            matches = [
-                m
-                for m in pattern.finditer(out)
-                if any(start <= m.start() < end for start, end in ranges)
-            ]
-            if not matches:
+            # The literal is matched the way the applier matches it: the
+            # normalized text (LaTeX's zero-width ``\allowbreak`` stripped),
+            # with every match mapped back to the ORIGINAL text.  The paper
+            # breaks the long model literal across lines with that hint, so a
+            # raw-text match would miss it and report a false failure.
+            pattern = shape_pattern(refresh.norm(literal))
+            normalized, index = refresh.norm_map(out)
+            spans = []
+            for match in pattern.finditer(normalized):
+                if not match.end():
+                    continue
+                start = index[match.start()]
+                end = index[match.end() - 1] + 1
+                if not any(s <= start < e for s, e in ranges):
+                    continue
+                spans.append((start, end))
+            if not spans:
                 missed.append(f"{q.key}: {literal}")
                 continue
-            touched += len(matches)
+            touched += len(spans)
             pieces = []
             last = 0
-            for match in matches:
-                matched = match.group(0)
+            for start, end in spans:
+                matched = out[start:end]
                 corrupted = NUMBER.sub(SENTINEL, matched)
-                pieces.append(out[last : match.start()])
+                pieces.append(out[last:start])
                 pieces.append(corrupted)
-                last = match.end()
+                last = end
             pieces.append(out[last:])
             out = "".join(pieces)
     return out, touched, missed

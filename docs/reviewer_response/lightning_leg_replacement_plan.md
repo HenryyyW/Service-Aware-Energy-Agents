@@ -1171,3 +1171,40 @@ what the fail-safe exception is for.  The paper's quarantine paragraph must
 therefore name the two causes as they are (a backend error and a parse
 failure), not the fallback steps, which are the intended behaviour of the
 verified arm under this hostile mode.
+
+## 2026-12-09: the M2b leg is complete, and the bundle of record is built
+
+**The leg.**  60 of 60 cells on disk, all CLEAN under the runner's own
+`classify()` rule.  The attempt manifest records **70 attempts: 60 CLEAN, 10
+CONTAMINATED**, 7 cells retried, **0 cells never clean**.  The 10 quarantined
+attempts split into 8 parse failures (the hosted proposer returned a
+response that is not a usable action array -- its own nondeterminism) and 2
+backend errors, with **no rate-limit refusal** anywhere in the leg; every
+one of them was re-run and published clean, and each ships as evidence under
+`m2b_contaminated/`.
+
+**The bundle.**  `/home/user/OpenBot/Shared/paper_artifacts_384`: the 60 M2b
+cells, the 15 M2a `multi_agent` reference cells, the 50-cell ablation leg
+(byte-identical to the published one), the M2a screen leg and the matrix
+legs hard-linked from 383, the quarantine evidence, and regenerated digests
+and manifest.  4025 digest entries checked, 0 mismatches, 0 missing on
+disk; 753 matrix run directories; 180 M2a and 60 M2b screen cells;
+0 contract violations; `reviewed_commit 7c2d4a0b`.
+
+**One deviation to know.**  The documented `--ablation-root
+paper_artifacts_384/ablation_384_serial` is nested inside the `--out`
+directory, and the builder's `--replace` renames `--out` aside *before* it
+reads the ablation leg -- so the source would have vanished mid-build and
+the bundle would have shipped no `ablation/`.  The build was pointed at the
+hard-linked twin `Shared/ablation_384_serial_published` (same inodes as the
+published leg).  The published leg was **moved aside, not deleted**, to
+`paper_artifacts_384.replaced-20261209T083926/ablation_384_serial/`, and
+also survives at `ablation_384_serial_published` and
+`ablation_384_serial_mirror`.  The leg of record now lives in the bundle as
+`paper_artifacts_384/ablation/`, which is the path the §4.3 check used
+(wall time 7.7--8.9 s, median 8.3 s).
+
+**The final pass.**  Every step passed.  Two quantities needed a wording
+decision (the recovery-epoch cost clause and the case study's KPI claim);
+both are written, both are derived, and the cut that paid for them is
+recorded in `paper_prose_cuts.md` §9.

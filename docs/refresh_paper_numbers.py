@@ -2267,6 +2267,20 @@ def build_quantities(b: Bundle) -> List[Q]:
                     case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
             if "unverified" in case and "verified" in case:
                 gap = float(case["unverified"]) - float(case["verified"])
+                # The case-study cell's KPI relation is derived, not typed:
+                # the sign of the gap decides whether the verified arm was
+                # cheaper or dearer than the unverified arm in this cell, and
+                # the epoch's overlap width says whether that difference is a
+                # pattern or one cell.  The old wording ("the two LLM arms
+                # cost the same to within X USD") was true only while the gap
+                # was near zero, and it became false when the repaired leg
+                # put the verified arm 66 USD below the unverified one.
+                if gap > 0:
+                    kpi_relation = (f"the verified arm was {f(gap)} USD cheaper")
+                elif gap < 0:
+                    kpi_relation = (f"the verified arm was {f(abs(gap))} USD dearer")
+                else:
+                    kpi_relation = "the two LLM arms cost the same"
                 # the case-study cell's own repair accounting: the paragraph
                 # says how often the bounds check fired, what the recorded
                 # repair success was and how many deterministic replacements
@@ -2298,7 +2312,8 @@ def build_quantities(b: Bundle) -> List[Q]:
                      "fallback_steps": case_fb},
                     [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
                      f"is {f(refs_m2b[('a', 42)]['kpis']['actual_total_bill'])} USD",
-                     f"to within {f(gap)} USD",
+                     kpi_relation,
+                     f"the epoch's cost intervals overlap by {f(o3)} USD",
                      f"all {case_steps} first attempts on the verified arm were "
                      f"corrupted past their limits",
                      f"the bounds check fired {case_detections} times",

@@ -87,3 +87,47 @@ def test_the_index_map_points_back_at_the_same_characters():
             assert source.isspace()
         else:
             assert source == ch
+
+
+def test_the_round_trip_corrupts_through_the_break_hint():
+    """The round trip has to find the literal the way the applier does.
+
+    The paper breaks the long model literal across lines with LaTeX's
+    zero-width ``\\allowbreak`` hint.  The applier matches the normalized
+    text and maps the match back; the round trip used to match the raw
+    text, so it never corrupted the model literal and reported a false
+    failure ("2 literal(s) not found in their scope").
+    """
+    roundtrip = _load(
+        "check_m2b_numbers_roundtrip",
+        ROOT / "docs" / "reviewer_response" / "check_m2b_numbers_roundtrip.py",
+    )
+
+    class _Q:
+        key = "m2b.model_identity"
+        line_re = None
+        window = 18
+        literals = [PLAIN]
+
+    class _B:
+        """A bundle that yields one quantity with the model literal."""
+
+        def m2b_attempts(self):
+            return []
+
+    # the corruption is exercised directly on the text: the literal must be
+    # found inside the break hint and its digits replaced.
+    out = BROKEN
+    pattern = roundtrip.shape_pattern(refresh.norm(PLAIN))
+    normalized, index = refresh.norm_map(out)
+    spans = []
+    for match in pattern.finditer(normalized):
+        if not match.end():
+            continue
+        spans.append((index[match.start()], index[match.end() - 1] + 1))
+    assert spans, "the literal was not found through the break hint"
+    for start, end in spans:
+        out = out[:start] + roundtrip.NUMBER.sub("777.777", out[start:end]) + out[end:]
+    assert "777.777" in out
+    assert "\\allowbreak" in out
+    assert "3.5" not in out.replace("777.777", "")

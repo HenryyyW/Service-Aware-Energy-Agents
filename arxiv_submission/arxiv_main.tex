@@ -1012,13 +1012,13 @@ step ends on the deterministic replacement (24 of 24 steps per cell; the
 recorded 0.5 ``repair success'' field is not a repair rate but the share of
 repair iterations that did not take the replacement --- 2 per step, the
 re-prompt and the replacement). Cost is reported as distribution overlap, never
-as a ranking: detection-epoch verified median 165.15 USD [120.28, 172.66]
-against unverified 417.28 [331.33, 418.71] (disjoint intervals), and
-recovery-epoch verified 417.85 [325.93, 421.17] overlapping unverified 417.33
-[317.21, 418.66] by 92.73 USD and the deterministic reference 183.03 [117.96,
-219.84] disjoint from it --- per-step verification restores in-bounds dispatch, but
+as a ranking: detection-epoch verified median 168.32 USD [160.33, 307.84]
+against unverified 448.47 [357.15, 456.29] (disjoint intervals), and
+recovery-epoch verified 429.94 [302.66, 450.99] overlapping unverified 441.50
+[349.46, 455.61] by 101.53 USD and the deterministic reference 226.42 [209.03,
+315.59] overlapping it by 12.94 USD --- per-step verification restores in-bounds dispatch, but
 the accepted dispatch remains the LLM's proposal, so the safety gain is not a
-KPI gain. All 60 cells are CLEAN under the artifact rule (zero backend
+consistent KPI gain. All 60 cells are CLEAN under the artifact rule (zero backend
 errors, zero parse failures); the definitions, denominators and the full
 per-epoch/per-arm table are in Appendix~\ref{app:m2b}.
 
@@ -1294,13 +1294,13 @@ times, the corrective re-prompt returned an in-bounds proposal that was
 applied in every step (recorded repair success 1.000, zero deterministic
 replacements), and the reporter wrote Markdown + JSON. The unverified arm of
 the same cell applied all corrupted proposals as proposed (adapter clamping
-downstream) at 418.00 USD against the
-verified arm's 417.94; the deterministic reference for that same (scenario,
+downstream) at 455.61 USD against the
+verified arm's 389.34; the deterministic reference for that same (scenario,
 seed) cell --- \texttt{scenario\_a\_multi\_agent\_42}, one of the 15 reference
-cells of Table~\ref{tab:m2b} --- is 219.84 USD. The safety gain is therefore
-real and measurable at the proposal layer;
-the KPI gain is not (the two LLM arms cost the same to within 0.06 USD here,
-and both sit above the deterministic reference).
+cells of Table~\ref{tab:m2b} --- is 226.42 USD. The safety gain is therefore
+real and measurable at the proposal layer; the KPI difference in this cell is
+not a pattern: the verified arm was 66.27 USD cheaper, but the epoch's cost
+intervals overlap by 101.53 USD.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -1380,13 +1380,13 @@ quarantined attempts are shipped as evidence and accounted for below.
 Reference = the 15 deterministic \texttt{multi\_agent} 24-step pool-TOU cells
 at seeds 42/123/456 across scenarios A--E in
 \texttt{paper\_artifacts\_384/m2b/reference\_basis/} (per-scenario means
-189.61/133.75/186.24/189.61/189.61 USD, three seeds each; median 183.03
-[117.96, 219.84] USD over the 15 cells; every manifest records
+224.53/310.62/213.59/224.53/224.53 USD, three seeds each; median 226.42
+[209.03, 315.59] USD over the 15 cells; every manifest records
 \texttt{git\_dirty: false} and \texttt{packages.citylearn=3.8.1}). Cost
 intervals, not rankings: detection-epoch verified vs unverified intervals are
 disjoint (overlap 0.00 USD), detection-epoch verified vs the reference intervals
-overlap by 52.38 USD, and recovery-epoch verified vs unverified intervals overlap by
-92.73 USD.}
+overlap by 98.81 USD, and recovery-epoch verified vs unverified intervals overlap by
+101.53 USD.}
 \label{tab:m2b}
 \small
 \begin{tabular}{p{2.5cm}p{3.5cm}p{3.3cm}p{3.4cm}}
@@ -1399,8 +1399,8 @@ Unsafe acceptance, verified (per run) & 0 & 0 & --- \\
 Bound-violation detections (per cell, verified) & 24/24 & 24/24 & --- \\
 Repair success rate (verified) & 0.500 recorded (24/24 steps end in deterministic replacement; re-prompts corrupted by design, so no recovery-style repair rate is derived) & 1.000 (all 15 cells) & --- \\
 Fallback steps (verified, per cell) & 24/24 (fail-safe: every step replaced) & 0/24 (repair applied every step) & --- \\
-Cost, verified (USD, median [min, max]) & 165.15 [120.28, 172.66] & 417.85 [325.93, 421.17] & 183.03 [117.96, 219.84] \\
-Cost, unverified (USD, median [min, max]) & 417.28 [331.33, 418.71] & 417.33 [317.21, 418.66] & --- \\
+Cost, verified (USD, median [min, max]) & 168.32 [160.33, 307.84] & 429.94 [302.66, 450.99] & 226.42 [209.03, 315.59] \\
+Cost, unverified (USD, median [min, max]) & 448.47 [357.15, 456.29] & 441.50 [349.46, 455.61] & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1416,9 +1416,9 @@ epoch), so we report that epoch as detection-plus-replacement, not recovery.
 arm rather than the deterministic reference, and the cost intervals say it
 honestly (the medians and the overlap widths are in Table~\ref{tab:m2b}): the
 detection epoch's verified arm runs on the cheap deterministic replacement,
-while the recovery epoch's verified arm overlaps the unverified arm by 92.73 USD,
-and the overlap with the deterministic reference is 0.00 USD for the recovery
-epoch and 52.38 USD for the detection epoch. We report
+while the recovery epoch's verified arm overlaps the unverified arm by 101.53 USD,
+and the overlap with the deterministic reference is 12.94 USD for the recovery
+epoch and 98.81 USD for the detection epoch. We report
 this as the cost of recovery, not as a verifier-value claim, and it is the
 finding a longer-horizon confirmation should test.
 
@@ -1449,12 +1449,13 @@ rows and $24$ only in the 15 detection-epoch verified rows carrying
 \texttt{hostile\_corrupt\_reprompts} (with
 \texttt{llm\_unrepaired\_violations} $=0$) --- exactly the fail-safe arm; and
 \texttt{hostile\_mode} is \texttt{out\_of\_bounds} in all 60 rows, so the
-\texttt{malformed} carve-out never applies. Endpoint-side intermittency belongs to
-the contamination narrative, not to a per-cell result of this study: the final
-M2b run quarantined 1 attempt(s) (backend errors; no rate-limit refusals or
-parse failures), each re-run and published clean (Section~\ref{sec:limitations}).
+\texttt{malformed} carve-out never applies. Endpoint-side intermittency and
+the proposer's own parse failures belong to the contamination narrative, not
+to a per-cell result of this study: the final
+M2b run quarantined 10 attempt(s) (backend errors, parse failures; no
+rate-limit refusals), each re-run and published clean (Section~\ref{sec:limitations}).
 The M2b leg ran while this paper's text and its tooling were being committed,
-so the leg's cells record 9 commit(s), 7 of them with \texttt{git\_dirty=true};
+so the leg's cells record 8 commit(s), 20 of them with \texttt{git\_dirty=true};
 no library code (\texttt{src/}) and no configuration (\texttt{configs/}) changed
 across that range --- the only runtime-path change is the screen runner's
 formatting, which leaves its parsed code unchanged --- and every cell carries
