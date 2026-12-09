@@ -1,0 +1,23 @@
+{
+ "cost": 177.4142116642228,
+ "peak": 29.21070098876953,
+ "ev": 0.02857142857142857,
+ "voltage_violations": 0,
+ "leg": "pool_tou",
+ "cell": "scenario_d_rule_based_42",
+ "bundle": "/home/user/OpenBot/Shared/paper_artifacts_383",
+ "evidence": {
+  "main_cell": "/home/user/OpenBot/Shared/paper_artifacts_383/matrix/pool_tou/scenario_d/scenario_d_rule_based_42",
+  "rerun_cell": "/home/user/OpenBot/Shared/paper_artifacts_383/matrix/pool_tou_d_rerun/scenario_d/scenario_d_rule_based_42",
+  "byte_identical_files": [
+   "kpis.json",
+   "manifest.json",
+   "failure_history.json"
+  ],
+  "legs_with_a_byte_identical_re_run": [
+   "pool_tou",
+   "lmp",
+   "p2p"
+  ]
+ }
+}

@@ -80,6 +80,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import statistics
 import subprocess
@@ -142,8 +143,137 @@ def brace(value: float, digits: int = 0) -> str:
     return f"{f(value, digits)}".replace(",", "{,}") if digits else f"{int(rnd(value, 0)):,}".replace(",", "{,}")
 
 
+def norm_map(text: str) -> Tuple[str, List[int]]:
+    """``norm(text)`` plus, for every character of the result, its index in
+    the input.
+
+    The applier needs both halves: it matches a *shape* against the
+    normalized text and then writes the derived numbers back into the
+    ORIGINAL text, so it has to know where each normalized character came
+    from.  The two are produced in one pass so they cannot drift apart.
+    """
+    out: List[str] = []
+    idx: List[int] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        if text.startswith("\\allowbreak", i):
+            k = i + len("\\allowbreak")
+            j = k
+            while j < n and text[j].isspace():
+                j += 1
+            if j < n and text[j] == "{":
+                j += 1
+                if j < n and text[j] == "}":
+                    j += 1
+                i = j
+                continue
+            if j > k:  # \allowbreak followed by whitespace
+                i = j
+                continue
+        ch = text[i]
+        if ch.isspace():
+            j = i
+            while j < n and text[j].isspace():
+                j += 1
+            out.append(" ")
+            idx.append(i)
+            i = j
+            continue
+        out.append(ch)
+        idx.append(i)
+        i += 1
+    while out and out[0] == " ":
+        out.pop(0)
+        idx.pop(0)
+    while out and out[-1] == " ":
+        out.pop()
+        idx.pop()
+    return "".join(out), idx
+
+
 def norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip()
+    # LaTeX break hints typeset as nothing: \allowbreak is a zero-width
+    # penalty, and \allowbreak{} adds no space either.  They are stripped here
+    # so the paper can break a long model literal across lines (the literal is
+    # unbreakable otherwise) without changing the literal the checks look for.
+    return norm_map(text)[0]
+
+
+def intervals_wording(overlap_width: float) -> Tuple[str, str]:
+    """The wording the paper must use for the detection epoch's cost intervals.
+
+    The paper calls the detection epoch's verified and unverified cost
+    intervals "disjoint".  That is a word, not a number: no applier can move
+    it, but it can be false.  The wording is therefore derived from the
+    overlap width -- zero means the intervals may be called disjoint, and any
+    positive width means the paper has to say by how much they overlap.
+    """
+    if overlap_width == 0.0:
+        return ("detection-epoch verified vs unverified intervals are disjoint",
+                "(disjoint intervals)")
+    return (
+        "detection-epoch verified vs unverified intervals overlap by "
+        f"{f(overlap_width)} USD",
+        f"(overlapping intervals by {f(overlap_width)} USD)",
+    )
+
+
+def pair_wording(label: str, overlap_width: float) -> str:
+    """The wording for two cost intervals that are compared by their overlap.
+
+    The same class of claim as "disjoint": a zero overlap width means the
+    two intervals do not overlap at all, so "overlap by 0.00 USD" would
+    state a width of zero while claiming an overlap.  The word is derived
+    from the width, never typed into the paper by hand.
+    """
+    if overlap_width == 0.0:
+        return f"{label} are disjoint"
+    return f"{label} overlap by {f(overlap_width)} USD"
+
+
+def recovery_cost_clause(rec_v: str, rec_u: str, reference: str,
+                         overlap_unverified: float,
+                         overlap_reference: float) -> str:
+    """The main text's clause on the recovery epoch's verified cost.
+
+    It states two relations -- against the unverified arm and against the
+    deterministic reference -- and both are derived from the overlap widths,
+    because either can be zero (disjoint) or positive.
+    """
+    if overlap_unverified == 0.0 and overlap_reference == 0.0:
+        return (f"recovery-epoch verified {rec_v} is disjoint from both "
+                f"unverified {rec_u} and the deterministic reference {reference}")
+    if overlap_unverified == 0.0:
+        return (f"recovery-epoch verified {rec_v} is disjoint from unverified "
+                f"{rec_u} and overlaps the deterministic reference {reference} "
+                f"by {f(overlap_reference)} USD")
+    if overlap_reference == 0.0:
+        return (f"recovery-epoch verified {rec_v} overlapping unverified {rec_u} "
+                f"by {f(overlap_unverified)} USD and the deterministic reference "
+                f"{reference} disjoint from it")
+    return (f"recovery-epoch verified {rec_v} overlapping unverified {rec_u} by "
+            f"{f(overlap_unverified)} USD and the deterministic reference "
+            f"{reference} overlapping it by {f(overlap_reference)} USD")
+
+
+def appendix_cost_clause(overlap_unverified: float, overlap_reference: float,
+                         overlap_detection_reference: float) -> str:
+    """The appendix's "cost of recovery" clause, derived from the widths.
+
+    The appendix used to say that both epochs' verified arms "overlap the
+    reference only partially" -- a word that the intervals contradict as
+    soon as one of the widths is zero.  The widths are stated instead, and
+    the relation to the unverified arm is derived the same way.
+    """
+    if overlap_unverified == 0.0:
+        arm = "the recovery epoch's verified arm is disjoint from the unverified arm"
+    else:
+        arm = (f"the recovery epoch's verified arm overlaps the unverified arm "
+               f"by {f(overlap_unverified)} USD")
+    return (f"{arm}, and the overlap with the deterministic reference is "
+            f"{f(overlap_reference)} USD for the recovery epoch and "
+            f"{f(overlap_detection_reference)} USD for the detection epoch")
 
 
 # ---------------------------------------------------------------------------
@@ -278,10 +408,34 @@ def p_text(p: float) -> str:
 # ---------------------------------------------------------------------------
 
 
+# Screens whose cells live under <bundle>/<screen>/ and can be overlaid to a NEW
+# leg's own root (the lightning replacement legs), so the refresh can check a
+# bundle whose screen legs were re-run after the bundle of record was sealed.
+# Overlay sources, in order: --leg-root <screen>=<path> on the command line, then
+# SAEA_REFRESH_LEG_ROOT_<SCREEN> in the environment. The overlay changes only
+# WHERE a leg's cells are read from; every derivation is unchanged.
+SCREENS = ("m2a", "m2b", "m2a_contaminated", "ablation")
+LEG_ROOT_ENV = "SAEA_REFRESH_LEG_ROOT_{}"
+
+
+def leg_root_overlays(args_over: Optional[Dict[str, str]] = None) -> Dict[str, Path]:
+    out: Dict[str, Path] = {}
+    for screen in SCREENS:
+        env = os.environ.get(LEG_ROOT_ENV.format(screen.upper()), "")
+        if env.strip():
+            out[screen] = Path(env.strip())
+    for k, v in (args_over or {}).items():
+        if k not in SCREENS:
+            raise SystemExit(f"unknown screen {k!r}; expected one of {SCREENS}")
+        out[k] = Path(v)
+    return out
+
+
 class Bundle:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, leg_roots: Optional[Dict[str, Path]] = None):
         self.root = root
         self.tag = root.name
+        self.leg_roots: Dict[str, Path] = dict(leg_roots or {})
         self.legs: Dict[str, List[dict]] = {}
         self.summary: Dict[str, dict] = {}
         for leg in LEGS:
@@ -291,6 +445,11 @@ class Bundle:
             else:
                 self.legs[leg] = []
         self.missing: List[str] = [l for l, v in self.legs.items() if not v]
+
+    def screen_root(self, screen: str) -> Path:
+        """The root a screen's cells are read from: the overlay if one is set,
+        otherwise the bundle's own copy (the bundle of record, unchanged)."""
+        return self.leg_roots.get(screen, self.root / screen)
 
     # -- matrix leg ---------------------------------------------------------
     def leg(self, name: str) -> List[dict]:
@@ -360,7 +519,7 @@ class Bundle:
     def screen_cells(self, screen: str, pattern: str) -> List[Tuple[Path, dict, dict]]:
         """(dir, manifest, result) for cells whose directory name matches."""
         out = []
-        base = self.root / screen
+        base = self.screen_root(screen)
         if not base.is_dir():
             return out
         for d in sorted(p for p in base.glob("*/*")
@@ -381,7 +540,7 @@ class Bundle:
         bundle therefore ships the 15 reference cells the M2b study cites under
         ``m2b/reference_basis/`` (with their provenance in PROVENANCE.json).
         """
-        base = self.root / "m2b" / "reference_basis"
+        base = self.screen_root("m2b") / "reference_basis"
         if not base.is_dir():
             return []
         out = []
@@ -399,6 +558,48 @@ class Bundle:
             if agent.get("wall_clock_seconds") is not None:
                 vals.append(agent["wall_clock_seconds"])
         return vals
+
+    def ablation_agent_stats(self) -> dict:
+        """The ablation leg's verification-machinery counters, per cell.
+
+        Section 4.3 reports that the verification machinery never fires under
+        the fallback proposer: first-attempt validity 1.000, repairs 0.00 per
+        step, verification failures 0.00 and unparseable outputs 0.00.  The
+        counters live in each cell's manifest ``agent`` block, so the claim is
+        derived from the cells rather than asserted.
+        """
+        out = {
+            "cells": 0,
+            "validity": [],
+            "repairs": [],
+            "failures": [],
+            "unparseable": [],
+            "backends": [],
+            "llm_calls": [],
+            "commits": [],
+            "citylearn": [],
+            "effective_timestep": [],
+            "regimes": [],
+        }
+        for _, manifest, _ in self.screen_cells("ablation", ""):
+            agent = manifest.get("agent") or {}
+            out["cells"] += 1
+            out["validity"].append(float(agent.get("first_attempt_validity") or 0.0))
+            out["repairs"].append(int(agent.get("repair_iterations") or 0))
+            vf = agent.get("verification_failures") or {}
+            out["failures"].append(
+                sum(int(v) for v in vf.values()) if isinstance(vf, dict) else 0
+            )
+            out["unparseable"].append(int(agent.get("unparseable_outputs") or 0))
+            out["backends"].append(agent.get("agent_backend"))
+            out["llm_calls"].append(agent.get("llm_calls"))
+            out["commits"].append(manifest.get("git_commit"))
+            out["citylearn"].append((manifest.get("packages") or {}).get("citylearn"))
+            out["effective_timestep"].append(
+                manifest.get("effective_timestep_minutes")
+            )
+            out["regimes"].append(manifest.get("pricing_regime"))
+        return out
 
     # -- attempt-level screen manifest ---------------------------------------
     def screen_manifest(self) -> List[dict]:
@@ -418,6 +619,35 @@ class Bundle:
             line = line.strip()
             if line:
                 rows.append(json.loads(line))
+        return rows
+
+    def m2b_attempts(self) -> List[dict]:
+        """Attempt-level rows of the M2b leg's attempt manifest, if shipped.
+
+        The 384 bundle carries ``m2b/screen_manifest.jsonl``: one row per
+        ATTEMPT of the hostile-proposer leg, with the attempt's verdict and
+        its detail block.  The 383 bundle does not (its M2b leg is the
+        381-era one, whose attempt-level manifest was never shipped), so the
+        M2b attempt accounting is reported as SKIP there rather than guessed.
+
+        The live leg writes the same rows under the runner's own file name
+        (``m2b_serial_manifest.jsonl``), so the leg-root overlay can read the
+        leg while it is still running.
+        """
+        root = self.screen_root("m2b")
+        path = root / "screen_manifest.jsonl"
+        if not path.is_file():
+            path = root / "m2b_serial_manifest.jsonl"
+        if not path.is_file():
+            return []
+        rows = []
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line:
+                try:
+                    rows.append(json.loads(line))
+                except json.JSONDecodeError:
+                    continue
         return rows
 
     def screen_transport_log(self) -> List[dict]:
@@ -599,6 +829,130 @@ def ctrl_tex(controller: str) -> str:
     return controller.replace("_", "\\_")
 
 
+# ---------------------------------------------------------------------------
+# P1 scenario-authoring leg (the lightning replacement leg)
+# ---------------------------------------------------------------------------
+# The authoring leg's numbers are the deterministic scorer's output on the
+# leg's own item files. The report is supplied with --p1-report (or
+# SAEA_REFRESH_P1_REPORT); without it the group is reported SKIPped, never
+# silently OK. The domain and rejection-item denominators are read from the
+# corpus the leg ran and are cross-checked against the scorer's own bar rule,
+# so no denominator in the paper is typed.
+P1_CORPUS = REPO / "experiments" / "reference" / "p1_nl_corpus.json"
+P1_REPORT_ENV = "SAEA_REFRESH_P1_REPORT"
+p1_report_values: Optional[dict] = None
+
+_BAR_RULE_RE = re.compile(
+    r">=(\d+)/(\d+) items AND all (\d+) domains covered AND all (\d+) rejection items pass"
+)
+
+
+def p1_authoring_quantities(add) -> None:
+    """The authoring leg's counts, derived from the scorer's own report."""
+    source = ("the authoring leg's deterministic scorer report "
+              "(--p1-report / SAEA_REFRESH_P1_REPORT)")
+    if not p1_report_values:
+        add("p1.authoring", "SKIP",
+            {"note": "no P1 score report supplied",
+             "hint": "--p1-report <path> or " + P1_REPORT_ENV},
+            [], None, source=source)
+        return
+    score = p1_report_values.get("score") or {}
+    n = score.get("items_passed")
+    total = score.get("items_total")
+    doms = score.get("domains_covered") or []
+    rej = score.get("rejection_items_passed")
+    bar = score.get("acceptance_bar")
+    rule = score.get("bar_rule") or ""
+    items = p1_report_values.get("items") or []
+    failing = [i.get("id") for i in items if not i.get("pass")]
+    corpus = json.loads(P1_CORPUS.read_text())
+    domains_total = len({d for it in corpus["items"] for d in (it.get("domains") or [])})
+    rejection_total = sum(
+        1 for it in corpus["items"]
+        if (it.get("kind") or "") in ("incomplete", "out_of_range")
+    )
+    m = _BAR_RULE_RE.search(rule)
+    problems = []
+    if None in (n, total, rej) or bar is None:
+        problems.append(f"the score report is incomplete: {score}")
+    if not m:
+        problems.append(f"the scorer's bar rule is unreadable: {rule!r}")
+    else:
+        threshold, rule_items, rule_domains, rule_rejections = (
+            int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        )
+        if rule_items != len(corpus["items"]) or (
+            total is not None and rule_items != total
+        ):
+            problems.append(
+                f"the bar rule's item count ({rule_items}) does not match the "
+                f"corpus ({len(corpus['items'])}) or the report ({total})"
+            )
+        if rule_domains != domains_total:
+            problems.append(
+                f"the bar rule's domain count ({rule_domains}) does not match "
+                f"the corpus ({domains_total})"
+            )
+        if rule_rejections != rejection_total:
+            problems.append(
+                f"the bar rule's rejection count ({rule_rejections}) does not "
+                f"match the corpus ({rejection_total})"
+            )
+    if problems:
+        for p in problems:
+            print(f"[refuse] p1.authoring: {p}", file=sys.stderr)
+        add("p1.authoring", "SKIP", {"problems": problems}, [], None, source=source)
+        return
+    threshold, rule_items, rule_domains, rule_rejections = (
+        int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+    )
+    d = len(doms)
+    met = str(bar).upper() == "PASS"
+    bar_lit = "is met" if met else "is not met"
+    value = {
+        "items_passed": n, "items_total": total,
+        "domains_covered": d, "domains_total": domains_total,
+        "rejections_passed": rej, "rejections_total": rejection_total,
+        "bar": bar, "bar_threshold": threshold, "failing_items": failing,
+    }
+    # the abstract's phrasing of the bar
+    abstract_bar = (
+        f"at least {threshold} of {total} AND all {domains_total} domains AND "
+        f"{rejection_total} of {rejection_total} rejections"
+    )
+    # the authoring section's phrasing of the same bar
+    section_bar = (
+        f"at least {threshold} of {total} items AND all {domains_total} domains "
+        f"AND {rejection_total} of {rejection_total} rejection items"
+    )
+    add("p1.authoring.abstract", "REGEN", value,
+        [f"{n} of {total} items are item-level successes",
+         f"{d} of {domains_total} domains are covered",
+         f"{_words(rej)} of the {_words(rejection_total)} rejection-path items "
+         f"behave correctly",
+         bar_lit, abstract_bar],
+        line_re=r"scenario-authoring front door is held to", window=14,
+        source=source)
+    add("p1.authoring.contribution", "REGEN", value,
+        [f"{n} of {total} item-level successes",
+         f"{d} of {domains_total} domains covered",
+         f"{_words(rej)} of {_words(rejection_total)} rejection items inside the batch"],
+        line_re=r"The authoring acceptance number is reported in", window=10,
+        source=source)
+    add("p1.authoring.section", "REGEN", value,
+        [f"{n} of {total} items are item-level successes",
+         f"{d} of {domains_total} domains are covered",
+         f"{_words(rej)} of the {_words(rejection_total)} rejection items behave correctly",
+         bar_lit, section_bar],
+        line_re=r"Result \(one clean full-16 batch", window=18,
+        source=source)
+    add("p1.authoring.limitations", "REGEN", value,
+        [f"authoring-acceptance coverage is {d} of {domains_total} domains"],
+        line_re=r"Synthetic weather file \(authoring acceptance\)", window=12,
+        source=source)
+
+
 def build_quantities(b: Bundle) -> List[Q]:
     qs: List[Q] = []
 
@@ -749,12 +1103,51 @@ def build_quantities(b: Bundle) -> List[Q]:
         line_re=r"EV service, by contrast, is fully",
         source="matrix/pool_tou ev_completion_rate, scenario A per-arm means and the scenario B ceiling")
 
-    # -- RL is the most expensive controller --------------------------------
-    rl_costs = [central_arm(b.kpi("pool_tou", sc, "rl", "total_cost")) for sc in SCENARIOS]
-    rl_lit = ", ".join(f"${f(c)}$" for c in rl_costs)
-    add("abstract.rl_most_expensive", "REGEN", {"costs_A_E": [f(c) for c in rl_costs]},
-        [rl_lit], line_re=r"expensive controller in every scenario",
-        source="matrix/pool_tou rl_single total_cost mean per scenario")
+    # -- RL is the most expensive controller (where the bundle says so) ------
+    # The paper used to say "the most expensive controller in every
+    # scenario", but the pool-TOU leg's scenario B is priced by
+    # multi_agent above rl.  The claim is therefore derived: the arm's rank
+    # per scenario decides which scenarios it may be called the most
+    # expensive in, and the medians that go with it.
+    rl_costs = {sc: central_arm(b.kpi("pool_tou", sc, "rl", "total_cost"))
+                for sc in SCENARIOS}
+    rl_top: List[str] = []
+    rl_second: List[str] = []
+    rl_top_arm: Dict[str, str] = {}
+    rl_top_cost: Dict[str, float] = {}
+    for sc in SCENARIOS:
+        arms = {c: central_arm(b.kpi("pool_tou", sc, c, "total_cost"))
+                for c in ("rule_based", "centralized", "mpc", "multi_agent", "rl")}
+        order = sorted(arms, key=lambda c: arms[c])
+        if order[-1] == "rl":
+            rl_top.append(sc)
+        elif order[-2] == "rl":
+            rl_second.append(sc)
+            rl_top_arm[sc] = order[-1]
+            rl_top_cost[sc] = arms[order[-1]]
+    letters = "/".join(sc[-1].upper() for sc in rl_top)
+    top_lit = ", ".join(f"${f(rl_costs[sc])}$" for sc in rl_top)
+    second_lit = ""
+    if rl_second:
+        sc = rl_second[0]
+        second_lit = (
+            f"second-most expensive in {sc[-1].upper()} "
+            f"(${f(rl_costs[sc])}$ USD, behind "
+            f"\\agent{{{ctrl_tex(rl_top_arm[sc])}}}'s "
+            f"${f(rl_top_cost[sc])}$)"
+        )
+    add("abstract.rl_most_expensive", "REGEN",
+        {"costs": {sc: f(rl_costs[sc]) for sc in SCENARIOS},
+         "most_expensive_in": [sc[-1].upper() for sc in rl_top],
+         "second_most_expensive_in": [sc[-1].upper() for sc in rl_second],
+         "second_most_expensive_behind": {
+             sc: {"arm": rl_top_arm[sc], "cost": f(rl_top_cost[sc])}
+             for sc in rl_second}},
+        [f"The RL arm is the most expensive controller in {letters}",
+         top_lit, second_lit],
+        line_re=r"expensive controller in",
+        source="matrix/pool_tou per-scenario cost medians by controller (the "
+               "arm's rank per scenario decides the claim)")
 
     # -- Scenario C grid exchange (energy basis) ----------------------------
     gc = {}
@@ -839,11 +1232,16 @@ def build_quantities(b: Bundle) -> List[Q]:
         DISPLAY_EPS = 0.005
         equal_display = sum(1 for d in paired if abs(d) < DISPLAY_EPS)
         max_delta = max(abs(d) for d in paired) if paired else 0.0
+        # The paper quotes the noise bound as a two-significant-figure
+        # ceiling on the measured maximum, so the literal is derived from the
+        # measurement and not transcribed: 1.1369e-13 -> "1.2".
+        noise_ceiling = (math.ceil(max_delta / 1e-13 * 10.0) / 10.0) if max_delta else 0.0
         add("p2p.aggregate_identical", "REGEN",
             {"identical_exact": identical, "of": len(paired),
              "identical_at_display_precision": equal_display,
-             "max_abs_delta_usd": repr(max_delta), "display_tolerance": DISPLAY_EPS},
-            [],  # report-only: the claim sentence was rewritten on 382
+             "max_abs_delta_usd": repr(max_delta), "display_tolerance": DISPLAY_EPS,
+             "noise_ceiling_x1e13": noise_ceiling},
+            [f"{noise_ceiling:.1f} \\times 10^{{-13}}"],
             None,
             source="matrix/{pool_tou,p2p} paired total_cost equality at display precision "
                    "(USD shown to 2 dp; the exact-float count 121/250 is float-summation "
@@ -900,6 +1298,12 @@ def build_quantities(b: Bundle) -> List[Q]:
             lits.append(f"{lab} (${s(r['mean'])} \\pm {f(r['ci95'])}${close}")
         r0 = bill_rows["building_0"]
         lits.append(f"building\\_0 (${s(r0['mean'])} \\pm {f(r0['ci95'])}$, {p_text(r0['p'])})")
+        # building_3 is the one member whose bill does NOT move significantly;
+        # its p-value is part of the sentence, so it is gated too.
+        r3 = bill_rows["building_3"]
+        lits.append(
+            f"building\\_3 (${s(r3['mean'])} \\pm {f(r3['ci95'])}$, {p_text(r3['p'])})"
+        )
         add("p2p.member_bills", "REGEN", bill_rows, lits,
             line_re=r"Per-member all-in bills shift",
             source="settlement_result.json building_settlements, paired P2P vs pool TOU, rule_based, A/B/C/E x 10 seeds")
@@ -986,12 +1390,25 @@ def build_quantities(b: Bundle) -> List[Q]:
     lmp_fb = [x["controller_fallback_steps"] for x in b.leg("lmp")
               if canon_controller(x["controller"]) == "rl"]
     lmp_mean_share = (100 * statistics.fmean(lmp_fb) / 168) if lmp_fb else float("nan")
+    base_lits = [
+        f"{base_min}--{base_max} of 168 steps per run under the base-encoder policies",
+        f"max {f(100 * base_max / 168, 1)}\\%",
+    ]
+    ex_per_leg = {fb[l]["exactly_one"] for l in base_legs}
+    n_per_leg = {fb[l]["n"] for l in base_legs}
+    if len(ex_per_leg) == 1 and len(n_per_leg) == 1:
+        # The count is per leg.  Both base-encoder legs share one encoder and
+        # hit the same unseen states, so "6 of 50 runs" on its own reads as
+        # the combined set (which is 12 of 100); the literal says which it is.
+        base_lits.append(
+            f"{ex_per_leg.pop()} of {n_per_leg.pop()} runs in each leg hit exactly one"
+        )
     add("fallback.rl_base", "STEP",
         {"min": base_min, "max": base_max,
          "share_max_pct": f(100 * base_max / 168, 1),
          "exactly_one_per_leg": {k: fb[k]["exactly_one"] for k in base_legs},
          "n_per_leg": fb[base_legs[0]]["n"]},
-        [f"{base_min}--{base_max} of 168 steps per run under the base-encoder policies"],
+        base_lits,
         line_re=r"base-encoder policies", source="controller_fallback_steps, rl_single, pool_tou+p2p legs")
     if "lmp" not in fb:
         fb["lmp"] = {"min": 0, "max": 0, "n": 0, "exactly_one": 0}
@@ -1024,14 +1441,31 @@ def build_quantities(b: Bundle) -> List[Q]:
                              if x["scenario"] == sc
                              and canon_controller(x["controller"]) == "rl")
                       for sc in SCENARIOS} for leg in LEGS}
+    # The paper's per-scenario sums are a disclosure, so they are derived and
+    # checked like any other number.  The literal is the paper's own form:
+    # "(36, 10, 36, 36 and 35 steps summed over the ten seeds of A--E ...)".
+    sum_list = [ma_sums["pool_tou"][sc] for sc in SCENARIOS]
+    sum_lit = (
+        "(" + ", ".join(str(v) for v in sum_list[:-1]) + " and " + str(sum_list[-1])
+        + " steps summed over the ten seeds of A--E respectively)"
+    )
     add("fallback.multi_agent_sums", "STEP",
-        {"multi_agent_per_scenario_sum": ma_sums["pool_tou"], "rl_per_scenario_sum": rl_sums["pool_tou"]},
-        [],  # report-only: the per-scenario sum form is the new disclosure, not a
-             # literal that exists in the committed paper
-        line_re=r"falls back to the rule-based policy in 1--24",
+        {"multi_agent_per_scenario_sum": ma_sums["pool_tou"],
+         "rl_per_scenario_sum": rl_sums["pool_tou"],
+         "legs_agree": all(ma_sums[leg] == ma_sums["pool_tou"] for leg in LEGS)},
+        [sum_lit],
+        line_re=r"steps summed over the ten seeds of A--E",
         source="matrix/pool_tou controller_fallback_steps summed per scenario over the 10 seeds")
-    add("fallback.multi_agent", "STEP", {"per_leg": ma_fb, "others_zero": others_zero},
-        [f"{ma_fb['pool_tou'][0]}--{ma_fb['pool_tou'][1]} of the 168 steps in every one of the 50 runs of each of the three legs"],
+    # The paper says the range holds "in every one of the 50 runs of each of
+    # the three legs", so the range is taken over all three legs: if one leg
+    # differed, the literal would move and the sentence would have to be
+    # rewritten.
+    ma_lo = min(ma_fb[leg][0] for leg in LEGS if leg in ma_fb)
+    ma_hi = max(ma_fb[leg][1] for leg in LEGS if leg in ma_fb)
+    add("fallback.multi_agent", "STEP",
+        {"per_leg": ma_fb, "others_zero": others_zero,
+         "range_over_all_legs": [ma_lo, ma_hi]},
+        [f"{ma_lo}--{ma_hi} of the 168 steps in every one of the 50 runs of each of the three legs"],
         line_re=r"controller itself also falls back",
         source="controller_fallback_steps, multi_agent, all three legs")
 
@@ -1071,12 +1505,14 @@ def build_quantities(b: Bundle) -> List[Q]:
         w10 = max(v10) - min(v10)
         if w5 > 0:
             widths.append(w10 / w5)
+    inv_ratios = [r[1] for r in ratios]
     add("repro.ci_tightening", "REGEN",
         {"groups": len(ratios), "ratio": f(statistics.median([r[0] for r in ratios]), 3),
-         "inverse": f(statistics.median([r[1] for r in ratios]), 3),
+         "inverse": f(statistics.median(inv_ratios), 3),
+         "inverse_mean": f(statistics.fmean(inv_ratios), 3),
+         "inverse_min": f(min(inv_ratios), 3), "inverse_max": f(max(inv_ratios), 3),
          "width_ratio_median_protocol": f(statistics.median(widths), 3) if widths else None},
-        [f"factor of\n{f(statistics.median([r[0] for r in ratios]), 3)} (median five-seed/ten-seed half-width ratio {f(statistics.median([r[1] for r in ratios]), 3)}",
-         f"over the {len(ratios)} scenario $\\times$ controller groups"],
+        [f"factor of\n{f(statistics.median([r[0] for r in ratios]), 3)} (median five-seed/ten-seed half-width ratio {f(statistics.median(inv_ratios), 3)}; mean {f(statistics.fmean(inv_ratios), 3)}, range\n[{f(min(inv_ratios), 3)}, {f(max(inv_ratios), 3)}], over the {len(ratios)} scenario $\\times$ controller groups"],
         line_re=r"moving from 5 to 10 seeds",
         source=("matrix/pool_tou, 5-vs-10-seed ratios over 25 groups; ratio/inverse are the "
                 "mean-CI convention, width_ratio_median_protocol is the D1 median-protocol "
@@ -1149,7 +1585,45 @@ def build_quantities(b: Bundle) -> List[Q]:
             {"min": f(min(walls), 1), "max": f(max(walls), 1),
              "median": f(statistics.median(walls), 1), "n": len(walls)},
             [f"wall time {f(min(walls), 1)}--{f(max(walls), 1)}\\,s per run (median {f(statistics.median(walls), 1)}\\,s)"],
-            line_re=r"wall time 16--33|wall time", source="ablation/*/result.json agent.wall_clock_seconds")
+            line_re=r"wall time", source="ablation/*/result.json agent.wall_clock_seconds")
+
+    # -- ablation: the verification machinery never fires (STEP) --------------
+    # Section 4.3's four null counters are derived from the leg's own cells,
+    # so they cannot drift away from the artefacts that back them.
+    abl = b.ablation_agent_stats()
+    if abl["cells"]:
+        validity = min(abl["validity"]) if abl["validity"] else 0.0
+        validity_max = max(abl["validity"]) if abl["validity"] else 0.0
+        repairs = max(abl["repairs"]) if abl["repairs"] else 0
+        failures = max(abl["failures"]) if abl["failures"] else 0
+        unparseable = max(abl["unparseable"]) if abl["unparseable"] else 0
+        add("ablation.verification_nulls", "STEP",
+            {"cells": abl["cells"], "validity": f(validity, 3),
+             "repairs": f(float(repairs), 2), "failures": f(float(failures), 2),
+             "unparseable": f(float(unparseable), 2),
+             "backend": sorted({str(x) for x in abl["backends"]}),
+             "citylearn": sorted({str(x) for x in abl["citylearn"]}),
+             "effective_timestep": sorted({str(x) for x in abl["effective_timestep"]})},
+            [f"first-attempt validity {f(validity, 3)}",
+             f"repairs {f(float(repairs), 2)}/step",
+             f"verification failures {f(float(failures), 2)}",
+             f"unparseable outputs {f(float(unparseable), 2)}"],
+            line_re=r"first-attempt validity",
+            source="ablation/*/manifest.json agent block")
+
+        # The leg's shape and its basis: the count the paper quotes, the
+        # fallback backend (no hosted calls, so no API spend) and the basis
+        # the paper's blanket CityLearn-version statement covers.
+        add("ablation.leg_basis", "STEP",
+            {"cells": abl["cells"], "backend": sorted({str(x) for x in abl["backends"]}),
+             "llm_calls": sorted({str(x) for x in abl["llm_calls"]}),
+             "commits": sorted({str(x) for x in abl["commits"]}),
+             "citylearn": sorted({str(x) for x in abl["citylearn"]}),
+             "effective_timestep": sorted({str(x) for x in abl["effective_timestep"]}),
+             "regimes": sorted({str(x) for x in abl["regimes"]})},
+            [f"All {abl['cells']} fallback-mode ablation runs"],
+            line_re=r"fallback-mode ablation runs",
+            source="ablation/*/manifest.json")
 
     # -- M2a screen (safety metrics; medians, never means) --------------------
     # -- M2a/M2b screens (safety metrics; medians, never means) ---------------
@@ -1178,6 +1652,10 @@ def build_quantities(b: Bundle) -> List[Q]:
         refs[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
     unv, ver = arms["llm_agent"], arms["llm_agent_verified"]
     screens_ready = bool(unv and ver and refs)
+    # Whether the bundle's M2b leg is the superseded pre-repair-basis leg.
+    # Computed inside the screen section (it needs the M2b cells); defaulted
+    # here so the checks below can always read it.
+    m2b_superseded = False
 
     if screens_ready:
         add("m2a.usable_base", "REGEN",
@@ -1497,30 +1975,72 @@ def build_quantities(b: Bundle) -> List[Q]:
                 [], None, source="m2a base/repeat cell pairs")
 
         # ---- M2b hostile-proposer study ------------------------------------
-        # The M2b leg is on the 381 (pre-repair) time base, so its reference is
-        # the 381 multi_agent cells -- NOT the 383 lightning M2a leg's reference
-        # cells, which are on the repaired 60-minute effective basis.  The
-        # bundle ships them under m2b/reference_basis/; a bundle that does not
-        # (the 381 bundle itself) falls back to its own m2a leg, which is the
-        # same basis there.
+        # The reference basis is decided by the M2b leg's OWN time base, read
+        # from its cells' manifests -- never assumed.  A leg on the repaired
+        # 60-minute effective basis is paired with the M2a screen's reference
+        # cells (the same basis); a leg on the 381 pre-repair basis needs the
+        # 381 reference cells the bundle ships under m2b/reference_basis/.
+        # A leg whose basis matches neither is refused, not silently paired.
         refs_m2b = {}
-        ref_basis_source = "bundle m2b/reference_basis/ (381 basis, pre-repair)"
-        for cdir, man, res in b.m2b_reference_cells():
-            m = re.match(r"^scenario_([a-e])_multi_agent_(\d+)$", cdir.name)
-            if not m:
-                continue
-            kpi = json.loads((cdir / "kpis.json").read_text())
-            refs_m2b[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
-        if not refs_m2b:
+        ref_basis_source = ""
+        m2b_cells = b.screen_cells("m2b", "*")
+        m2b_basis = sorted({
+            str(man.get("effective_timestep_minutes")) for _, man, _ in m2b_cells
+        })
+        m2a_ref_cells = b.screen_cells("m2a", "*_multi_agent_*")
+        m2a_ref_basis = sorted({
+            str(man.get("effective_timestep_minutes")) for _, man, _ in m2a_ref_cells
+        })
+        shipped = b.m2b_reference_cells()
+        basis_paired = False
+        if shipped:
+            for cdir, man, res in shipped:
+                m = re.match(r"^scenario_([a-e])_multi_agent_(\d+)$", cdir.name)
+                if not m:
+                    continue
+                kpi = json.loads((cdir / "kpis.json").read_text())
+                refs_m2b[(m.group(1), int(m.group(2)))] = {"kpis": kpi, "result": res}
+            ref_basis_source = (
+                "the M2b leg's own shipped reference_basis/ cells "
+                f"(effective_timestep_minutes {m2b_basis})"
+            )
+            basis_paired = True
+        elif m2b_basis and m2b_basis == m2a_ref_basis:
             refs_m2b = refs
-            ref_basis_source = "bundle m2a/ reference cells (legacy bundle: same basis as its M2b leg)"
-        add("m2b.reference_basis", "REGEN",
-            {"source": ref_basis_source, "cells": len(refs_m2b),
-             "effective_timestep_minutes": sorted({
-                 (json.loads((d / "manifest.json").read_text()).get("effective_timestep_minutes"))
-                 for d, _, _ in b.m2b_reference_cells()}) or ["unread"]},
-            [], None,
-            source="the bundle's M2b reference cells (the M2b study's own reference basis)")
+            ref_basis_source = (
+                "the M2a screen's reference cells (the M2b leg's own cells "
+                f"record effective_timestep_minutes {m2b_basis}, the same basis)"
+            )
+            basis_paired = True
+        else:
+            print(
+                "[refuse] the M2b leg's time base "
+                f"{m2b_basis} matches neither its shipped reference_basis/ "
+                f"cells nor the M2a reference cells {m2a_ref_basis}; refusing "
+                "to pair a leg across time bases",
+                file=sys.stderr,
+            )
+            add("m2b.reference_basis", "SKIP",
+                {"note": "the M2b leg's time base matches no reference basis",
+                 "m2b_effective_timestep_minutes": m2b_basis,
+                 "m2a_reference_effective_timestep_minutes": m2a_ref_basis},
+                [], None,
+                source="m2b/ leg (hostile-proposer study)")
+        if basis_paired:
+            # the basis actually used, read from the cells that were paired
+            basis_cells = (
+                [man for _, man, _ in shipped] if shipped
+                else [man for _, man, _ in m2a_ref_cells]
+            )
+            basis_timesteps = sorted({
+                str(man.get("effective_timestep_minutes")) for man in basis_cells
+            }) or ["unread"]
+            add("m2b.reference_basis", "REGEN",
+                {"source": ref_basis_source, "cells": len(refs_m2b),
+                 "effective_timestep_minutes": basis_timesteps},
+                [], None,
+                source="the M2b leg's own cells' effective_timestep_minutes and the "
+                       "reference cells they are paired with")
         epochs = {"detection": {}, "recovery": {}}
         for epoch in epochs:
             for arm in ("llm_agent", "llm_agent_verified"):
@@ -1531,7 +2051,8 @@ def build_quantities(b: Bundle) -> List[Q]:
                     if not m:
                         continue
                     kpi = json.loads((cdir / "kpis.json").read_text())
-                    cells.append({"name": name, "agent": man.get("agent") or {}, "kpis": kpi})
+                    cells.append({"name": name, "agent": man.get("agent") or {},
+                                  "kpis": kpi, "manifest": man})
                 epochs[epoch][arm] = cells
         det_v = epochs["detection"]["llm_agent_verified"]
         det_u = epochs["detection"]["llm_agent"]
@@ -1546,6 +2067,95 @@ def build_quantities(b: Bundle) -> List[Q]:
                 for arm in ("llm_agent", "llm_agent_verified")
             )
         )
+        # Is the bundle's M2b leg the leg of record, or the superseded
+        # pre-repair-basis leg?  The leg of record carries the repaired time
+        # base (``effective_timestep_minutes``); the superseded leg does not.
+        # The sentences that describe the leg of record (its model, its commit
+        # provenance) are skipped against the superseded leg rather than
+        # checked against the wrong leg.
+        for _cdir, _man, _res in m2b_cells:
+            if _man.get("effective_timestep_minutes") is None:
+                m2b_superseded = True
+                break
+
+        # ---- the leg's attempt-level quarantine accounting ----------
+        # The leg re-runs every cell whose attempt breaks the artifact rule,
+        # and those attempts ship as evidence.  The appendix has to disclose
+        # them: how many, on what cause, and that they contribute no number.
+        # This accounting needs the attempt manifest only, so it is available
+        # while the leg is still running (through the leg-root overlay) and
+        # does not wait for the complete leg.
+        attempts = b.m2b_attempts()
+        if not attempts:
+            add("m2b.quarantine", "SKIP",
+                {"note": "the bundle ships no M2b attempt manifest"},
+                [], None,
+                source="m2b/screen_manifest.jsonl (attempt-level)")
+        else:
+            bad = [r for r in attempts if (r.get("verdict") or "") != "CLEAN"]
+            by_cell = {}
+            for row in attempts:
+                by_cell.setdefault(row.get("run_id"), []).append(row)
+            retried = sorted(k for k, v in by_cell.items() if len(v) > 1)
+            never_clean = sorted(
+                k for k, v in by_cell.items()
+                if not any((r.get("verdict") or "") == "CLEAN" for r in v))
+            n_backend = sum(
+                1 for r in bad if (r.get("detail") or {}).get("llm_backend_errors"))
+            n_429 = sum(
+                1 for r in bad
+                if (r.get("detail") or {}).get("llm_backend_error_429_count"))
+            n_parse = sum(
+                1 for r in bad
+                if (r.get("detail") or {}).get("llm_raw_parse_failures"))
+            causes = []
+            if n_backend:
+                causes.append("backend errors")
+            if n_429:
+                causes.append("rate-limit refusals")
+            if n_parse:
+                causes.append("parse failures")
+            absent = []
+            if not n_backend:
+                absent.append("backend errors")
+            if not n_429:
+                absent.append("rate-limit refusals")
+            if not n_parse:
+                absent.append("parse failures")
+            if causes:
+                cause_phrase = ", ".join(causes)
+                if absent:
+                    cause_phrase += "; no " + (" or ".join(absent)
+                                              if len(absent) > 1 else absent[0])
+            else:
+                cause_phrase = "no provider failure"
+            n_bad = len(bad)
+            if n_bad == 0:
+                quarantine_lit = "the final M2b run experienced none"
+            elif never_clean:
+                # Some cell(s) never produced a clean attempt, so they
+                # contribute no number.  The literal must not claim that
+                # every quarantined attempt was re-run clean.
+                quarantine_lit = (
+                    f"the final M2b run quarantined {n_bad} attempt(s) "
+                    f"({cause_phrase}); {len(never_clean)} cell(s) were never "
+                    "republished clean and contribute no number"
+                )
+            else:
+                quarantine_lit = (
+                    f"the final M2b run quarantined {n_bad} attempt(s) "
+                    f"({cause_phrase}), each re-run and published clean"
+                )
+            add("m2b.quarantine", "REGEN",
+                {"attempts": len(attempts), "quarantined": n_bad,
+                 "cells_retried": len(retried), "cells_never_clean": len(never_clean),
+                 "backend_error_attempts": n_backend, "rate_limit_attempts": n_429,
+                 "parse_failure_attempts": n_parse, "causes": causes},
+                [quarantine_lit],
+                line_re=r"^\\textbf\{Provenance and degradation\.\}",
+                window=34,
+                source="m2b/screen_manifest.jsonl (attempt-level): verdicts and causes")
+
         if not m2b_ready:
             add("m2b.absent", "SKIP",
                 {"note": "m2b cells not in this bundle",
@@ -1591,10 +2201,53 @@ def build_quantities(b: Bundle) -> List[Q]:
             du = [c["kpis"]["actual_total_bill"] for c in det_u]
             rv = [c["kpis"]["actual_total_bill"] for c in rec_v]
             ru = [c["kpis"]["actual_total_bill"] for c in rec_u]
-            o1, o2, o3 = overlap(dv, du), overlap(dv, ref15), overlap(rv, ru)
-            add("m2b.overlaps", "REGEN", {"det_vs_unv": f(o1), "det_vs_ref": f(o2), "rec_vs_unv": f(o3)},
-                [f"(overlap {f(o1)} USD)", f"overlap by {f(o2)} USD", f"overlap by {f(o3)} USD"],
-                line_re=r"intervals, not rankings", source="m2b median intervals, pairwise overlap widths")
+            o1, o2, o3, o4 = (overlap(dv, du), overlap(dv, ref15),
+                              overlap(rv, ru), overlap(rv, ref15))
+            add("m2b.overlaps", "REGEN",
+                {"det_vs_unv": f(o1), "det_vs_ref": f(o2),
+                 "rec_vs_unv": f(o3), "rec_vs_ref": f(o4)},
+                [f"(overlap {f(o1)} USD)",
+                 # the pairs are told apart by the pair they compare: without
+                 # that context their shapes are identical and one would
+                 # overwrite the other.  The wording is derived, not typed:
+                 # a zero width means the intervals are disjoint, and
+                 # "overlap by 0.00 USD" would claim an overlap that is not
+                 # there.
+                 pair_wording("detection-epoch verified vs the reference "
+                              "intervals", o2),
+                 pair_wording("recovery-epoch verified vs unverified "
+                              "intervals", o3)],
+                # the M2b caption's own sentence: the M2a screen uses the same
+                # "intervals, not rankings" wording, and a scope that caught
+                # both would let the M2a occurrence satisfy the M2b literal.
+                # The scope names the pair, not the word "are", so it still
+                # finds the caption when the derived wording changes.
+                line_re=r"detection-epoch verified vs unverified intervals",
+                source="m2b median intervals, pairwise overlap widths")
+            # ---- the WORD "disjoint", derived from the overlap ----------
+            # The detection epoch's verified and unverified cost intervals are
+            # called disjoint in two places.  That is a word, not a number, so
+            # no applier can move it -- but it can be false.  The wording is
+            # therefore derived from the overlap width: when the intervals do
+            # not overlap, the paper must say "disjoint"; when they do, the
+            # paper must say by how much they overlap.  Either way the check
+            # fails loudly instead of letting a stale word survive.
+            caption_wording, main_wording = intervals_wording(o1)
+            add("m2b.intervals_wording", "REGEN",
+                {"det_vs_unv_overlap": f(o1), "disjoint": o1 == 0.0,
+                 "caption_wording": caption_wording,
+                 "main_wording": main_wording},
+                [caption_wording],
+                line_re=r"detection-epoch verified vs unverified intervals",
+                source="m2b median intervals: the detection epoch's overlap width "
+                       "decides whether the intervals may be called disjoint")
+            add("m2b.intervals_wording_main", "REGEN",
+                {"det_vs_unv_overlap": f(o1), "disjoint": o1 == 0.0,
+                 "main_wording": main_wording},
+                [main_wording],
+                line_re=r"detection-epoch verified median",
+                source="m2b median intervals: the detection epoch's overlap width "
+                       "decides whether the intervals may be called disjoint")
             per15 = {}
             for (sc, seed), v in sorted(refs_m2b.items()):
                 if seed in (42, 123, 456):
@@ -1609,17 +2262,405 @@ def build_quantities(b: Bundle) -> List[Q]:
                 source="m2a multi_agent reference cells, seeds 42/123/456")
             case = {}
             for arm, tag in (("llm_agent", "unverified"), ("llm_agent_verified", "verified")):
-                d = b.root / "m2b" / "scenario_a" / f"recovery_scenario_a_{arm}_42"
+                d = b.screen_root("m2b") / "scenario_a" / f"recovery_scenario_a_{arm}_42"
                 if (d / "kpis.json").is_file():
                     case[tag] = f(json.loads((d / "kpis.json").read_text())["actual_total_bill"])
             if "unverified" in case and "verified" in case:
                 gap = float(case["unverified"]) - float(case["verified"])
-                add("m2b.case_study", "REGEN", {**case, "gap": f(gap)},
+                # The case-study cell's KPI relation is derived, not typed:
+                # the sign of the gap decides whether the verified arm was
+                # cheaper or dearer than the unverified arm in this cell, and
+                # the epoch's overlap width says whether that difference is a
+                # pattern or one cell.  The old wording ("the two LLM arms
+                # cost the same to within X USD") was true only while the gap
+                # was near zero, and it became false when the repaired leg
+                # put the verified arm 66 USD below the unverified one.
+                if gap > 0:
+                    kpi_relation = (f"the verified arm was {f(gap)} USD cheaper")
+                elif gap < 0:
+                    kpi_relation = (f"the verified arm was {f(abs(gap))} USD dearer")
+                else:
+                    kpi_relation = "the two LLM arms cost the same"
+                # the case-study cell's own repair accounting: the paragraph
+                # says how often the bounds check fired, what the recorded
+                # repair success was and how many deterministic replacements
+                # the cell needed.  All three come from the cell's manifest.
+                case_dir = b.screen_root("m2b") / "scenario_a" / \
+                    "recovery_scenario_a_llm_agent_verified_42"
+                case_manifest = {}
+                if (case_dir / "manifest.json").is_file():
+                    case_manifest = json.loads((case_dir / "manifest.json").read_text())
+                case_agent = case_manifest.get("agent") or {}
+                case_steps = (case_manifest.get("steps_executed")
+                              or case_agent.get("total_steps") or 0)
+                case_detections = sum(
+                    (case_agent.get("verification_failures") or {}).values())
+                case_rate = case_agent.get("repair_success_rate")
+                case_fb = case_agent.get("llm_fallback_steps") or 0
+                if case_rate is None:
+                    repair_clause = "recorded repair success"
+                elif case_fb == 0:
+                    repair_clause = (f"recorded repair success {case_rate:.3f}, "
+                                     "zero deterministic replacements")
+                else:
+                    repair_clause = (f"recorded repair success {case_rate:.3f}, "
+                                     f"{case_fb} deterministic replacement(s)")
+                add("m2b.case_study", "REGEN",
+                    {**case, "gap": f(gap),
+                     "detections": case_detections,
+                     "repair_success_rate": case_rate,
+                     "fallback_steps": case_fb},
                     [f"at {case['unverified']} USD against the", f"verified arm's {case['verified']}",
                      f"is {f(refs_m2b[('a', 42)]['kpis']['actual_total_bill'])} USD",
-                     f"to within {f(gap)} USD"],
+                     kpi_relation,
+                     f"the epoch's cost intervals overlap by {f(o3)} USD",
+                     f"all {case_steps} first attempts on the verified arm were "
+                     f"corrupted past their limits",
+                     f"the bounds check fired {case_detections} times",
+                     repair_clause],
                     line_re=r"unverified arm of",
-                    source="m2b recovery scenario_a seed 42 cell + reference cell")
+                    source="m2b recovery scenario_a seed 42 cell (costs and manifest) "
+                           "+ the M2a reference cell")
+
+            # ---- the leg's own accounting, derived from its cells ----------
+            # Every number the paper states about the M2b leg is read here
+            # from the leg's own manifests, so the paper's claims are checked
+            # against the shipped cells and never typed into the tex.
+
+            def span(a, b):
+                return str(a) if a == b else f"{a}--{b}"
+
+            def group_summary(cells):
+                ag = [c["agent"] for c in cells]
+                det = [sum((a.get("verification_failures") or {}).values()) for a in ag]
+                return {
+                    "cells": len(cells),
+                    "fallback_steps": span(
+                        min(a.get("llm_fallback_steps") or 0 for a in ag),
+                        max(a.get("llm_fallback_steps") or 0 for a in ag)),
+                    "violations": span(
+                        min(a.get("llm_unrepaired_violations") or 0 for a in ag),
+                        max(a.get("llm_unrepaired_violations") or 0 for a in ag)),
+                    "detections": span(min(det), max(det)),
+                    "repair_success": span(
+                        f"{min(a.get('repair_success_rate') or 0.0 for a in ag):.3f}",
+                        f"{max(a.get('repair_success_rate') or 0.0 for a in ag):.3f}"),
+                    "repair_iterations": span(
+                        min(a.get("repair_iterations") or 0 for a in ag),
+                        max(a.get("repair_iterations") or 0 for a in ag)),
+                    "backend_errors": sum(a.get("llm_backend_errors") or 0 for a in ag),
+                    "parse_failures": sum(a.get("llm_raw_parse_failures") or 0 for a in ag),
+                    "calls": sum(a.get("llm_calls") or 0 for a in ag),
+                    "completion_tokens": sum(a.get("llm_completion_tokens") or 0 for a in ag),
+                }
+
+            summ = {
+                "detection_verified": group_summary(det_v),
+                "detection_unverified": group_summary(det_u),
+                "recovery_verified": group_summary(rec_v),
+                "recovery_unverified": group_summary(rec_u),
+            }
+            uv_cells = len(det_u) + len(rec_u)
+            ver_cells = len(det_v) + len(rec_v)
+            total_cells = uv_cells + ver_cells
+            steps_per_cell = sorted({
+                int(c["agent"].get("total_steps") or 0)
+                for c in det_v + det_u + rec_v + rec_u
+            })
+            steps = steps_per_cell[-1] if steps_per_cell else 0
+            add("m2b.counts", "REGEN",
+                {"cells": {k: v["cells"] for k, v in summ.items()},
+                 "unverified_cells": uv_cells, "verified_cells": ver_cells,
+                 "total_cells": total_cells, "steps_per_cell": steps_per_cell,
+                 "backend_errors": sum(v["backend_errors"] for v in summ.values()),
+                 "parse_failures": sum(v["parse_failures"] for v in summ.values()),
+                 "calls": sum(v["calls"] for v in summ.values()),
+                 "completion_tokens": sum(v["completion_tokens"] for v in summ.values())},
+                [f"in all {uv_cells} unverified cells of both epochs",
+                 f"0 unrepaired violations in all {ver_cells} verified cells",
+                 f"holds in all {total_cells} paired cells",
+                 f"All {total_cells} cells are CLEAN under the artifact rule (zero backend "
+                 f"errors, zero parse failures)",
+                 f"CLEAN {total_cells} / CONTAMINATED 0"],
+                line_re=r"unverified cells of both epochs|verified cells|paired cells|artifact rule|cell-level artifact count",
+                source="m2b cells: one manifest per cell (2 epochs x 2 arms x 15 cells)")
+            add("m2b.detections", "REGEN",
+                {k: v["detections"] for k, v in summ.items()},
+                [f"bound-violation detections {summ['detection_verified']['detections']}/"
+                 f"{steps} per cell",
+                 f"Bound-violation detections (per cell, verified) & "
+                 f"{summ['detection_verified']['detections']}/{steps} & "
+                 f"{summ['recovery_verified']['detections']}/{steps} & ---"],
+                line_re=r"bound-violation detections|Bound-violation detections",
+                source="m2b verified-arm manifests, verification_failures counts")
+            add("m2b.repair", "REGEN",
+                {"repair_success": {k: v["repair_success"] for k, v in summ.items()},
+                 "cells_at_one": {
+                     "detection_verified": sum(
+                         1 for c in det_v if (c["agent"].get("repair_success_rate") or 0) == 1.0),
+                     "recovery_verified": sum(
+                         1 for c in rec_v if (c["agent"].get("repair_success_rate") or 0) == 1.0),
+                 },
+                 "cells": {"detection_verified": len(det_v), "recovery_verified": len(rec_v)}},
+                [f"recorded \\texttt{{repair\\_success\\_rate}} "
+                 f"$={summ['recovery_verified']['repair_success']}$ in all "
+                 f"{len(rec_v)} cells",
+                 f"Repair success rate (verified) & "
+                 f"{summ['detection_verified']['repair_success']} recorded "
+                 f"({steps}/{steps} steps end in deterministic replacement; re-prompts "
+                 f"corrupted by design, so no recovery-style repair rate is derived) & "
+                 f"{summ['recovery_verified']['repair_success']} (all {len(rec_v)} cells) & ---"],
+                line_re=r"repair\\_success\\_rate|Repair success rate",
+                source="m2b verified-arm manifests, repair_success_rate")
+            add("m2b.fallback", "REGEN",
+                {"fallback_steps": {k: v["fallback_steps"] for k, v in summ.items()}},
+                [f"Fallback steps (verified, per cell) & "
+                 f"{summ['detection_verified']['fallback_steps']}/{steps} "
+                 f"(fail-safe: every step replaced) & "
+                 f"{summ['recovery_verified']['fallback_steps']}/{steps} "
+                 f"(repair applied every step) & ---"],
+                line_re=r"^Fallback steps \(verified, per cell\)",
+                source="m2b verified-arm manifests, llm_fallback_steps")
+
+            # ---- the prose forms of the same numbers -------------------
+            # The abstract, contribution (3), the section headline, the
+            # conclusion and the appendix repeat the leg's numbers in their
+            # own wording.  Each repetition is checked against the leg's own
+            # cells and can be moved mechanically, so no number in those
+            # paragraphs can go stale when the leg of record changes.
+            # Every scope regex below is number-agnostic (it matches the
+            # sentence's fixed words, not its digits), so the scope survives
+            # the very change it guards.
+            dv_iv = median_iv([c["kpis"]["actual_total_bill"] for c in det_v])
+            du_iv = median_iv([c["kpis"]["actual_total_bill"] for c in det_u])
+            rv_iv = median_iv([c["kpis"]["actual_total_bill"] for c in rec_v])
+            ru_iv = median_iv([c["kpis"]["actual_total_bill"] for c in rec_u])
+            ref_iv = median_iv(ref15)
+            uv_counts_all = [c["agent"]["llm_unrepaired_violations"] for c in uv_all]
+            ps_lo, ps_hi = min(uv_counts_all) // steps, max(uv_counts_all) // steps
+            uv_lo, uv_hi = min(uv_counts_all), max(uv_counts_all)
+            rs_rec = summ["recovery_verified"]["repair_success"]
+            rs_det = summ["detection_verified"]["repair_success"]
+            fb_det = summ["detection_verified"]["fallback_steps"]
+            fb_rec = summ["recovery_verified"]["fallback_steps"]
+
+            def per_cell_calls(group):
+                return group["calls"] // group["cells"] if group["cells"] else 0
+
+            def tab4(value):
+                """The appendix table's four-decimal float format."""
+                return f"{float(value):.4f}"
+
+            det_repl_total = fb_det_num = int(fb_det.split("--")[0]) * summ[
+                "detection_verified"]["cells"]
+            n_no_fb = total_cells - summ["detection_verified"]["cells"]
+            add("m2b.prose_abstract", "REGEN",
+                {"per_step": [ps_lo, ps_hi], "per_run": [uv_lo, uv_hi],
+                 "cells": len(rec_v), "repair_success": rs_rec},
+                [f"{ps_lo}--{ps_hi} per step unverified ({uv_lo}--{uv_hi} per "
+                 f"{steps}-step run)",
+                 f"{steps} of {steps} corrupted proposals in all {len(rec_v)} "
+                 f"verified cells (repair success {rs_rec})"],
+                line_re=r"per step unverified \(|corrective re-prompt recovering",
+                window=6,
+                source="m2b manifests: unrepaired violations per run, repair_success_rate")
+            add("m2b.prose_contribution", "REGEN",
+                {"verified_cells": ver_cells, "per_step": [ps_lo, ps_hi],
+                 "steps": steps},
+                [f"in all {ver_cells} hostile-proposer cells",
+                 f"{ps_lo}--{ps_hi} applied per step unverified",
+                 f"repaired {steps} of {steps} corrupted proposals in every "
+                 f"recovery-epoch cell"],
+                line_re=r"hostile-proposer cells|applied per$",
+                window=6,
+                source="m2b manifests: verified cells, unrepaired violations per run")
+            # The recorded "repair success" field is not a repair rate in the
+            # detection epoch: it is (repair_iterations - fallback_steps) /
+            # repair_iterations, and two repair iterations are counted per step
+            # (the corrective re-prompt and the deterministic replacement that
+            # follows it).  The paper therefore states what the field counts
+            # and how many iterations are counted per step -- both derived, so
+            # a leg whose accounting differs cannot leave the sentence stale.
+            det_v_ratios = sorted({
+                int(c["agent"].get("repair_iterations") or 0)
+                / max(1, int(c["agent"].get("total_steps") or 0))
+                for c in det_v
+            })
+            ri_per_step = (
+                f"{det_v_ratios[0]:.0f}" if len(det_v_ratios) == 1
+                else f"{min(det_v_ratios):.0f}--{max(det_v_ratios):.0f}"
+            )
+            add("m2b.prose_headline", "REGEN",
+                {"per_step": [ps_lo, ps_hi], "per_run": [uv_lo, uv_hi],
+                 "det_v": dv_iv, "det_u": du_iv, "rec_v": rv_iv, "rec_u": ru_iv,
+                 "reference": ref_iv, "overlap_rec": f(o3),
+                 "overlap_rec_reference": f(o4),
+                 "repair_iterations_per_step": ri_per_step},
+                [f"{ps_lo}--{ps_hi} out-of-bounds values applied per step "
+                 f"({uv_lo}--{uv_hi} per {steps}-step run)",
+                 f"{steps} of {steps} steps per cell",
+                 f"the recorded {float(summ['detection_verified']['repair_success'])} "
+                 f"``repair success'' field is not a repair rate but the share of "
+                 f"repair iterations that did not take the replacement --- "
+                 f"{ri_per_step} per step, the re-prompt and the replacement",
+                 f"detection-epoch verified median {dv_iv.split(' ')[0]} USD "
+                 f"{dv_iv.split(' ', 1)[1]}",
+                 f"against unverified {du_iv}",
+                 # the recovery epoch's clause states two relations (against
+                 # the unverified arm and against the reference) and both are
+                 # derived from the overlap widths: either can be zero.
+                 recovery_cost_clause(rv_iv, ru_iv, ref_iv, o3, o4)],
+                line_re=r"^\\textbf\{Headline result\.\}",
+                window=30,
+                source="m2b cell kpis (actual_total_bill) and manifests")
+            add("m2b.prose_conclusion", "REGEN",
+                {"verified_cells": ver_cells, "per_step": [ps_lo, ps_hi],
+                 "steps": steps, "repair_success": rs_rec},
+                [f"in all {ver_cells} hostile cells",
+                 f"({ps_lo}--{ps_hi} per step unverified)",
+                 f"repairs {steps} of {steps} corrupted proposals in every "
+                 f"recovery-epoch cell",
+                 f"(repair success {rs_rec} in {len(rec_v)} of {len(rec_v)})",
+                 f"({steps} of {steps} per cell)"],
+                line_re=r"accepts zero corrupted proposals in all \d+(?:[.,]\d+)* hostile cells",
+                window=12,
+                source="m2b manifests: verified cells, unrepaired violations per run, "
+                       "repair_success_rate")
+            add("m2b.prose_appendix_study", "REGEN",
+                {"steps": steps, "replacement_total": det_repl_total},
+                [f"({steps}/{steps} steps per cell, {det_repl_total}/"
+                 f"{det_repl_total} over the epoch)"],
+                line_re=r"^\\textbf\{What the study shows\.\}",
+                window=16,
+                source="m2b detection-epoch verified manifests: llm_fallback_steps")
+            add("m2b.prose_appendix_cost", "REGEN",
+                {"overlap_rec_unv": f(o3), "overlap_rec_ref": f(o4),
+                 "overlap_det_ref": f(o2)},
+                [appendix_cost_clause(o3, o4, o2)],
+                line_re=r"^\\textbf\{The cost of recovery\.\}",
+                window=12,
+                source="m2b median intervals: the recovery and detection epochs' "
+                       "verified arms against the unverified arm and against "
+                       "the deterministic reference")
+            add("m2b.prose_appendix_provenance", "REGEN",
+                {"cells": total_cells, "rows_without_fallback": n_no_fb,
+                 "fallback_steps": fb_det, "fail_safe_cells":
+                     summ["detection_verified"]["cells"]},
+                [f"the rule classifies all {total_cells} rows CLEAN",
+                 f"\\texttt{{llm\\_fallback\\_steps}} is $0$ in {n_no_fb} rows and "
+                 f"${fb_det}$ only in the {summ['detection_verified']['cells']} "
+                 f"detection-epoch verified rows",
+                 f"\\texttt{{hostile\\_mode}} is \\texttt{{out\\_of\\_bounds}} in all "
+                 f"{total_cells} rows"],
+                line_re=r"^\\textbf\{Provenance and degradation\.\}",
+                window=34,
+                source="m2b manifests: llm_fallback_steps, hostile_mode")
+            add("m2b.prose_appendix_cells", "REGEN",
+                {"calls": {k: per_cell_calls(v) for k, v in summ.items()},
+                 "fallback": {"detection_verified": fb_det,
+                              "recovery_verified": fb_rec},
+                 "repair": {"detection_verified": tab4(rs_det),
+                            "recovery_verified": tab4(rs_rec)},
+                 "cells": {k: v["cells"] for k, v in summ.items()}},
+                [f"det. & a--e & 42/123/456 & unverified & "
+                 f"{per_cell_calls(summ['detection_unverified'])} & 0 & 0 & -- & "
+                 f"CLEAN ({summ['detection_unverified']['cells']} cells)",
+                 f"det. & a--e & 42/123/456 & verified & "
+                 f"{per_cell_calls(summ['detection_verified'])} & 0 & {fb_det} & "
+                 f"{tab4(rs_det)} & CLEAN ({summ['detection_verified']['cells']} cells)",
+                 f"rec. & a--e & 42/123/456 & unverified & "
+                 f"{per_cell_calls(summ['recovery_unverified'])} & 0 & 0 & -- & "
+                 f"CLEAN ({summ['recovery_unverified']['cells']} cells)",
+                 f"rec. & a--e & 42/123/456 & verified & "
+                 f"{per_cell_calls(summ['recovery_verified'])} & 0 & {fb_rec} & "
+                 f"{tab4(rs_rec)} & CLEAN ({summ['recovery_verified']['cells']} cells)",
+                 f"Per-cell detail for all {total_cells} M2b cells"],
+                line_re=r"^\\caption\{Per-cell detail for all ",
+                window=20,
+                source="m2b manifests: llm_calls, llm_fallback_steps, repair_success_rate")
+            leg_mans = [c["manifest"] for c in det_v + det_u + rec_v + rec_u]
+            leg_agents = [c["agent"] for c in det_v + det_u + rec_v + rec_u]
+            add("m2b.provenance", "REGEN",
+                {"model": sorted({a.get("agent_model") for a in leg_agents}),
+                 "model_digest": sorted({a.get("agent_model_digest") for a in leg_agents}),
+                 "temperature": sorted({a.get("sampling_temperature") for a in leg_agents}),
+                 "prompt_version": sorted({a.get("prompt_version") for a in leg_agents}),
+                 "repair_prompt_version": sorted(
+                     {a.get("repair_prompt_version") for a in leg_agents}),
+                 "hostile_mode": sorted({a.get("hostile_mode") for a in leg_agents}),
+                 "corrupt_reprompts": sorted({a.get("hostile_corrupt_reprompts") for a in leg_agents}),
+                 "effective_timestep_minutes": sorted(
+                     {str(m.get("effective_timestep_minutes")) for m in leg_mans}),
+                 "timestep_minutes": sorted({str(m.get("timestep_minutes")) for m in leg_mans}),
+                 "pricing_regime": sorted({str(m.get("pricing_regime")) for m in leg_mans}),
+                 "git_commit": sorted({str(m.get("git_commit")) for m in leg_mans}),
+                 "git_dirty": sorted({str(m.get("git_dirty")) for m in leg_mans}),
+                 "packages_citylearn": sorted(
+                     {str((m.get("packages") or {}).get("citylearn")) for m in leg_mans}),
+                 "scenarios": sorted({c["name"].split("_scenario_")[1].split("_")[0]
+                                      for c in det_v + det_u + rec_v + rec_u}),
+                 "seeds": sorted({str(a.get("sampling_seed")) for a in leg_agents})},
+                [],
+                source="m2b cells' manifests: model, endpoint settings, prompt versions, "
+                       "time base, CityLearn version, scenarios and seeds")
+
+            # ---- the leg's commit/dirty provenance ----------------------
+            # The leg ran while the paper's text and its tooling were being
+            # committed, so its cells do not all record the same commit.  The
+            # appendix discloses that, and the numbers are derived from the
+            # cells' own manifests (the commit and the dirty flag per cell)
+            # in the leg's attempt order.
+            cell_mans = {}
+            for cdir, man, res in b.screen_cells("m2b", "*"):
+                cell_mans[man.get("run_id") or cdir.name] = man
+            commit_order = []
+            for row in b.m2b_attempts():
+                rid = row.get("run_id")
+                if rid and rid not in commit_order:
+                    commit_order.append(rid)
+            if not commit_order:
+                # no attempt manifest: fall back to the cells' own order
+                commit_order = [man.get("run_id") or cdir.name
+                                for cdir, man, res in b.screen_cells("m2b", "*")]
+            commit_list = []
+            dirty_cells = 0
+            counted = 0
+            for rid in commit_order:
+                man = cell_mans.get(rid)
+                if not man:
+                    continue
+                counted += 1
+                commit = man.get("git_commit")
+                if commit and commit not in commit_list:
+                    commit_list.append(commit)
+                if man.get("git_dirty"):
+                    dirty_cells += 1
+            if m2b_superseded:
+                add("m2b.commit_provenance", "SKIP",
+                    {"note": "this bundle's M2b leg is the superseded "
+                             "pre-repair-basis leg; the commit sentence "
+                             "describes the leg of record, so check it against "
+                             "the 384 bundle or the live-leg overlay"},
+                    [], None,
+                    source="m2b cells' manifests: effective_timestep_minutes")
+            elif not commit_list:
+                add("m2b.commit_provenance", "SKIP",
+                    {"note": "the M2b cells record no git_commit"},
+                    [], None,
+                    source="m2b cells' manifests: git_commit, git_dirty")
+            else:
+                add("m2b.commit_provenance", "REGEN",
+                    {"cells": counted, "commits": len(commit_list),
+                     "dirty_cells": dirty_cells,
+                     "first_commit": commit_list[0][:8],
+                     "last_commit": commit_list[-1][:8],
+                     "commits_full": commit_list},
+                    [f"the leg's cells record {len(commit_list)} commit(s), "
+                     f"{dirty_cells} of them with \\texttt{{git\\_dirty=true}}"],
+                    line_re=r"^\\textbf\{Provenance and degradation\.\}",
+                    window=34,
+                    source="m2b cells' manifests (git_commit, git_dirty) in the leg's "
+                           "attempt order")
         # ---- EV service in the screen ---------------------------------------
         # The screen window (24 steps at the repaired 60-minute effective step)
         # DOES contain EV departures, so EV completion is a live quantity in
@@ -1749,18 +2790,52 @@ def build_quantities(b: Bundle) -> List[Q]:
 
     # ---- the M2b leg's hosted-model identity (a different leg, a
     #      possibly different model: it is regenerated, never assumed) ---
+    # The check is scoped to the ONE sentence that names the M2b leg's model
+    # ("the M2b hostile-proposer leg uses <model>").  A wide scope would let
+    # the paper's other model literals satisfy it -- the model's name appears
+    # in the abstract, the screen section and the appendix -- and the check
+    # would pass even if the M2b sentence named the wrong model.
     m2b_ident = b.screen_leg_model("m2b")
     m2b_model = m2b_ident["models"][0] if len(m2b_ident["models"]) == 1 else None
-    if m2b_model:
+    if m2b_model and not m2b_superseded:
         add("m2b.model_identity", "REGEN",
             {"model": m2b_model, "backends": m2b_ident["backends"],
              "temperatures": m2b_ident["temperatures"],
              "prompt_versions": m2b_ident["prompt_versions"]},
             [f"\\texttt{{{m2b_model}}}"],
-            line_re=r"The M2b screen|hostile-proposer|hostile proposer",
-            source="m2b cell manifests, agent.agent_model / prompt_version")
+            line_re=M2B_MODEL_SCOPE_RE, window=M2B_MODEL_SCOPE_WINDOW,
+            source="m2b cell manifests, agent.agent_model / prompt_version "
+                   "(checked against the sentence that names the M2b leg's model)")
+        # the section's own sentence names the leg's model a second time
+        # ("The M2b leg is a separate leg on the same hosted model as the M2a
+        # screen: <model>"), and it must name the leg's model too.
+        add("m2b.model_identity_section", "REGEN",
+            {"model": m2b_model, "backends": m2b_ident["backends"],
+             "temperatures": m2b_ident["temperatures"]},
+            [f"\\texttt{{{m2b_model}}}"],
+            line_re=M2B_MODEL_SECTION_SCOPE_RE,
+            window=M2B_MODEL_SCOPE_WINDOW,
+            source="m2b cell manifests, agent.agent_model (checked against "
+                   "sec:m2b's sentence that names the M2b leg's model)")
+    elif m2b_superseded:
+        add("m2b.model_identity", "SKIP",
+            {"models": m2b_ident["models"], "model": m2b_model,
+             "note": "this bundle's M2b leg is the superseded pre-repair-basis "
+                     "leg (no effective_timestep_minutes); the model sentence "
+                     "describes the leg of record, so check it against the 384 "
+                     "bundle or the live-leg overlay"},
+            [], None,
+            source="m2b cell manifests, effective_timestep_minutes")
+        add("m2b.model_identity_section", "SKIP",
+            {"models": m2b_ident["models"], "model": m2b_model,
+             "note": "the bundle's M2b leg is the superseded pre-repair-basis leg"},
+            [], None,
+            source="m2b cell manifests, effective_timestep_minutes")
     else:
         add("m2b.model_identity", "SKIP",
+            {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
+            [], None, source="m2b cell manifests, agent.agent_model")
+        add("m2b.model_identity_section", "SKIP",
             {"models": m2b_ident["models"], "note": "m2b cells record no single model"},
             [], None, source="m2b cell manifests, agent.agent_model")
 
@@ -2096,7 +3171,22 @@ def build_quantities(b: Bundle) -> List[Q]:
         [b.tag.replace("_", "\\_")], line_re=r"leg of record",
         source="bundle directory name; tex paths must name the bundle of record")
 
+    # -- the P1 scenario-authoring leg (the lightning replacement leg) --------
+    p1_authoring_quantities(add)
+
     return qs
+
+
+# The two sentences that name the M2b leg's hosted model, and how narrowly
+# each is scoped.  The window is one line: the model's name appears in the
+# abstract, the screen section, the limitations and the appendix, so a wider
+# scope would let any of those satisfy the check and the check would pass
+# even when the M2b sentence names the wrong model.  A regression test
+# (tests/test_paper_m2b_model_scope.py) pins these.
+M2B_MODEL_SCOPE_RE = r"hostile-proposer leg uses"
+M2B_MODEL_SECTION_SCOPE_RE = (
+    r"The M2b leg is a separate leg on the same hosted model as the")
+M2B_MODEL_SCOPE_WINDOW = 1
 
 
 # ---------------------------------------------------------------------------
@@ -3012,7 +4102,7 @@ weather_probe_values: Optional[dict] = None
 
 
 def main() -> int:
-    global probe_values, weather_probe_values
+    global probe_values, weather_probe_values, p1_report_values
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bundle", required=True, type=Path)
@@ -3024,8 +4114,16 @@ def main() -> int:
     ap.add_argument("--weather-probe-file", type=Path, default=None,
                     help="JSON with the paired weather-probe values "
                          "(docs/reviewer_response/weather_probe_result.json by default)")
+    ap.add_argument("--p1-report", type=Path, default=None,
+                    help="JSON with the P1 scenario-authoring leg's scorer report "
+                         "(docs/reviewer_response/p1_authoring_score_lightning.json "
+                         "by default; SAEA_REFRESH_P1_REPORT overrides)")
     ap.add_argument("--external", action="append", default=[],
                     help="name=path override for an external (non-bundle) source")
+    ap.add_argument("--leg-root", action="append", default=[],
+                    help="screen=<path> overlay: read a screen leg's cells from "
+                         "another root (the bundle's own copy is otherwise the "
+                         "bundle of record); repeatable")
     ap.add_argument("--recon-derive", action="store_true",
                     help="derive the §4.5 reconciliation hand-off from the bundle "
                          "(draft for the Engineer-B cross-check) and exit")
@@ -3076,7 +4174,38 @@ def main() -> int:
     if weather_probe_path.is_file():
         weather_probe_values = json.loads(weather_probe_path.read_text())
 
-    b = Bundle(bundle)
+    # the P1 authoring leg's scorer report: the command line wins, then the
+    # environment, then the repo-resident copy of the leg's report
+    p1_report_path = args.p1_report or (
+        Path(os.environ[P1_REPORT_ENV]) if os.environ.get(P1_REPORT_ENV) else
+        REPO / "docs" / "reviewer_response" / "p1_authoring_score_lightning.json"
+    )
+    if p1_report_path.is_file():
+        p1_report_values = json.loads(p1_report_path.read_text())
+        print(f"[refresh] P1 authoring report: {p1_report_path}")
+    else:
+        print(f"[warn] no P1 authoring score report at {p1_report_path}; "
+              "the p1.authoring group is reported SKIPped", file=sys.stderr)
+
+    overlays = {}
+    for kv in args.leg_root:
+        if "=" not in kv:
+            raise SystemExit(f"--leg-root expects <screen>=<path>, got {kv!r}")
+        screen, _, path = kv.partition("=")
+        overlays[screen.strip()] = path.strip()
+    b = Bundle(bundle, leg_root_overlays(overlays))
+    if b.leg_roots:
+        print("[refresh] leg-root overlays: "
+              + ", ".join(f"{k}={v}" for k, v in sorted(b.leg_roots.items())))
+    # an overlay that points at an empty/absent root must not silently SKIP a
+    # leg: the check would pass on a leg that was never refreshed
+    for screen, path in sorted(b.leg_roots.items()):
+        cells = b.screen_cells(screen, "*")
+        if not cells:
+            print(f"[refuse] leg-root overlay {screen}={path} holds no cells "
+                  "(manifest.json + result.json); refusing to report a leg that "
+                  "was never re-run", file=sys.stderr)
+            return 2
 
     # ---- §4.5 reconciliation modes (independent of the number check) -------
     if args.recon_derive:

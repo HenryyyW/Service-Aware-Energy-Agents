@@ -214,6 +214,18 @@ divergences, now flagged for the refresh to fix mechanically:
 | Table 4 (`tab:d-kpis`) MPC EV completion CI | $0.997 \pm 0.007$ | $0.997 \pm 0.006$ | the committed rebuild `docs/d_table_rebuild/d_kpis_pool_tou.md` agrees with the bundle; the paper's 0.007 is the outlier |
 | §4.3 ablation wall time | 16–33 s (median 20.8 s) | 8.5–14.8 s (median 9.1 s) | stale pre-migration figure: the legacy 3.0.2 bundle `Shared/paper_artifacts/ablation` is 14.9–41.6 s (median 19.3 s), so 16–33/20.8 matches neither bundle; re-measure on 382 |
 
+**Resolved (2026-12-08):** the ablation was **re-measured**, not restated.
+`docs/reviewer_response/run_ablation_384.py` re-ran the 50 fallback-mode cells
+on the leg of record's basis (CityLearn 3.8.1, repaired 60-minute effective
+time base, `pool_tou`, reviewed commit `7c2d4a0b`, one cell at a time); the leg
+is fallback-mode, so it made zero hosted LLM calls and cost no API spend. The
+leg ships in the 384 bundle as `ablation/`, `docs/reviewer_response/check_ablation_claims.py`
+gates every Section 4.3 claim against it, and the paper's clause is now derived
+from the cells by `docs/refresh_paper_numbers.py` (`ablation.wall_time`) rather
+than typed. Because the re-measured leg is on 3.8.1, no reported number now
+comes from the legacy 3.0.2 bundle, so the appendix's blanket
+"all reported results were produced under CityLearn v3.8.1" statement holds.
+
 **D1 reporting ruling (PM, 2026-12-01):** per-arm COST is a distribution —
 median [min, max] with n — never a mean with a CI (`--per-arm median`, the
 default; `--per-arm mean-ci` reproduces the committed 381 paper). The paired

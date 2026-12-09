@@ -1,0 +1,127 @@
+{
+  "c01_buildings_residential": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c02_pv_rooftop": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c03_battery_arbitrage": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c04_ev_commuter": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c05_flexible_load": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c06_tariff_tou": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c07_weather": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c08_grid_ieee34": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c09_multi_domain_full": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c10_energy_sharing_market": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c11_simulation_window": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "c12_multi_building_mixed_types": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "r01_missing_capacity": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "r02_no_buildings": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "r03_out_of_range_soc": {
+    "post_round_trip": true,
+    "validate": {
+      "valid": true,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "r04_out_of_range_limit": {
+    "post_round_trip": false,
+    "post_status": 422,
+    "post_error": "{\"detail\":{\"message\":\"Validation failed\",\"errors\":[{\"field\":\"community_import_limit_kw\",\"message\":\"Value error, Limits must be positive\"}]}}"
+  }
+}

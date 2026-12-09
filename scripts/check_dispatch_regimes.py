@@ -89,7 +89,10 @@ def default_bundle() -> Path:
     from_env = os.environ.get("SAEA_PAPER_BUNDLE")
     if from_env:
         return Path(from_env)
-    return Path.home() / "OpenBot" / "Shared" / "paper_artifacts_381"
+    # The 381-era bundle was deleted on 2026-12-07 (accidentally, by another
+    # agent).  The 383 bundle carries the same repaired matrix leg the paper
+    # cites (reviewed commit 7c2d4a0b), so it is the default now.
+    return Path.home() / "OpenBot" / "Shared" / "paper_artifacts_383"
 
 
 def legs_root(bundle: Path) -> Path:
@@ -235,7 +238,7 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=default_bundle(),
         help="Path to the paper run bundle (default: $SAEA_PAPER_BUNDLE or "
-        "~/{OpenBot/Shared/paper_artifacts_381})",
+        "~/{OpenBot/Shared/paper_artifacts_383})",
     )
     parser.add_argument(
         "--report",
