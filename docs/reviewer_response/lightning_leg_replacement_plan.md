@@ -1208,3 +1208,39 @@ also survives at `ablation_384_serial_published` and
 decision (the recovery-epoch cost clause and the case study's KPI claim);
 both are written, both are derived, and the cut that paid for them is
 recorded in `paper_prose_cuts.md` §9.
+
+## 2026-12-10: the `paper-artifacts-384` release is published and complete
+
+**The release.** Tag `paper-artifacts-384`, published against `main` at
+`e169295` (the merge commit of PR #114), with **9 assets**: the bundle
+(`paper-artifacts-384.zip`, 1,207,731,996 B), the 382 gate-evidence, the 382
+release-aggregate, the RL policy set, the 381-era 429-quarantine evidence, the
+381-era legacy M2b leg, `INDEX.json`, `SHA256SUMS.txt` and the release README.
+The 383 release stays published and untouched.
+
+**One gap, found and closed.** The first background upload of the 1.1 GiB main
+bundle died mid-transfer, so the release went out with 8 of 9 assets while the
+release body and the uploaded `SHA256SUMS.txt` both listed the ninth — anyone
+following the release's own `sha256sum -c SHA256SUMS.txt` step would have
+failed on the missing file. The local archive was verified intact first (size
+matches the release body, SHA-256 `af579b8f...dbdb3` matches `SHA256SUMS.txt`,
+`unzip -t` clean), then re-uploaded with `--retry 5 --retry-all-errors`.
+**The published bytes were then verified against the local bytes**: the asset
+was downloaded back from the release URL and its SHA-256 is
+`af579b8f9b01de50073e53b9d2c9d7b5cfca83b9992c82e590abdd1d790dbdb3`, the same
+value the release publishes. The release now lists 9 assets, all `uploaded`.
+
+**Backups.** `Shared/paper-artifacts-384.zip.bak` is a second local copy of
+the main archive (same SHA-256), and
+`Shared/paper_artifacts_384/RELEASE_BODY_paper-artifacts-384.md` is the release
+notes source that is not itself uploaded as an asset. Nothing under
+`Shared/` was deleted. The publish plan and the backup steps are in
+`Shared/release_staging_384/PUBLISH_PLAN_paper-artifacts-384.md`.
+
+**Where the programme stands.** PR #114 is merged (`e169295`, merge commit);
+the M2b wording pass is on `main`; the bundle of record is
+`Shared/paper_artifacts_384` (4025 digest entries, 0 mismatches, 753 matrix
+run directories, 0 contract violations); the release is published and
+complete; the `SAEA M2b lightning leg` routine is paused
+(`55940978-4cda-446f-951c-2708775cbd9c`, `active: false`) because the leg is
+finished and every scheduled re-run would re-read the same artefacts.
