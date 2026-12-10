@@ -30,7 +30,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 TEX = ROOT / "arxiv_submission" / "arxiv_main.tex"
 BUNDLE = Path("/home/user/OpenBot/Shared/paper_artifacts_383")
-SCRATCH = Path("/home/user/OpenBot/Shared/paper_artifacts_384_scratch")
+# The bundle of record.  It carries the ablation leg in its own ``ablation/``
+# directory, so the ablation wall time is derived from it directly -- no
+# scratch build directory is needed for the number to be checkable.
+BUNDLE_384 = Path("/home/user/OpenBot/Shared/paper_artifacts_384")
 # The version audit reads the 381-era parity snapshots, and the legacy
 # quarantine reads the recovered 381-era contaminated attempts.  Both live
 # outside the repository, so a clean CI runner has neither: these two checks
@@ -43,7 +46,7 @@ RECOVERY_381 = Path("/home/user/OpenBot/Shared/recovery_2026-12-07")
 # instead of failing (tests/test_ci_runner_paths.py).
 if os.environ.get("SAEA_CI_ABSENT_EVIDENCE"):
     BUNDLE = Path("/nonexistent/ci-evidence")
-    SCRATCH = Path("/nonexistent/ci-evidence")
+    BUNDLE_384 = Path("/nonexistent/ci-evidence")
     PARITY = Path("/nonexistent/ci-evidence")
     RECOVERY_381 = Path("/nonexistent/ci-evidence")
 
@@ -132,9 +135,9 @@ def test_the_legacy_quarantine_is_asked_for_its_numbers():
 
 
 def test_the_ablation_wall_time_is_asked_for_its_numbers():
-    if not SCRATCH.is_dir():
-        pytest.skip("the scratch bundle (with the ablation leg) is not here")
-    claims = audit.computed_claims(SCRATCH)
+    if not BUNDLE_384.is_dir():
+        pytest.skip("the bundle of record (with the ablation leg) is not here")
+    claims = audit.computed_claims(BUNDLE_384)
     nums = claims.get("check_ablation_claims.py", set())
     assert {"7.7", "8.3", "8.9"} <= nums
 
