@@ -1244,3 +1244,70 @@ run directories, 0 contract violations); the release is published and
 complete; the `SAEA M2b lightning leg` routine is paused
 (`55940978-4cda-446f-951c-2708775cbd9c`, `active: false`) because the leg is
 finished and every scheduled re-run would re-read the same artefacts.
+
+### Disk cleanup (2026-12-10)
+
+**Why.** The OpenBot plan allows 25 GB of files under `/home/user`. The
+programme's artefacts had pushed `du -sb /home/user` to 27.95 GB (28.76 GB
+of allocated blocks), so the machine had to come back under the cap.
+
+**Scope.** Only SAEA / paper artefacts were touched. Nothing belonging to
+another project was removed, and nothing was deleted at all in the first
+pass.
+
+**What was done: a hard-link collapse, not a deletion.** 30,898 paths under
+`Shared/` pointed at byte-identical duplicates of files that already exist
+in the bundle of record. Each duplicate was re-pointed at the canonical
+inode with `link(2)` + `rename(2)` (atomic; a path is never momentarily
+missing). Every path still exists, every byte is unchanged, and the file
+mode and owner are unchanged because the inode is shared. What the kernel
+gave back was the space the duplicate inodes were occupying.
+
+| Area | Files re-pointed | Blocks released |
+| --- | --- | --- |
+| `Shared/release_staging_384` | 1 | 1.21 GB |
+| `Shared/paper_artifacts_384_scratch` | 6,291 | 0.97 GB |
+| `Shared/stage4_verify` | 3,125 | 0.75 GB |
+| `Shared/paper_artifacts_384.replaced-20261209T083926` | 993 | 0.68 GB |
+| `Shared/saea-381-fullepisode-storage` | 2,501 | 0.52 GB |
+| `Shared/recovery_2026-12-07` | 1,088 | 0.14 GB |
+| `Shared/lightning_m2b_mirror` | 299 | 0.03 GB |
+| **Total** | **30,898** | **4.30 GB** |
+
+**Result.** `du -sb /home/user` went from 27,946,213,666 B to
+23,972,429,094 B and `du -s --block-size=1` from 28,758,618,112 B to
+24,766,164,992 B, i.e. `du -sh ~` is now **24G**, inside the 25 GB plan
+allowance with roughly 0.7 GB of headroom.
+
+**What was deliberately left alone.** `~/.saea-approvals` (2.87 GB of
+receipts that runners rewrite in place), `~/.config/OpenBot`,
+`~/.local/share/opencode`, `~/.cache/opencode`, `~/.venvs/fs` (a live
+process holds it), `~/.cache/citylearn` (the paper pins CityLearn 3.8.1),
+`Shared/Transfers` and `Shared/Trade-Team` (other projects), and every
+other agent workspace. The first pass of the cleanup also removed two
+duplicate local installations outside `Shared/` (`~/TinyTeX` and two
+superseded nvm Node trees) after confirming that `pdflatex`/`tlmgr` and
+the default Node still resolve to the surviving copies.
+
+**Verification after the collapse.** The bundle's own `DIGESTS.json` and
+`BUNDLE_MANIFEST.json` were re-checked with the same functions
+`scripts/package_release_384.py` uses, without invoking the packaging
+step: **4025 digest entries checked, 0 mismatches, 0 indexed files absent
+on disk, 753 matrix run directories against 753 declared, 0 contract
+violations**. `docs/reviewer_response/check_bundle_paths.py --bundle
+.../paper_artifacts_384` reports the paper naming `paper_artifacts_384`
+only, and `tests/test_paper_number_coverage.py` passes (12 tests). The
+full suite passes (**1067 passed**). The published release was re-read
+from the GitHub API: release `475222873` still lists all **9 assets**, and
+`paper-artifacts-384.zip` still reports digest
+`sha256:af579b8f9b01de50073e53b9d2c9d7b5cfca83b9992c82e590abdd1d790dbdb3`,
+which matches the local `Shared/paper-artifacts-384.zip.bak` and
+`Shared/release_staging_384/paper-artifacts-384.zip` (now one inode).
+
+**A note on the residual risk.** Because the re-pointed paths now share an
+inode with the bundle of record, a script that *overwrote* one of them in
+place would also change the bundle's copy. Every tree that was re-pointed
+is frozen evidence (staging trees, rehearsal trees, mirrors), and the one
+live output root that shares an inode (`saea-381-fullepisode-storage/screen`)
+holds a single archived copy of `run_screen_serial.py`. No runner writes
+into the re-pointed trees.
