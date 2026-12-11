@@ -1198,9 +1198,10 @@ reads the ablation leg -- so the source would have vanished mid-build and
 the bundle would have shipped no `ablation/`.  The build was pointed at the
 hard-linked twin `Shared/ablation_384_serial_published` (same inodes as the
 published leg).  The published leg was **moved aside, not deleted**, to
-`paper_artifacts_384.replaced-20261209T083926/ablation_384_serial/`, and
-also survives at `ablation_384_serial_published` and
-`ablation_384_serial_mirror`.  The leg of record now lives in the bundle as
+`paper_artifacts_384.replaced-20261209T083926/ablation_384_serial/` (that
+moved-aside copy was removed in the later disk cleanup; the leg survives at
+`ablation_384_serial_published` and `ablation_384_serial_mirror`).  The leg
+of record now lives in the bundle as
 `paper_artifacts_384/ablation/`, which is the path the §4.3 check used
 (wall time 7.7--8.9 s, median 8.3 s).
 
@@ -1230,12 +1231,15 @@ was downloaded back from the release URL and its SHA-256 is
 `af579b8f9b01de50073e53b9d2c9d7b5cfca83b9992c82e590abdd1d790dbdb3`, the same
 value the release publishes. The release now lists 9 assets, all `uploaded`.
 
-**Backups.** `Shared/paper-artifacts-384.zip.bak` is a second local copy of
+**Backups.** `Shared/paper-artifacts-384.zip.bak` was a second local copy of
 the main archive (same SHA-256), and
 `Shared/paper_artifacts_384/RELEASE_BODY_paper-artifacts-384.md` is the release
 notes source that is not itself uploaded as an asset. Nothing under
-`Shared/` was deleted. The publish plan and the backup steps are in
-`Shared/release_staging_384/PUBLISH_PLAN_paper-artifacts-384.md`.
+`Shared/` was deleted at this point. The publish plan and the backup steps
+are in `Shared/release_staging_384/PUBLISH_PLAN_paper-artifacts-384.md`.
+(The later disk-cleanup pass removed `paper-artifacts-384.zip.bak` and the
+staged zips; see the cleanup section below. The published release and the
+bundle of record are the surviving copies.)
 
 **Where the programme stands.** PR #114 is merged (`e169295`, merge commit);
 the M2b wording pass is on `main`; the bundle of record is
@@ -1301,8 +1305,9 @@ full suite passes (**1067 passed**). The published release was re-read
 from the GitHub API: release `475222873` still lists all **9 assets**, and
 `paper-artifacts-384.zip` still reports digest
 `sha256:af579b8f9b01de50073e53b9d2c9d7b5cfca83b9992c82e590abdd1d790dbdb3`,
-which matches the local `Shared/paper-artifacts-384.zip.bak` and
-`Shared/release_staging_384/paper-artifacts-384.zip` (now one inode).
+which matched the local `Shared/paper-artifacts-384.zip.bak` and
+`Shared/release_staging_384/paper-artifacts-384.zip` (one inode) at the time
+of the check.
 
 **A note on the residual risk.** Because the re-pointed paths now share an
 inode with the bundle of record, a script that *overwrote* one of them in
@@ -1311,3 +1316,44 @@ is frozen evidence (staging trees, rehearsal trees, mirrors), and the one
 live output root that shares an inode (`saea-381-fullepisode-storage/screen`)
 holds a single archived copy of `run_screen_serial.py`. No runner writes
 into the re-pointed trees.
+
+**Second pass: the published copies were deleted.** With the collapse done
+and the plan allowance nearly met, the remaining project-local copies of
+already-published assets were removed, which released a further **2.49 GB**:
+
+| Deleted | Size | Why it was safe |
+| --- | --- | --- |
+| `Shared/release_staging_384/*.zip` (6 files) | 1.28 GB | All six are published on release `475222873`; each local file's SHA-256 was checked against both `SHA256SUMS.txt` and the digest the GitHub API reports for the asset, and every one matched. |
+| `Shared/paper-artifacts-384.zip.bak` | 1.21 GB | Byte-identical to the published `paper-artifacts-384.zip` (same SHA-256), and the bundle of record is still on disk, so the archive can be rebuilt by re-running the packager. |
+| `Shared/paper_artifacts_384_scratch/` | 14,293 files | A staging tree. After the collapse its only unique content was four small metadata files (the staging `DIGESTS.json`, `BUNDLE_MANIFEST.json` and two `PROVENANCE.json` files); everything else was already the bundle of record's own bytes. |
+| `Shared/paper_artifacts_384.replaced-20261209T083926/` | 1,400 files | The moved-aside copy of the published ablation leg, which survives in the bundle as `paper_artifacts_384/ablation/` and at `ablation_384_serial_published` and `ablation_384_serial_mirror`. Its one unique file (a 0.6 MB ablation `result.json`) was kept. |
+
+Before deleting, the six staging zips and the local zip backup were checked
+against `SHA256SUMS.txt` **and** against the digests the GitHub API reports
+for the published assets, so the release is the surviving mirror for those
+bytes. The content that exists nowhere else -- the four staging metadata
+files and the unique ablation `result.json` -- was copied to
+`Shared/paper_artifacts_384_cleanup_mirror/` as independent files (not hard
+links, so the copy does not die with the original inode). The staging
+directory keeps `INDEX.json`, `README_paper-artifacts-384.md`,
+`RELEASE_BODY_paper-artifacts-384.md`, `PUBLISH_PLAN_paper-artifacts-384.md` and
+`SHA256SUMS.txt`, so the release's own paperwork stays on disk.
+
+**Final state.** `du -sb /home/user` = 22,970,586,055 B and
+`du -s --block-size=1` = 23,758,323,712 B, i.e. `du -sh ~` is **23G**,
+inside the 25 GB allowance with roughly 2 GB of headroom. Total released by
+the two passes: **6.79 GB** (28.76 GB allocated down to 23.76 GB). The
+bundle was re-verified after the deletions the same way as before (4025
+digest entries, 0 mismatches, 753 matrix run directories, 0 contract
+violations), `check_bundle_paths.py` still passes, and the paper's number
+coverage, version audit and matrix provenance tests pass.
+
+**What was still left alone, and why.** `saea-381-fullepisode-storage` was
+kept in full even though `legs/` holds 636 MB of unique bytes, because
+`src/benchmark_contract.py` and `scripts/release_gate.py` still read its
+`parity/` directory; the legacy `Shared/paper_artifacts` (3.0.2) tree was
+kept because `docs/paper_rescope_assessment.md` and
+`docs/paper_results_section.md` cite it; `stage4_verify/lightning_383/{rehearse383,fake383_partial}`
+(220 MB of rehearsal and synthetic data) was kept because the reviewer
+response discusses those trees; and the two 383-era ablation trees were kept
+because `build_bundle_384.py` names them as its `--ablation-root`.
